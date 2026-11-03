@@ -57,23 +57,58 @@ public class ConversationChromeVisualTest {
     } finally {owner.pause().stop().destroy();}
   }
 
-  @Test public void headerAndJumpSurfacesStayTranslucentAndCompactHeaderClears() {
+  @Test @Config(sdk={26,35}) public void glassBlursActualContentAndTracksChanges() {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{
-      Activity activity=owner.get();
-      for(boolean dark:new boolean[]{false,true}){
-        ConversationHeaderOverlay overlay=new ConversationHeaderOverlay(activity,dark);
-        Drawable header=overlay.header.getBackground();header.setBounds(0,0,320,100);
-        Bitmap image=Bitmap.createBitmap(320,100,Bitmap.Config.ARGB_8888);header.draw(new Canvas(image));
-        int alpha=Color.alpha(image.getPixel(160,10));assertTrue(alpha>0 && alpha<255);
-        overlay.setCompactFraction(1);image.eraseColor(Color.TRANSPARENT);header.draw(new Canvas(image));
-        assertEquals(0,Color.alpha(image.getPixel(160,10)));
-        Drawable jump=ConversationHeaderOverlay.glassButton(activity,dark);jump.setBounds(0,0,44,44);
-        Bitmap button=Bitmap.createBitmap(44,44,Bitmap.Config.ARGB_8888);jump.draw(new Canvas(button));
-        alpha=Color.alpha(button.getPixel(22,22));assertTrue(alpha>0 && alpha<255);
-        assertEquals(0,Color.alpha(button.getPixel(0,0)));overlay.dispose();
-      }
+      Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
+      ConversationScrollView scroll=new ConversationScrollView(activity);
+      boolean[] reversed={false};
+      View stripes=new View(activity){
+        @Override protected void onDraw(Canvas canvas){
+          android.graphics.Paint ink=new android.graphics.Paint();ink.setColor(reversed[0]?Color.WHITE:Color.BLACK);canvas.drawRect(0,0,160,160,ink);
+          ink.setColor(reversed[0]?Color.BLACK:Color.WHITE);canvas.drawRect(160,0,320,160,ink);
+          ink.setColor(reversed[0]?Color.BLACK:Color.WHITE);canvas.drawRect(0,160,160,320,ink);
+          ink.setColor(reversed[0]?Color.WHITE:Color.BLACK);canvas.drawRect(160,160,320,320,ink);
+        }
+      };
+      stripes.setMinimumHeight(320);scroll.addView(stripes,new android.widget.ScrollView.LayoutParams(320,320));scroll.read();
+      root.addView(scroll,new android.widget.FrameLayout.LayoutParams(320,160));
+      View target=new View(activity);root.addView(target,new android.widget.FrameLayout.LayoutParams(320,160));
+      activity.setContentView(root);root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));root.layout(0,0,320,160);
+      Bitmap direct=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);scroll.draw(new Canvas(direct));
+      assertEquals("source width "+scroll.getWidth()+" child "+stripes.getWidth()+"x"+stripes.getHeight(),255,Color.red(direct.getPixel(220,80)));
+      ConversationGlass glass=new ConversationGlass(target,scroll,false,true);glass.setBounds(0,0,320,160);
+      Bitmap result=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(result));
+      int left=Color.red(result.getPixel(100,80)),edge=Color.red(result.getPixel(160,80)),right=Color.red(result.getPixel(220,80));
+      assertTrue("glass must draw the underlying content: "+left+","+edge+","+right,left<edge && edge<right);
+      assertTrue("the boundary must contain a blurred mixture",edge-left>10 && right-edge>10);
+      ConversationGlass header=new ConversationGlass(target,scroll,true,true);header.setBounds(0,0,320,160);
+      Bitmap headerImage=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);header.draw(new Canvas(headerImage));
+      assertEquals("the full header must cover sharp underlying text",255,Color.alpha(headerImage.getPixel(160,80)));
+      assertTrue("the header also blurs the underlying edge",Color.red(headerImage.getPixel(160,80))>Color.red(headerImage.getPixel(100,80)));
+      header.dispose();
+      reversed[0]=true;stripes.invalidate();glass.contentChanged();
+      org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+      result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
+      assertTrue("glass follows changes in the real background",Color.red(result.getPixel(100,80))>Color.red(result.getPixel(220,80)));
+      scroll.scrollTo(0,160);assertEquals(160,scroll.getScrollY());
+      direct.eraseColor(Color.TRANSPARENT);Canvas scrolled=new Canvas(direct);
+      scrolled.translate(-scroll.getScrollX(),-scroll.getScrollY());scroll.draw(scrolled);
+      assertTrue("direct capture must account for the scroll offset",Color.red(direct.getPixel(100,80))<Color.red(direct.getPixel(220,80)));
+      glass.contentChanged();org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+      result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
+      assertTrue("blur must track the scrolled background",Color.red(result.getPixel(100,80))<Color.red(result.getPixel(220,80)));
+      glass.setAlpha(0);result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
+      assertEquals(0,Color.alpha(result.getPixel(160,80)));glass.dispose();
     } finally {owner.pause().stop().destroy();}
+  }
+
+  @Test public void glassBlurAveragesBothSidesOfAnEdge() {
+    int[] pixels={Color.BLACK,Color.BLACK,Color.BLACK,Color.WHITE,Color.WHITE,Color.WHITE};
+    ConversationGlass.boxBlur(pixels,new int[pixels.length],6,1,2);
+    assertTrue(Color.red(pixels[2])>0);assertTrue(Color.red(pixels[2])<Color.red(pixels[3]));
+    assertTrue(Color.red(pixels[3])<255);
   }
 
   @Test public void resumeButtonFitsAllLanguagesAndKeepsOneSize() {

@@ -66,6 +66,7 @@
       "ConversationChromeController",
       "ConversationHeaderMotion",
       "ConversationHeaderOverlay",
+      "ConversationGlass",
       "ConversationFooterMotion",
       "ConversationOverlayLayout",
       "ComposerRenderCache",

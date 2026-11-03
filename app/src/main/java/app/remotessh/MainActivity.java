@@ -397,7 +397,7 @@ public final class MainActivity extends Activity {
       if(chrome!=null)chrome.setCompact(false);
     });
     jump.setRotation(180);
-    jump.setBackground(ConversationHeaderOverlay.glassButton(this,isDark()));
+    headerOverlay.bindButtons(resumeButton,jump);
     FrameLayout.LayoutParams jp =
         new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
     jp.bottomMargin = dp(12);
@@ -409,6 +409,7 @@ public final class MainActivity extends Activity {
           if (scroll.isFollowing() && messageUpdatesPaused) scheduleRender();
           if(chrome!=null)chrome.onScroll(y,oy,scroll.userScrolling(),scroll.isFollowing(),app.threadId.isEmpty() && app.items.isEmpty());
           if(footerMotion!=null)footerMotion.scrollChanged();
+          headerOverlay.contentChanged();
           scheduleMedia();
         });
     footer = column();
@@ -620,6 +621,7 @@ public final class MainActivity extends Activity {
     modelButton.setTooltipText(modelButton.getText());
     runningIndicator.setVisibility(app.currentThreadRunning() ? View.VISIBLE : View.GONE);
     headerMotion.setRunning(app.currentThreadRunning(),app.connected && !app.connecting && !app.recoveryInProgress());
+    headerOverlay.contentChanged();
     if (scroll.isFollowing() || historyRender) {
       messageUpdatesPaused = false;
       jump.setTooltipText(UiText.get(R.string.ui_scroll_to_latest_message));
