@@ -21,6 +21,9 @@ final class ConversationChromeController {
   private final TextView prompt;
   private final IconView enlarge;
   private final FrameLayout inputLayer, composerHost;
+  private final ConversationGlass composerGlass;
+  private final View expandHaze;
+  private boolean keyboardVisible;
   private final Runnable resizeInput,endMotion;
   private final java.util.function.IntConsumer beginMotion;
   private boolean compact,composerCompact,large;
@@ -42,7 +45,7 @@ final class ConversationChromeController {
     regularWidth=hostParams.width;
     parent.removeView(composer);
     composerHost=new FrameLayout(activity);
-    ConversationGlass composerGlass=headerMotion.composerSurface(composerHost,ComposerSurface.create(activity,panel));
+    composerGlass=headerMotion.composerSurface(composerHost,ComposerSurface.create(activity,panel));
     composerHost.setBackground(composerGlass);
     composerHost.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->composerGlass.contentChanged());
     composerHost.setClipToOutline(true);
@@ -66,16 +69,16 @@ final class ConversationChromeController {
       }
     };
     inputLayer.addView(input,new FrameLayout.LayoutParams(-1,-2));
-    View glass=new View(activity);
+    expandHaze=new View(activity);
     boolean light=Color.red(panel)+Color.green(panel)+Color.blue(panel)>=384;
     int hazeColor=light?panel&0x00ffffff:0;
     GradientDrawable haze=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
         new int[]{Color.TRANSPARENT,(light?185:55)<<24|hazeColor,(light?225:90)<<24|hazeColor});
-    haze.setCornerRadius(dp(18));glass.setBackground(haze);
+    haze.setCornerRadius(dp(18));expandHaze.setBackground(haze);
     FrameLayout.LayoutParams glassParams=new FrameLayout.LayoutParams(dp(43),dp(36),Gravity.TOP|Gravity.END);
     glassParams.topMargin=dp(2);glassParams.rightMargin=dp(2);
-    inputLayer.addView(glass,glassParams);
-    if(android.os.Build.VERSION.SDK_INT>=31)glass.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+    inputLayer.addView(expandHaze,glassParams);
+    if(android.os.Build.VERSION.SDK_INT>=31)expandHaze.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
         dp(2),dp(2),android.graphics.Shader.TileMode.CLAMP));
     enlarge=new IconView(activity,"expand",foreground);
     enlarge.setContentDescription(UiText.get(R.string.ui_expand_composer));
@@ -112,14 +115,20 @@ final class ConversationChromeController {
   }
 
   void keepComposerOpen(){
-    if(composerCompact){composerCompact=false;animateComposer(false);}
+    if(composerCompact){composerCompact=false;refreshEditingSurface();animateComposer(false);}
   }
 
   void setCompact(boolean value) {setCompact(value,false);}
   private void setCompact(boolean value,boolean home) {
     if(compact!=value){compact=value;animateHeader(value);headerMotion.setCompact(value);}
     boolean shrinkComposer=value && !home;
-    if(composerCompact!=shrinkComposer){composerCompact=shrinkComposer;animateComposer(shrinkComposer);}
+    if(composerCompact!=shrinkComposer){composerCompact=shrinkComposer;refreshEditingSurface();animateComposer(shrinkComposer);}
+  }
+
+  void updateEditing(boolean visible){keyboardVisible=visible;refreshEditingSurface();}
+  private void refreshEditingSurface(){
+    boolean editing=!composerCompact && (keyboardVisible || input.hasFocus());
+    composerGlass.setEditing(editing);expandHaze.setVisibility(editing?View.INVISIBLE:View.VISIBLE);
   }
 
   void contentChanged() {

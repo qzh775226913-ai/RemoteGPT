@@ -112,6 +112,25 @@ public class ConversationChromeVisualTest {
     } finally {owner.pause().stop().destroy();}
   }
 
+  @Test @Config(sdk={26,35}) public void editingSurfaceIsUniformAndDoesNotSampleBackground() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();View target=new View(activity);
+      View source=new View(activity){@Override protected void onDraw(Canvas canvas){throw new AssertionError("editing must not capture background");}};
+      source.layout(0,0,320,200);target.layout(0,0,320,200);
+      ConversationGlass glass=new ConversationGlass(target,source,true,26,ComposerSurface.create(activity,0xff303030));
+      glass.setEditing(true);
+      for(int[] size:new int[][]{{240,64},{280,110},{300,160},{220,70}}){
+        int w=size[0],h=size[1];glass.setBounds(0,0,w,h);
+        Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(bitmap));
+        int center=bitmap.getPixel(w/2,h/2),left=bitmap.getPixel(32,h/2),right=bitmap.getPixel(w-32,h/2);
+        assertEquals("editing tint stays uniform across the field",center,left);assertEquals(center,right);
+        assertTrue("editing surface is neither opaque nor invisible",Color.alpha(center)>0 && Color.alpha(center)<255);
+      }
+      glass.dispose();
+    } finally {owner.pause().stop().destroy();}
+  }
+
   @Test @Config(sdk={26,35}) public void lightSurfacesExactlyReuseOriginalOpaqueComposerAppearance() {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{

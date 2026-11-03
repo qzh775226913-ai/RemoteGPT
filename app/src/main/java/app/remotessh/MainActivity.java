@@ -525,6 +525,7 @@ public final class MainActivity extends Activity {
   }
 
   private void sizeComposer(boolean keyboardVisible) {
+    if(chrome!=null)chrome.updateEditing(keyboardVisible);
     int expandedLines=keyboardVisible?8:14;
     input.setMinLines(chrome!=null && chrome.large()?expandedLines:1);
     input.setMaxLines(chrome!=null && chrome.large()?expandedLines:input.length() == 0 ? 1 : input.hasFocus() && keyboardVisible ? 4 : 3);

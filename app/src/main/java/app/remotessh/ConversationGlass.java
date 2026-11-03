@@ -33,7 +33,7 @@ final class ConversationGlass extends Drawable {
   private Bitmap snapshot;
   private int alpha=255,snapshotWidth,snapshotHeight;
   private long sampledAt=Long.MIN_VALUE;
-  private boolean dirty=true,refreshScheduled,gpuDisabled;
+  private boolean dirty=true,refreshScheduled,gpuDisabled,editing;
   private final Runnable refresh=()->{refreshScheduled=false;invalidateSelf();};
   private int[] pixels,work;
   private Object gpu;
@@ -54,11 +54,13 @@ final class ConversationGlass extends Drawable {
     if(lightSurface!=null)lightSurface.setBounds(bounds);
     dirty=true;
   }
-  void contentChanged(){if(!dark)return;dirty=true;if(alpha!=0 && owner.getVisibility()==View.VISIBLE)invalidateSelf();}
+  void contentChanged(){if(!dark || editing)return;dirty=true;if(alpha!=0 && owner.getVisibility()==View.VISIBLE)invalidateSelf();}
+  void setEditing(boolean value){if(editing==value)return;editing=value;dirty=true;invalidateSelf();}
   @Override public void draw(Canvas canvas){
     Rect bounds=getBounds();int width=bounds.width(),height=bounds.height();
     if(alpha==0 || width<=0 || height<=0)return;
     if(lightSurface!=null){lightSurface.setAlpha(alpha);lightSurface.draw(canvas);return;}
+    if(editing){drawEditingSurface(canvas,bounds);return;}
     owner.getLocationOnScreen(ownerPosition);source.getLocationOnScreen(sourcePosition);
     float dx=sourcePosition[0]-ownerPosition[0]-bounds.left-source.getScrollX();
     float dy=sourcePosition[1]-ownerPosition[1]-bounds.top-source.getScrollY();
@@ -78,6 +80,16 @@ final class ConversationGlass extends Drawable {
     paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,density));
     paint.setColor(dark?0x70ffffff:0x60616b75);
     float inset=paint.getStrokeWidth()/2;canvas.drawRoundRect(inset,inset,width-inset,height-inset,
+        radius(bounds),radius(bounds),paint);paint.setStyle(Paint.Style.FILL);
+    if(layer!=-1)canvas.restoreToCount(layer);canvas.restoreToCount(saved);
+  }
+  private void drawEditingSurface(Canvas canvas,Rect bounds){
+    int saved=canvas.save();canvas.translate(bounds.left,bounds.top);
+    int layer=alpha<255?canvas.saveLayerAlpha(area,alpha):-1;
+    paint.setStyle(Paint.Style.FILL);paint.setColor(0xd91d2126);
+    canvas.drawRoundRect(area,radius(bounds),radius(bounds),paint);
+    paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,density));paint.setColor(0x70ffffff);
+    float inset=paint.getStrokeWidth()/2;canvas.drawRoundRect(inset,inset,area.width()-inset,area.height()-inset,
         radius(bounds),radius(bounds),paint);paint.setStyle(Paint.Style.FILL);
     if(layer!=-1)canvas.restoreToCount(layer);canvas.restoreToCount(saved);
   }
