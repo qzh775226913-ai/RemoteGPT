@@ -3,6 +3,7 @@ package app.remotessh;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import java.util.ArrayList;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,14 +34,16 @@ final class ConversationHeaderOverlay implements View.OnLayoutChangeListener {
     this.scroll=scroll;stack.addView(viewport,0,new FrameLayout.LayoutParams(-1,-1));
 
   }
-  ConversationGlass glassSurface(View view){
-    ConversationGlass glass=new ConversationGlass(view,scroll,dark);glassSurfaces.add(glass);return glass;
+  ConversationGlass glassSurface(View view){return glassSurface(view,0,null);}
+  ConversationGlass glassSurface(View view,float radius,Drawable fallback){
+    ConversationGlass glass=new ConversationGlass(view,scroll,dark,radius,fallback);glassSurfaces.add(glass);return glass;
   }
   void bindButtons(View resume,View jump){
     resumeSurface=glassSurface(resume);resume.setBackground(resumeSurface);
     jump.setBackground(glassSurface(jump));
   }
   void contentChanged(){for(ConversationGlass glass:glassSurfaces)glass.contentChanged();}
+  int sideSurfaceAlpha(){return dark?200:255;}
   void setCompactFraction(float fraction){surface.setAlpha(Math.round(255*(1-fraction)));header.invalidate();}
   void beginMotion(){animating=true;header.removeCallbacks(settle);}
   void endMotion(){animating=false;scheduleSettle();}

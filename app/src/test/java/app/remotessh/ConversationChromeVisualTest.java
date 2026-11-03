@@ -99,6 +99,39 @@ public class ConversationChromeVisualTest {
     } finally {owner.pause().stop().destroy();}
   }
 
+  @Test @Config(sdk={26,35}) public void composerGlassFallsBackWhenSourceCannotBeCaptured() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();View target=new View(activity);
+      View unsupported=new View(activity){@Override protected void onDraw(Canvas canvas){throw new IllegalArgumentException("unsupported bitmap");}};
+      unsupported.layout(0,0,240,80);target.layout(0,0,240,80);
+      ConversationGlass glass=new ConversationGlass(target,unsupported,true,26,ComposerSurface.create(activity,0xff303030));
+      glass.setBounds(0,0,240,80);Bitmap result=Bitmap.createBitmap(240,80,Bitmap.Config.ARGB_8888);
+      glass.draw(new Canvas(result));assertEquals("fallback remains visible",255,Color.alpha(result.getPixel(120,40)));
+      Outline outline=new Outline();glass.getOutline(outline);assertTrue(outline.canClip());glass.dispose();
+    } finally {owner.pause().stop().destroy();}
+  }
+
+  @Test @Config(sdk={26,35}) public void lightSurfacesExactlyReuseOriginalOpaqueComposerAppearance() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();View target=new View(activity);
+      View source=new View(activity){@Override protected void onDraw(Canvas canvas){throw new AssertionError("light surfaces must not sample messages");}};
+      source.layout(0,0,300,100);target.layout(0,0,300,100);
+      for(int[] size:new int[][]{{44,44},{206,48},{300,100}}){
+        int width=size[0],height=size[1];boolean composer=width==300;
+        Drawable fallback=composer?ComposerSurface.create(activity,0xffeceef1):null;
+        ConversationGlass actual=new ConversationGlass(target,source,false,composer?26:0,fallback);
+        Drawable expected=ComposerSurface.create(activity,0xffeceef1);
+        actual.setBounds(0,0,width,height);expected.setBounds(0,0,width,height);
+        Bitmap left=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888),right=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        actual.draw(new Canvas(left));expected.draw(new Canvas(right));
+        assertTrue("light buttons and composer use the original recessed surface",left.sameAs(right));
+        assertEquals(255,Color.alpha(left.getPixel(width/2,height/2)));actual.dispose();
+      }
+    } finally {owner.pause().stop().destroy();}
+  }
+
   @Test public void glassBlurAveragesBothSidesOfAnEdge() {
     int[] pixels={Color.BLACK,Color.BLACK,Color.BLACK,Color.WHITE,Color.WHITE,Color.WHITE};
     ConversationGlass.boxBlur(pixels,new int[pixels.length],6,1,2);

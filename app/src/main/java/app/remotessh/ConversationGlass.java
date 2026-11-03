@@ -23,10 +23,12 @@ final class ConversationGlass extends Drawable {
   private final View owner,source;
   private final boolean dark;
   private final int base;
-  private final float density;
+  private final float density,cornerDp;
   private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
   private final Path clip=new Path();
   private final RectF area=new RectF();
+  private final Rect sampleRect=new Rect();
+  private final Drawable fallback,lightSurface;
   private final int[] sourcePosition=new int[2],ownerPosition=new int[2];
   private Bitmap snapshot;
   private int alpha=255,snapshotWidth,snapshotHeight;
@@ -36,21 +38,27 @@ final class ConversationGlass extends Drawable {
   private int[] pixels,work;
   private Object gpu;
 
-  ConversationGlass(View owner,View source,boolean dark){
-    this.owner=owner;this.source=source;this.dark=dark;
+  ConversationGlass(View owner,View source,boolean dark){this(owner,source,dark,0,null);}
+  ConversationGlass(View owner,View source,boolean dark,float cornerDp,Drawable fallback){
+    this.owner=owner;this.source=source;this.dark=dark;this.cornerDp=cornerDp;this.fallback=fallback;
+    lightSurface=dark?null:(fallback!=null?fallback:ComposerSurface.create(owner.getContext(),0xffeceef1));
     base=dark?Color.BLACK:Color.rgb(245,246,247);
     density=owner.getResources().getDisplayMetrics().density;
   }
+  private float radius(Rect bounds){float max=Math.min(bounds.width(),bounds.height())/2f;
+    return cornerDp>0?Math.min(max,cornerDp*density):max;}
   @Override protected void onBoundsChange(Rect bounds){
     area.set(0,0,bounds.width(),bounds.height());clip.reset();
-    float radius=Math.min(bounds.width(),bounds.height())/2f;
-    clip.addRoundRect(area,radius,radius,Path.Direction.CW);
-    sampledAt=Long.MIN_VALUE;dirty=true;
+    float radius=radius(bounds);clip.addRoundRect(area,radius,radius,Path.Direction.CW);
+    if(fallback!=null)fallback.setBounds(0,0,bounds.width(),bounds.height());
+    if(lightSurface!=null)lightSurface.setBounds(bounds);
+    dirty=true;
   }
-  void contentChanged(){dirty=true;if(alpha!=0 && owner.getVisibility()==View.VISIBLE)invalidateSelf();}
+  void contentChanged(){if(!dark)return;dirty=true;if(alpha!=0 && owner.getVisibility()==View.VISIBLE)invalidateSelf();}
   @Override public void draw(Canvas canvas){
     Rect bounds=getBounds();int width=bounds.width(),height=bounds.height();
     if(alpha==0 || width<=0 || height<=0)return;
+    if(lightSurface!=null){lightSurface.setAlpha(alpha);lightSurface.draw(canvas);return;}
     owner.getLocationOnScreen(ownerPosition);source.getLocationOnScreen(sourcePosition);
     float dx=sourcePosition[0]-ownerPosition[0]-bounds.left-source.getScrollX();
     float dy=sourcePosition[1]-ownerPosition[1]-bounds.top-source.getScrollY();
@@ -64,29 +72,35 @@ final class ConversationGlass extends Drawable {
       }catch(RuntimeException unsupported){gpuDisabled=true;gpu=null;}
     }
     if(!rendered)rendered=drawSoftware(canvas,width,height,dx,dy);
-    paint.setStyle(Paint.Style.FILL);paint.setColor(dark?0x55303a45:0x40303a45);
+    if(!rendered && fallback!=null)fallback.draw(canvas);
+    paint.setStyle(Paint.Style.FILL);paint.setColor(dark?0x7720242a:0x5a161b20);
     canvas.drawRect(0,0,width,height,paint);
     paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,density));
-    paint.setColor(dark?0x55ffffff:0x70ffffff);
+    paint.setColor(dark?0x70ffffff:0x60616b75);
     float inset=paint.getStrokeWidth()/2;canvas.drawRoundRect(inset,inset,width-inset,height-inset,
-        height/2f,height/2f,paint);paint.setStyle(Paint.Style.FILL);
+        radius(bounds),radius(bounds),paint);paint.setStyle(Paint.Style.FILL);
     if(layer!=-1)canvas.restoreToCount(layer);canvas.restoreToCount(saved);
   }
   private boolean drawSoftware(Canvas canvas,int width,int height,float dx,float dy){
-    int w=Math.max(1,(width+DOWNSAMPLE-1)/DOWNSAMPLE),h=Math.max(1,(height+DOWNSAMPLE-1)/DOWNSAMPLE);
+    int needW=Math.max(1,(width+DOWNSAMPLE-1)/DOWNSAMPLE),needH=Math.max(1,(height+DOWNSAMPLE-1)/DOWNSAMPLE);
     long now=SystemClock.uptimeMillis();
-    if(snapshot==null || w!=snapshotWidth || h!=snapshotHeight || sampledAt==Long.MIN_VALUE || dirty && now-sampledAt>=80){
-      if(snapshot!=null && (w!=snapshotWidth || h!=snapshotHeight)){snapshot.recycle();snapshot=null;}
-      if(snapshot==null){snapshot=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);snapshotWidth=w;snapshotHeight=h;
-        pixels=new int[w*h];work=new int[w*h];}
+    boolean grow=snapshot==null || needW>snapshotWidth || needH>snapshotHeight;
+    if(grow || sampledAt==Long.MIN_VALUE || dirty && now-sampledAt>=80){
+      if(grow){
+        int w=Math.max(snapshotWidth,((needW+15)/16)*16),h=Math.max(snapshotHeight,((needH+15)/16)*16);
+        if(snapshot!=null)snapshot.recycle();snapshot=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+        snapshotWidth=w;snapshotHeight=h;pixels=new int[w*h];work=new int[w*h];
+      }
+      int w=snapshotWidth,h=snapshotHeight;
       Canvas capture=new Canvas(snapshot);capture.drawColor(base);capture.scale(1f/DOWNSAMPLE,1f/DOWNSAMPLE);
       capture.translate(dx,dy);
       try{source.draw(capture);}catch(IllegalArgumentException | IllegalStateException unsupported){return false;}
       snapshot.getPixels(pixels,0,w,0,0,w,h);boxBlur(pixels,work,w,h,2);
       snapshot.setPixels(pixels,0,w,0,0,w,h);sampledAt=now;dirty=false;
     } else if(dirty && !refreshScheduled){refreshScheduled=true;owner.postDelayed(refresh,Math.max(1,80-(now-sampledAt)));}
+    sampleRect.set(0,0,needW,needH);
     paint.setColor(Color.WHITE);paint.setAlpha(255);
-    canvas.drawBitmap(snapshot,null,area,paint);return true;
+    canvas.drawBitmap(snapshot,sampleRect,area,paint);return true;
   }
   // Two separable box passes, downsampled sixfold, approximate a smooth Gaussian.
   static void boxBlur(int[] pixels,int[] work,int width,int height,int radius){
@@ -103,7 +117,7 @@ final class ConversationGlass extends Drawable {
     return Color.argb(a/n,r/n,g/n,b/n);
   }
   void dispose(){owner.removeCallbacks(refresh);refreshScheduled=false;if(snapshot!=null){snapshot.recycle();snapshot=null;}pixels=null;work=null;gpu=null;}
-  @Override public void getOutline(Outline outline){Rect b=getBounds();outline.setRoundRect(b,Math.min(b.width(),b.height())/2f);}
+  @Override public void getOutline(Outline outline){Rect b=getBounds();outline.setRoundRect(b,radius(b));}
   @Override public void setAlpha(int value){alpha=value;invalidateSelf();}
   @Override public int getAlpha(){return alpha;}
   @Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}

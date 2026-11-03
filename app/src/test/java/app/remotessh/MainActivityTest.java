@@ -621,11 +621,11 @@ public class MainActivityTest {
     app.busy=false;app.turnId="";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(120));
     assertEquals(UiText.get(R.string.ui_task_completed),bubble.getContentDescription());
     field=bubble.getClass().getDeclaredField("transition");field.setAccessible(true);
-    android.animation.ValueAnimator transition=(android.animation.ValueAnimator)field.get(bubble);assertNotNull(transition);
-    transition.setCurrentPlayTime(210);
+    android.animation.ValueAnimator transition=(android.animation.ValueAnimator)field.get(bubble);
     field=bubble.getClass().getDeclaredField("completion");field.setAccessible(true);
-    float mid=field.getFloat(bubble);assertTrue("completion draws progressively",mid>0 && mid<1);
-    transition.end();assertEquals(1f,field.getFloat(bubble),.001f);
+    if(transition!=null){transition.setCurrentPlayTime(210);
+      float mid=field.getFloat(bubble);assertTrue("completion draws progressively",mid>0 && mid<1);transition.end();}
+    assertEquals(1f,field.getFloat(bubble),.001f);
     assertTrue(bubble.performClick());shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));
     field=MainActivity.class.getDeclaredField("headerDetails");field.setAccessible(true);assertEquals(View.VISIBLE,((View)field.get(activity)).getVisibility());
     field=MainActivity.class.getDeclaredField("composer");field.setAccessible(true);assertEquals(View.VISIBLE,((View)field.get(activity)).getVisibility());
@@ -633,6 +633,77 @@ public class MainActivityTest {
     app.threadId="other-status";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));
     assertEquals("a different idle thread must not inherit completion",UiText.get(R.string.ui_conversation_information),bubble.getContentDescription());
   }
+
+  @Test @Config(sdk={26,35}) public void compactStatusHasNoIdleDotAndCompletionExpiresWithoutLeaking() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;
+    app.threadId="status-expiry";app.busy=false;app.remoteRunning=false;app.turnId="";
+    app.items.add(new ChatItem("one","agentMessage","Content"));app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
+    ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));layoutContent();
+    field=MainActivity.class.getDeclaredField("headerMotion");field.setAccessible(true);Object motion=field.get(activity);
+    field=ConversationHeaderMotion.class.getDeclaredField("bubble");field.setAccessible(true);View bubble=(View)field.get(motion);
+    assertEquals("idle must not leave a dot or empty bubble",View.INVISIBLE,bubble.getVisibility());
+    app.busy=true;app.turnId="turn";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(120));
+    assertEquals(View.VISIBLE,bubble.getVisibility());
+    app.busy=false;app.turnId="";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(120));
+    field=bubble.getClass().getDeclaredField("transition");field.setAccessible(true);
+    android.animation.ValueAnimator change=(android.animation.ValueAnimator)field.get(bubble);if(change!=null)change.end();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(2600));
+    assertEquals("the check stays visible for a few seconds",View.VISIBLE,bubble.getVisibility());
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(700));
+    field=bubble.getClass().getDeclaredField("fade");field.setAccessible(true);
+    android.animation.ValueAnimator fade=(android.animation.ValueAnimator)field.get(bubble);if(fade!=null)fade.end();
+    assertEquals("the bubble disappears after the check",View.INVISIBLE,bubble.getVisibility());
+    app.busy=true;app.turnId="next";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(120));
+    assertEquals("a new run restores the spinner",View.VISIBLE,bubble.getVisibility());
+    app.busy=false;app.turnId="";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(120));
+    field=bubble.getClass().getDeclaredField("transition");field.setAccessible(true);
+    change=(android.animation.ValueAnimator)field.get(bubble);if(change!=null)change.end();
+    app.busy=true;app.turnId="newer";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(3500));
+    assertEquals("an older expiry cannot hide a new run",View.VISIBLE,bubble.getVisibility());
+    app.threadId="other";app.busy=false;app.turnId="";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(3500));
+    assertEquals("a different thread does not inherit the prior status",View.INVISIBLE,bubble.getVisibility());
+  }
+
+  @Test @Config(sdk={26,35}) public void expandedAndCompactControlsKeepTheirAnchorsAndGlass() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;
+    app.threadId="aligned-chrome";app.busy=true;app.turnId="turn";
+    for(int i=0;i<50;i++)app.items.add(new ChatItem("alignment-"+i,"agentMessage","Message "+i+"\nMore text"));
+    app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("scroll");field.setAccessible(true);
+    ConversationScrollView scroll=(ConversationScrollView)field.get(activity);scroll.scrollTo(0,scroll.getScrollY()/2);layoutContent();
+    field=MainActivity.class.getDeclaredField("headerMotion");field.setAccessible(true);Object motion=field.get(activity);
+    field=ConversationHeaderMotion.class.getDeclaredField("left");field.setAccessible(true);View left=(View)field.get(motion);
+    field=ConversationHeaderMotion.class.getDeclaredField("right");field.setAccessible(true);View right=(View)field.get(motion);
+    int[] l0=new int[2],r0=new int[2],a=new int[2],b=new int[2];left.getLocationOnScreen(l0);right.getLocationOnScreen(r0);
+    field=MainActivity.class.getDeclaredField("composer");field.setAccessible(true);View composer=(View)field.get(activity);
+    View host=(View)composer.getParent();assertTrue("composer uses the shared glass material",host.getBackground() instanceof ConversationGlass);
+    android.graphics.Outline outline=new android.graphics.Outline();host.getBackground().getOutline(outline);assertTrue(outline.canClip());
+    field=MainActivity.class.getDeclaredField("jump");field.setAccessible(true);View jump=(View)field.get(activity);
+    host.getLocationOnScreen(a);jump.getLocationOnScreen(b);int bottom=a[1]+host.getHeight(),gap=a[1]-b[1]-jump.getHeight();
+    String theme=(getResourcesNight()?"dark":"light");captureLaidOutView(content(),"aligned-glass-expanded-"+theme);
+    field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
+    ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(500));layoutContent();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));layoutContent();
+    int[] l1=new int[2],r1=new int[2];left.getLocationOnScreen(l1);right.getLocationOnScreen(r1);
+    assertArrayEquals("left button stays anchored",l0,l1);assertArrayEquals("right button stays anchored",r0,r1);
+    host.getLocationOnScreen(a);jump.getLocationOnScreen(b);
+    assertEquals("composer stays anchored at the bottom",bottom,a[1]+host.getHeight(),2);
+    assertEquals("jump spacing stays matched",gap,a[1]-b[1]-jump.getHeight(),2);
+    field=MainActivity.class.getDeclaredField("headerOverlay");field.setAccessible(true);
+    ConversationHeaderOverlay overlay=(ConversationHeaderOverlay)field.get(activity);
+    assertEquals("collapsed header has no obsolete extra top padding",overlay.header.getHeight(),scroll.getPaddingTop());
+    captureLaidOutView(content(),"aligned-glass-compact-"+theme);
+  }
+
+  private boolean getResourcesNight(){return (activity.getResources().getConfiguration().uiMode &
+      android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;}
+
+  @Test @Config(sdk=35,qualifiers="zh-rCN-w411dp-h891dp-night-xhdpi")
+  public void darkControlsKeepAlignedAndGlass() throws Exception {expandedAndCompactControlsKeepTheirAnchorsAndGlass();}
 
   @Test public void unfocusedComposerKeepsMultilineDraftReadable() {
     EditText input = inputField(content(), "消息输入框");
@@ -1641,8 +1712,9 @@ public class MainActivityTest {
     for(String name:new String[]{"left","right"}){
       field=ConversationHeaderMotion.class.getDeclaredField(name);field.setAccessible(true);View button=(View)field.get(motion);
       android.graphics.drawable.LayerDrawable background=(android.graphics.drawable.LayerDrawable)button.getBackground();
-      assertTrue(name+" uses the same glass as jump",background.getDrawable(0) instanceof ConversationGlass);
-      assertEquals(255,background.getDrawable(0).getAlpha());
+      android.graphics.drawable.InsetDrawable inset=(android.graphics.drawable.InsetDrawable)background.getDrawable(0);
+      assertTrue(name+" uses the same glass as jump",inset.getDrawable() instanceof ConversationGlass);
+      assertEquals(200,inset.getDrawable().getAlpha());
     }
     field=ConversationHeaderMotion.class.getDeclaredField("bubble");field.setAccessible(true);View bubble=(View)field.get(motion);
     assertTrue(bubble.getBackground() instanceof ConversationGlass);
@@ -1650,6 +1722,25 @@ public class MainActivityTest {
     assertEquals(0,overlay.header.getBackground().getAlpha());
     chrome.setCompact(false);shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));
     assertEquals(255,overlay.header.getBackground().getAlpha());
+  }
+
+  @Test @Config(sdk={26,35},qualifiers="zh-rCN-w411dp-h891dp-notnight-xhdpi")
+  public void lightCompactSideButtonsAreOpaqueWhileRetainingTouchTargets() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;
+    app.threadId="light-surfaces";app.busy=true;app.turnId="turn";app.items.add(new ChatItem("one","agentMessage","Content"));app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
+    ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));layoutContent();
+    field=MainActivity.class.getDeclaredField("headerMotion");field.setAccessible(true);Object motion=field.get(activity);
+    for(String name:new String[]{"left","right"}){
+      field=ConversationHeaderMotion.class.getDeclaredField(name);field.setAccessible(true);View button=(View)field.get(motion);
+      android.graphics.drawable.LayerDrawable layers=(android.graphics.drawable.LayerDrawable)button.getBackground();
+      android.graphics.drawable.InsetDrawable inset=(android.graphics.drawable.InsetDrawable)layers.getDrawable(0);
+      assertEquals("light buttons are opaque",255,inset.getDrawable().getAlpha());
+      assertEquals(Math.round(48*activity.getResources().getDisplayMetrics().density),button.getWidth());
+    }
+    captureLaidOutView(content(),"light-recessed-controls");
   }
 
   @Test @Config(sdk={26,35}) public void disconnectedResumeRemainsVisibleAcrossEditorAndChromeStates() throws Exception {

@@ -42,7 +42,9 @@ final class ConversationChromeController {
     regularWidth=hostParams.width;
     parent.removeView(composer);
     composerHost=new FrameLayout(activity);
-    composerHost.setBackground(ComposerSurface.create(activity,panel));
+    ConversationGlass composerGlass=headerMotion.composerSurface(composerHost,ComposerSurface.create(activity,panel));
+    composerHost.setBackground(composerGlass);
+    composerHost.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->composerGlass.contentChanged());
     composerHost.setClipToOutline(true);
     parent.addView(composerHost,index,hostParams);
     composer.setBackgroundColor(Color.TRANSPARENT);
@@ -65,9 +67,10 @@ final class ConversationChromeController {
     };
     inputLayer.addView(input,new FrameLayout.LayoutParams(-1,-2));
     View glass=new View(activity);
+    boolean light=Color.red(panel)+Color.green(panel)+Color.blue(panel)>=384;
+    int hazeColor=light?panel&0x00ffffff:0;
     GradientDrawable haze=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-        new int[]{Color.TRANSPARENT,Color.argb(185,Color.red(panel),Color.green(panel),Color.blue(panel)),
-            Color.argb(225,Color.red(panel),Color.green(panel),Color.blue(panel))});
+        new int[]{Color.TRANSPARENT,(light?185:55)<<24|hazeColor,(light?225:90)<<24|hazeColor});
     haze.setCornerRadius(dp(18));glass.setBackground(haze);
     FrameLayout.LayoutParams glassParams=new FrameLayout.LayoutParams(dp(43),dp(36),Gravity.TOP|Gravity.END);
     glassParams.topMargin=dp(2);glassParams.rightMargin=dp(2);
