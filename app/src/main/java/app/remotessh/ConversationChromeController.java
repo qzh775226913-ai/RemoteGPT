@@ -134,6 +134,7 @@ final class ConversationChromeController {
   private void refreshEditingSurface(){
     boolean editing=!composerCompact && (keyboardVisible || input.hasFocus());
     composerGlass.setLiveGeometry(editing);expandHaze.setVisibility(editing?View.INVISIBLE:View.VISIBLE);
+    if(editing)composerGlass.refreshEditingFrame();
   }
 
   void contentChanged() {

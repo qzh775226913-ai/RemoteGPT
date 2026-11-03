@@ -609,8 +609,16 @@ public class MainActivityTest {
     input.requestFocus();layoutContent();assertEquals("focused editing has no local haze",View.INVISIBLE,haze.getVisibility());
     assertEquals(View.VISIBLE,expand.getVisibility());
     android.graphics.drawable.Drawable background=host.getBackground();assertTrue(background instanceof ConversationGlass);
+    android.graphics.drawable.Drawable.Callback originalCallback=background.getCallback();int[] refreshes={0};
+    background.setCallback(new android.graphics.drawable.Drawable.Callback(){
+      @Override public void invalidateDrawable(android.graphics.drawable.Drawable drawable){refreshes[0]++;originalCallback.invalidateDrawable(drawable);}
+      @Override public void scheduleDrawable(android.graphics.drawable.Drawable drawable,Runnable task,long when){originalCallback.scheduleDrawable(drawable,task,when);}
+      @Override public void unscheduleDrawable(android.graphics.drawable.Drawable drawable,Runnable task){originalCallback.unscheduleDrawable(drawable,task);}
+    });
     for(String text:new String[]{"A","A longer line","first\nsecond\nthird\nfourth"}){
-      input.setText(text);shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(40));layoutContent();
+      int before=refreshes[0];input.setText(text);
+      assertTrue("each text change invalidates the full glass background",refreshes[0]>before);
+      shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(40));layoutContent();
       int w=host.getWidth(),h=host.getHeight();assertTrue(w>100 && h>30);
       Bitmap surface=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
       background.setBounds(0,0,w,h);background.draw(new Canvas(surface));
@@ -622,6 +630,7 @@ public class MainActivityTest {
     java.lang.reflect.Method size=MainActivity.class.getDeclaredMethod("sizeComposer",boolean.class);size.setAccessible(true);
     size.invoke(activity,true);assertEquals("keyboard keeps its four-line limit",4,input.getMaxLines());
     captureLaidOutView(content(),"composer-editing-glass-dark");
+    background.setCallback(originalCallback);
     input.clearFocus();layoutContent();assertEquals("the normal unfocused surface returns",View.VISIBLE,haze.getVisibility());
   }
 

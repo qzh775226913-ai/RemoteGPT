@@ -58,6 +58,10 @@ final class ConversationGlass extends Drawable {
     dirty=true;
   }
   void contentChanged(){if(!dark)return;dirty=true;if(alpha!=0 && owner.getVisibility()==View.VISIBLE)invalidateSelf();}
+  void refreshEditingFrame(){
+    if(!dark)return;
+    contentChanged();if(alpha!=0 && owner.getVisibility()==View.VISIBLE)owner.invalidate();
+  }
   void setLiveGeometry(boolean value){if(liveGeometry==value)return;liveGeometry=value;tracking=false;contentChanged();}
   void trackPosition(){
     if(!dark || !liveGeometry || alpha==0 || owner.getVisibility()!=View.VISIBLE)return;
@@ -100,7 +104,7 @@ final class ConversationGlass extends Drawable {
     boolean grow=snapshot==null || needW>snapshotWidth || needH>snapshotHeight;
     boolean geometryChanged=Float.compare(dx,sampledDx)!=0 || Float.compare(dy,sampledDy)!=0 ||
         width!=sampledWidth || height!=sampledHeight || source.getWidth()!=sampledSourceWidth || source.getHeight()!=sampledSourceHeight;
-    if(grow || sampledAt==Long.MIN_VALUE || liveGeometry && geometryChanged || dirty && now-sampledAt>=80){
+    if(grow || sampledAt==Long.MIN_VALUE || liveGeometry && (geometryChanged || dirty) || dirty && now-sampledAt>=80){
       if(grow){
         int w=Math.max(snapshotWidth,((needW+15)/16)*16),h=Math.max(snapshotHeight,((needH+15)/16)*16);
         if(snapshot!=null)snapshot.recycle();snapshot=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);

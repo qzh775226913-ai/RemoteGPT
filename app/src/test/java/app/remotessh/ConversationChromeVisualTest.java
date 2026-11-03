@@ -85,9 +85,8 @@ public class ConversationChromeVisualTest {
       assertTrue("glass must draw the underlying content: "+left+","+edge+","+right,left<edge && edge<right);
       assertTrue("the boundary must contain a blurred mixture",edge-left>10 && right-edge>10);
       reversed[0]=true;stripes.invalidate();glass.contentChanged();
-      org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
       result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
-      assertTrue("glass follows changes in the real background",Color.red(result.getPixel(100,80))>Color.red(result.getPixel(220,80)));
+      assertTrue("editing glass follows changed background without a cache delay",Color.red(result.getPixel(100,80))>Color.red(result.getPixel(220,80)));
       scroll.scrollTo(0,160);assertEquals(160,scroll.getScrollY());
       direct.eraseColor(Color.TRANSPARENT);Canvas scrolled=new Canvas(direct);
       scrolled.translate(-scroll.getScrollX(),-scroll.getScrollY());scroll.draw(scrolled);
@@ -96,6 +95,36 @@ public class ConversationChromeVisualTest {
       assertTrue("blur must track the scrolled background immediately",Color.red(result.getPixel(100,80))<Color.red(result.getPixel(220,80)));
       glass.setAlpha(0);result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
       assertEquals(0,Color.alpha(result.getPixel(160,80)));glass.dispose();
+    } finally {owner.pause().stop().destroy();}
+  }
+
+  @Test @Config(sdk={26,35}) public void editingGlassRefreshesCompleteHorizontalBackdropImmediately() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
+      boolean[] inverted={false};View source=new View(activity){@Override protected void onDraw(Canvas canvas){
+        Paint ink=new Paint();for(int y=0;y<240;y+=40){
+          ink.setColor(((y/40)%2==0)^inverted[0]?Color.BLACK:Color.WHITE);canvas.drawRect(0,y,320,y+40,ink);
+        }
+      }};
+      root.addView(source,new android.widget.FrameLayout.LayoutParams(320,240));
+      android.widget.EditText target=new android.widget.EditText(activity);target.setBackgroundColor(Color.TRANSPARENT);
+      root.addView(target,new android.widget.FrameLayout.LayoutParams(280,160));activity.setContentView(root);
+      root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(240,View.MeasureSpec.EXACTLY));
+      root.layout(0,0,320,240);target.requestFocus();
+      ConversationGlass glass=new ConversationGlass(target,source,true,26,ComposerSurface.create(activity,0xff303030));
+      glass.setBounds(0,0,280,160);glass.setLiveGeometry(true);glass.trackPosition();
+      Bitmap image=Bitmap.createBitmap(280,160,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(image));
+      int[] before=new int[4];for(int i=0;i<4;i++)before[i]=Color.red(image.getPixel(140,20+i*40));
+      inverted[0]=true;source.invalidate();glass.refreshEditingFrame();image.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(image));
+      for(int i=0;i<4;i++){
+        int color=image.getPixel(140,20+i*40);
+        assertEquals("every horizontal band remains filled",255,Color.alpha(color));
+        assertTrue("every horizontal band uses the new background immediately",Math.abs(Color.red(color)-before[i])>30);
+      }
+      int above=Color.red(image.getPixel(140,25)),boundary=Color.red(image.getPixel(140,40)),below=Color.red(image.getPixel(140,55));
+      assertTrue("the horizontal boundary remains blurred",boundary>Math.min(above,below) && boundary<Math.max(above,below));
+      glass.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
