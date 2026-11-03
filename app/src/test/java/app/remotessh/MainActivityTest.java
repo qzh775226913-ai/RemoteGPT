@@ -1585,6 +1585,73 @@ public class MainActivityTest {
     assertEquals(View.VISIBLE,readOnly.getVisibility());
     input.requestFocus();assertEquals(View.VISIBLE,readOnly.getVisibility());
   }
+  @Test @Config(sdk={26,35}) public void runningSpinnerDrawsAndRecoversThroughChromeTransitions() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;
+    app.threadId="running-visual";app.busy=true;app.turnId="turn";
+    app.items.add(new ChatItem("item","agentMessage","Content"));app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("runningIndicator");field.setAccessible(true);
+    ImageView indicator=(ImageView)field.get(activity);assertEquals(View.VISIBLE,indicator.getVisibility());
+    captureLaidOutView(content(),"running-header-fixed");
+    LoadingSpinner spinner=(LoadingSpinner)indicator.getDrawable();assertTrue(spinner.isRunning());
+    int width=indicator.getWidth(),height=indicator.getHeight();assertEquals(width,height);assertTrue(width>0);
+    Bitmap first=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);indicator.draw(new Canvas(first));
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(180));
+    Bitmap second=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);indicator.draw(new Canvas(second));
+    assertFalse("spinner must draw and visibly rotate",first.sameAs(second));
+    field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
+    ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(120));
+    app.busy=false;app.turnId="";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+    assertEquals(View.GONE,indicator.getVisibility());assertFalse(spinner.isRunning());
+    app.busy=true;app.turnId="next";app.changed();chrome.setCompact(false);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));layoutContent();
+    assertEquals(View.VISIBLE,indicator.getVisibility());assertTrue(spinner.isRunning());
+    assertEquals(1f,indicator.getAlpha(),.001f);assertEquals(1f,indicator.getScaleX(),.001f);
+    assertEquals(1f,indicator.getScaleY(),.001f);assertEquals(0f,indicator.getTranslationX(),.001f);
+    controller.pause().stop();assertFalse(spinner.isRunning());controller.start().resume();
+    assertTrue("returning to the foreground restarts the active indicator",spinner.isRunning());
+  }
+
+  @Test @Config(sdk={26,35}) public void initialHomeHidesReconnectUntilAConversationExists() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.connected=false;app.connecting=false;
+    app.busy=false;app.profile=null;app.threadId="";app.readOnly=false;app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("readOnlyBar");field.setAccessible(true);
+    View bar=(View)field.get(activity);assertEquals("fresh home has no reconnect control",View.GONE,bar.getVisibility());
+    app.profile=new Profile();app.profile.lastThread="saved";app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));
+    assertEquals("a saved profile alone does not show a resume control",View.GONE,bar.getVisibility());
+    app.threadId="offline";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));
+    assertEquals("a disconnected conversation still offers reconnect",View.VISIBLE,bar.getVisibility());
+  }
+
+  @Test @Config(sdk={26,35},qualifiers="zh-rCN-w411dp-h891dp-night-xhdpi")
+  public void compactTopButtonsUseJumpGlassAndExpandedHeaderIsBlack() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;
+    app.threadId="glass-style";app.items.add(new ChatItem("one","agentMessage","Content"));app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("headerOverlay");field.setAccessible(true);
+    ConversationHeaderOverlay overlay=(ConversationHeaderOverlay)field.get(activity);
+    assertEquals(Color.BLACK,((android.graphics.drawable.ColorDrawable)overlay.header.getBackground()).getColor());
+    field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
+    ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));layoutContent();
+    field=MainActivity.class.getDeclaredField("headerMotion");field.setAccessible(true);Object motion=field.get(activity);
+    for(String name:new String[]{"left","right"}){
+      field=ConversationHeaderMotion.class.getDeclaredField(name);field.setAccessible(true);View button=(View)field.get(motion);
+      android.graphics.drawable.LayerDrawable background=(android.graphics.drawable.LayerDrawable)button.getBackground();
+      assertTrue(name+" uses the same glass as jump",background.getDrawable(0) instanceof ConversationGlass);
+      assertEquals(255,background.getDrawable(0).getAlpha());
+    }
+    field=ConversationHeaderMotion.class.getDeclaredField("bubble");field.setAccessible(true);View bubble=(View)field.get(motion);
+    assertTrue(bubble.getBackground() instanceof ConversationGlass);
+    field=MainActivity.class.getDeclaredField("jump");field.setAccessible(true);assertTrue(((View)field.get(activity)).getBackground() instanceof ConversationGlass);
+    assertEquals(0,overlay.header.getBackground().getAlpha());
+    chrome.setCompact(false);shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));
+    assertEquals(255,overlay.header.getBackground().getAlpha());
+  }
+
   @Test @Config(sdk={26,35}) public void disconnectedResumeRemainsVisibleAcrossEditorAndChromeStates() throws Exception {
     RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=false;
     app.threadId="offline-history";app.readOnly=false;app.connecting=false;app.busy=false;app.changed();

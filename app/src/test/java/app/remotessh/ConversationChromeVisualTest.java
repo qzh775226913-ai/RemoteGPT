@@ -78,16 +78,11 @@ public class ConversationChromeVisualTest {
           View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));root.layout(0,0,320,160);
       Bitmap direct=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);scroll.draw(new Canvas(direct));
       assertEquals("source width "+scroll.getWidth()+" child "+stripes.getWidth()+"x"+stripes.getHeight(),255,Color.red(direct.getPixel(220,80)));
-      ConversationGlass glass=new ConversationGlass(target,scroll,false,true);glass.setBounds(0,0,320,160);
+      ConversationGlass glass=new ConversationGlass(target,scroll,true);glass.setBounds(0,0,320,160);
       Bitmap result=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(result));
       int left=Color.red(result.getPixel(100,80)),edge=Color.red(result.getPixel(160,80)),right=Color.red(result.getPixel(220,80));
       assertTrue("glass must draw the underlying content: "+left+","+edge+","+right,left<edge && edge<right);
       assertTrue("the boundary must contain a blurred mixture",edge-left>10 && right-edge>10);
-      ConversationGlass header=new ConversationGlass(target,scroll,true,true);header.setBounds(0,0,320,160);
-      Bitmap headerImage=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);header.draw(new Canvas(headerImage));
-      assertEquals("the full header must cover sharp underlying text",255,Color.alpha(headerImage.getPixel(160,80)));
-      assertTrue("the header also blurs the underlying edge",Color.red(headerImage.getPixel(160,80))>Color.red(headerImage.getPixel(100,80)));
-      header.dispose();
       reversed[0]=true;stripes.invalidate();glass.contentChanged();
       org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
       result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));

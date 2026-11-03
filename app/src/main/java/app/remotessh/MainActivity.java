@@ -38,7 +38,8 @@ public final class MainActivity extends Activity {
   private ContextRingView contextRing;
   private ContextMenuPanel contextMenuPanel;
   private ConversationHub conversationHub;
-  private ProgressBar runningIndicator;
+  private ImageView runningIndicator;
+  private LoadingSpinner runningSpinner;
   private LinearLayout attachmentStrip, queuedBar;
   private HorizontalScrollView attachmentScroll;
   private final Map<String, LinearLayout> mediaRows = new HashMap<>();
@@ -201,6 +202,7 @@ public final class MainActivity extends Activity {
     app.setForeground(false);
     app.main.removeCallbacks(ticker);
     if(resumeSpinner!=null)resumeSpinner.stop();
+    if(runningSpinner!=null)runningSpinner.stop();
   }
 
   @Override
@@ -221,6 +223,7 @@ public final class MainActivity extends Activity {
   protected void onDestroy() {
     if(questionBubble!=null)questionBubble.dispose();
     if(resumeSpinner!=null)resumeSpinner.stop();
+    if(runningSpinner!=null)runningSpinner.stop();
     if(chrome!=null)chrome.dispose();
     if(headerMotion!=null)headerMotion.dispose();
     if(headerOverlay!=null)headerOverlay.dispose();
@@ -312,15 +315,14 @@ public final class MainActivity extends Activity {
     heading.addView(status);
     bar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
     clickable(heading, conversationHub::show);
-    runningIndicator = new ProgressBar(this);
-    runningIndicator.setIndeterminate(true);
+    runningIndicator = new ImageView(this);
+    runningSpinner=new LoadingSpinner(fg,dp(20));runningIndicator.setImageDrawable(runningSpinner);
     runningIndicator.setContentDescription(UiText.get(R.string.ui_the_current_conversation_is_running));
     bar.addView(runningIndicator, new LinearLayout.LayoutParams(dp(20), dp(20)));
     contextRing = new ContextRingView(this, fg, line, fg);
     contextRing.setContentDescription(UiText.get(R.string.ui_conversation_menu));
     clickable(contextRing, this::chatMenu);
     bar.addView(contextRing, new LinearLayout.LayoutParams(dp(48), dp(48)));
-    headerMotion=new ConversationHeaderMotion(barHost,heading,runningIndicator,menuButton,contextRing,fg,panel,headerOverlay,()->chrome.setCompact(false));
     projectLabel = text("", 12, muted);
     projectLabel.setPadding(dp(20), 0, dp(20), 0);
     projectLabel.setMaxLines(1);
@@ -366,6 +368,7 @@ public final class MainActivity extends Activity {
     });
     viewport.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
     headerOverlay.attach(viewport,scroll);
+    headerMotion=new ConversationHeaderMotion(barHost,heading,runningIndicator,menuButton,contextRing,fg,headerOverlay,()->chrome.setCompact(false));
     conversation = column();
     conversation.setGravity(Gravity.CENTER_HORIZONTAL);
     scroll.addView(conversation, new ScrollView.LayoutParams(-1, -2));
@@ -591,7 +594,7 @@ public final class MainActivity extends Activity {
     ComposerRenderCache.text(usageLabel,app.usage.summary());
     usageLabel.setVisibility(app.connected ? View.VISIBLE : View.GONE);
     boolean recovering=app.recoveryInProgress();
-    readOnlyBar.setVisibility(!app.connected || app.readOnly || app.connecting || recovering?View.VISIBLE:View.GONE);
+    readOnlyBar.setVisibility((!app.threadId.isEmpty() && (!app.connected || app.readOnly) || app.connecting || recovering)?View.VISIBLE:View.GONE);
     boolean available=app.connected && !app.connecting && !recovering;
     resumeButton.setEnabled((available && app.readOnly && !app.attaching) ||
         (!app.connected && !app.connecting && !recovering && !app.busy));
@@ -619,8 +622,9 @@ public final class MainActivity extends Activity {
         + (app.reasoningEffort.isEmpty() ? "" : " · " + ModelOptions.label(app.reasoningEffort))
         + (app.serviceTierSummary().isEmpty() ? "" : " · " + app.serviceTierSummary()));
     modelButton.setTooltipText(modelButton.getText());
-    runningIndicator.setVisibility(app.currentThreadRunning() ? View.VISIBLE : View.GONE);
-    headerMotion.setRunning(app.currentThreadRunning(),app.connected && !app.connecting && !app.recoveryInProgress());
+    boolean running=app.currentThreadRunning();runningIndicator.setVisibility(running?View.VISIBLE:View.GONE);
+    if(running && visibleActivity)runningSpinner.start();else runningSpinner.stop();
+    headerMotion.setRunning(running,app.connected && !app.connecting && !app.recoveryInProgress());
     headerOverlay.contentChanged();
     if (scroll.isFollowing() || historyRender) {
       messageUpdatesPaused = false;

@@ -25,11 +25,12 @@ final class ContextRingView extends IconView {
 
   @Override protected void onDraw(Canvas canvas) {
     float x = getWidth() / 2f, y = getHeight() / 2f;
-    canvas.save();
-    canvas.scale(.678f, .678f, x, y);
-    super.onDraw(canvas);
-    canvas.restore();
     float density = getResources().getDisplayMetrics().density;
+    stroke.setStyle(Paint.Style.FILL);stroke.setColor(color);
+    float dotRadius=1.2f*density,spacing=4.88f*density;
+    canvas.drawCircle(x,y-spacing,dotRadius,stroke);
+    canvas.drawCircle(x,y,dotRadius,stroke);
+    canvas.drawCircle(x,y+spacing,dotRadius,stroke);
     float radius = 12.204f * density;
     stroke.setStyle(Paint.Style.STROKE);
     stroke.setStrokeWidth(2.938f * density);

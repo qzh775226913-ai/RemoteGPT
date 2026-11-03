@@ -26,15 +26,15 @@ final class ConversationHeaderMotion {
   private float progress;
 
   ConversationHeaderMotion(FrameLayout host, View heading, View indicator, View left, View right,
-      int foreground, int panel, ConversationHeaderOverlay overlay, Runnable expand) {
+      int foreground, ConversationHeaderOverlay overlay, Runnable expand) {
     this.heading=heading;this.indicator=indicator;this.left=left;this.right=right;this.overlay=overlay;
     bubble=new StatusBubble(host.getContext(),foreground);
-    bubble.setBackground(ComposerSurface.create(host.getContext(),panel));
+    bubble.setBackground(overlay.glassSurface(bubble));
     bubble.setOnClickListener(v->expand.run());
     bubble.setVisibility(View.INVISIBLE);
     host.addView(bubble,new FrameLayout.LayoutParams(dp(host,44),dp(host,44),Gravity.CENTER));
-    leftSurface=ComposerSurface.create(host.getContext(),panel);
-    rightSurface=ComposerSurface.create(host.getContext(),panel);
+    leftSurface=overlay.glassSurface(left);
+    rightSurface=overlay.glassSurface(right);
     left.setBackground(new LayerDrawable(new Drawable[]{leftSurface,background(left)}));
     right.setBackground(new LayerDrawable(new Drawable[]{rightSurface,background(right)}));
     leftSurface.setAlpha(0);rightSurface.setAlpha(0);
