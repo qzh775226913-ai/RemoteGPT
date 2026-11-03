@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.LocaleList;
@@ -78,7 +79,7 @@ public class ConversationChromeVisualTest {
           View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));root.layout(0,0,320,160);
       Bitmap direct=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);scroll.draw(new Canvas(direct));
       assertEquals("source width "+scroll.getWidth()+" child "+stripes.getWidth()+"x"+stripes.getHeight(),255,Color.red(direct.getPixel(220,80)));
-      ConversationGlass glass=new ConversationGlass(target,scroll,true);glass.setBounds(0,0,320,160);
+      ConversationGlass glass=new ConversationGlass(target,scroll,true);glass.setBounds(0,0,320,160);glass.setLiveGeometry(true);glass.trackPosition();
       Bitmap result=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(result));
       int left=Color.red(result.getPixel(100,80)),edge=Color.red(result.getPixel(160,80)),right=Color.red(result.getPixel(220,80));
       assertTrue("glass must draw the underlying content: "+left+","+edge+","+right,left<edge && edge<right);
@@ -91,9 +92,8 @@ public class ConversationChromeVisualTest {
       direct.eraseColor(Color.TRANSPARENT);Canvas scrolled=new Canvas(direct);
       scrolled.translate(-scroll.getScrollX(),-scroll.getScrollY());scroll.draw(scrolled);
       assertTrue("direct capture must account for the scroll offset",Color.red(direct.getPixel(100,80))<Color.red(direct.getPixel(220,80)));
-      glass.contentChanged();org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
-      result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
-      assertTrue("blur must track the scrolled background",Color.red(result.getPixel(100,80))<Color.red(result.getPixel(220,80)));
+      glass.trackPosition();result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
+      assertTrue("blur must track the scrolled background immediately",Color.red(result.getPixel(100,80))<Color.red(result.getPixel(220,80)));
       glass.setAlpha(0);result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
       assertEquals(0,Color.alpha(result.getPixel(160,80)));glass.dispose();
     } finally {owner.pause().stop().destroy();}
@@ -112,21 +112,29 @@ public class ConversationChromeVisualTest {
     } finally {owner.pause().stop().destroy();}
   }
 
-  @Test @Config(sdk={26,35}) public void editingSurfaceIsUniformAndDoesNotSampleBackground() {
+  @Test @Config(sdk={26,35}) public void focusedGlassTracksMovingOwnerImmediately() {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{
-      Activity activity=owner.get();View target=new View(activity);
-      View source=new View(activity){@Override protected void onDraw(Canvas canvas){throw new AssertionError("editing must not capture background");}};
-      source.layout(0,0,320,200);target.layout(0,0,320,200);
+      Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
+      View source=new View(activity){@Override protected void onDraw(Canvas canvas){
+        Paint ink=new Paint();ink.setColor(Color.BLACK);canvas.drawRect(0,0,160,160,ink);
+        ink.setColor(Color.WHITE);canvas.drawRect(160,0,480,160,ink);
+      }};
+      root.addView(source,new android.widget.FrameLayout.LayoutParams(320,160));
+      android.widget.EditText target=new android.widget.EditText(activity);target.setBackgroundColor(Color.TRANSPARENT);
+      root.addView(target,new android.widget.FrameLayout.LayoutParams(160,120));activity.setContentView(root);
+      root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
+      root.layout(0,0,320,160);target.requestFocus();assertTrue(target.hasFocus());
       ConversationGlass glass=new ConversationGlass(target,source,true,26,ComposerSurface.create(activity,0xff303030));
-      glass.setEditing(true);
-      for(int[] size:new int[][]{{240,64},{280,110},{300,160},{220,70}}){
-        int w=size[0],h=size[1];glass.setBounds(0,0,w,h);
-        Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(bitmap));
-        int center=bitmap.getPixel(w/2,h/2),left=bitmap.getPixel(32,h/2),right=bitmap.getPixel(w-32,h/2);
-        assertEquals("editing tint stays uniform across the field",center,left);assertEquals(center,right);
-        assertTrue("editing surface is neither opaque nor invisible",Color.alpha(center)>0 && Color.alpha(center)<255);
-      }
+      glass.setBounds(0,0,160,120);glass.setLiveGeometry(true);glass.trackPosition();Bitmap image=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);
+      glass.draw(new Canvas(image));int oldRight=Color.red(image.getPixel(120,60));
+      target.layout(80,0,240,120);glass.trackPosition();image.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(image));
+      int left=Color.red(image.getPixel(30,60)),edge=Color.red(image.getPixel(80,60)),right=Color.red(image.getPixel(120,60));
+      assertTrue("moving the focused field updates the backdrop without waiting for a cache timeout",right>oldRight+40);
+      assertTrue("the focused field still blurs the real boundary",left<edge && edge<right);
+      target.layout(260,0,420,120);glass.trackPosition();image.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(image));
+      assertEquals("the area outside the source remains filled",255,Color.alpha(image.getPixel(120,60)));
+      assertTrue("content outside the visible source must not leak into the glass",Color.red(image.getPixel(120,60))<50);
       glass.dispose();
     } finally {owner.pause().stop().destroy();}
   }

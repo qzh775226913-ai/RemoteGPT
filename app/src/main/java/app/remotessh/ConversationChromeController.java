@@ -23,6 +23,7 @@ final class ConversationChromeController {
   private final FrameLayout inputLayer, composerHost;
   private final ConversationGlass composerGlass;
   private final View expandHaze;
+  private final android.view.ViewTreeObserver.OnPreDrawListener glassPositionTracker;
   private boolean keyboardVisible;
   private final Runnable resizeInput,endMotion;
   private final java.util.function.IntConsumer beginMotion;
@@ -50,6 +51,8 @@ final class ConversationChromeController {
     composerHost.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->composerGlass.contentChanged());
     composerHost.setClipToOutline(true);
     parent.addView(composerHost,index,hostParams);
+    glassPositionTracker=()->{composerGlass.trackPosition();return true;};
+    composerHost.getViewTreeObserver().addOnPreDrawListener(glassPositionTracker);
     composer.setBackgroundColor(Color.TRANSPARENT);
     composerHost.addView(composer,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
     prompt=new TextView(activity);
@@ -104,6 +107,8 @@ final class ConversationChromeController {
     if(compact || composerCompact)setCompact(false);}
 
   void dispose(){
+    android.view.ViewTreeObserver observer=composerHost.getViewTreeObserver();
+    if(observer.isAlive())observer.removeOnPreDrawListener(glassPositionTracker);
     if(headerAnimator!=null){ValueAnimator old=headerAnimator;headerAnimator=null;old.cancel();}
     if(composerAnimator!=null){ValueAnimator old=composerAnimator;composerAnimator=null;old.cancel();}
   }
@@ -128,7 +133,7 @@ final class ConversationChromeController {
   void updateEditing(boolean visible){keyboardVisible=visible;refreshEditingSurface();}
   private void refreshEditingSurface(){
     boolean editing=!composerCompact && (keyboardVisible || input.hasFocus());
-    composerGlass.setEditing(editing);expandHaze.setVisibility(editing?View.INVISIBLE:View.VISIBLE);
+    composerGlass.setLiveGeometry(editing);expandHaze.setVisibility(editing?View.INVISIBLE:View.VISIBLE);
   }
 
   void contentChanged() {

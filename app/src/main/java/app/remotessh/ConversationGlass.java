@@ -33,7 +33,10 @@ final class ConversationGlass extends Drawable {
   private Bitmap snapshot;
   private int alpha=255,snapshotWidth,snapshotHeight;
   private long sampledAt=Long.MIN_VALUE;
-  private boolean dirty=true,refreshScheduled,gpuDisabled,editing;
+  private boolean dirty=true,refreshScheduled,gpuDisabled,tracking,liveGeometry;
+  private float sampledDx=Float.NaN,sampledDy=Float.NaN;
+  private int sampledWidth,sampledHeight,sampledSourceWidth,sampledSourceHeight;
+  private final int[] tracked=new int[8],current=new int[8];
   private final Runnable refresh=()->{refreshScheduled=false;invalidateSelf();};
   private int[] pixels,work;
   private Object gpu;
@@ -54,13 +57,21 @@ final class ConversationGlass extends Drawable {
     if(lightSurface!=null)lightSurface.setBounds(bounds);
     dirty=true;
   }
-  void contentChanged(){if(!dark || editing)return;dirty=true;if(alpha!=0 && owner.getVisibility()==View.VISIBLE)invalidateSelf();}
-  void setEditing(boolean value){if(editing==value)return;editing=value;dirty=true;invalidateSelf();}
+  void contentChanged(){if(!dark)return;dirty=true;if(alpha!=0 && owner.getVisibility()==View.VISIBLE)invalidateSelf();}
+  void setLiveGeometry(boolean value){if(liveGeometry==value)return;liveGeometry=value;tracking=false;contentChanged();}
+  void trackPosition(){
+    if(!dark || !liveGeometry || alpha==0 || owner.getVisibility()!=View.VISIBLE)return;
+    owner.getLocationOnScreen(ownerPosition);source.getLocationOnScreen(sourcePosition);
+    current[0]=ownerPosition[0];current[1]=ownerPosition[1];current[2]=owner.getWidth();current[3]=owner.getHeight();
+    current[4]=sourcePosition[0]-source.getScrollX();current[5]=sourcePosition[1]-source.getScrollY();
+    current[6]=source.getWidth();current[7]=source.getHeight();boolean changed=!tracking;
+    for(int i=0;i<current.length;i++){if(tracked[i]!=current[i])changed=true;tracked[i]=current[i];}
+    tracking=true;if(changed)contentChanged();
+  }
   @Override public void draw(Canvas canvas){
     Rect bounds=getBounds();int width=bounds.width(),height=bounds.height();
     if(alpha==0 || width<=0 || height<=0)return;
     if(lightSurface!=null){lightSurface.setAlpha(alpha);lightSurface.draw(canvas);return;}
-    if(editing){drawEditingSurface(canvas,bounds);return;}
     owner.getLocationOnScreen(ownerPosition);source.getLocationOnScreen(sourcePosition);
     float dx=sourcePosition[0]-ownerPosition[0]-bounds.left-source.getScrollX();
     float dy=sourcePosition[1]-ownerPosition[1]-bounds.top-source.getScrollY();
@@ -83,21 +94,13 @@ final class ConversationGlass extends Drawable {
         radius(bounds),radius(bounds),paint);paint.setStyle(Paint.Style.FILL);
     if(layer!=-1)canvas.restoreToCount(layer);canvas.restoreToCount(saved);
   }
-  private void drawEditingSurface(Canvas canvas,Rect bounds){
-    int saved=canvas.save();canvas.translate(bounds.left,bounds.top);
-    int layer=alpha<255?canvas.saveLayerAlpha(area,alpha):-1;
-    paint.setStyle(Paint.Style.FILL);paint.setColor(0xd91d2126);
-    canvas.drawRoundRect(area,radius(bounds),radius(bounds),paint);
-    paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,density));paint.setColor(0x70ffffff);
-    float inset=paint.getStrokeWidth()/2;canvas.drawRoundRect(inset,inset,area.width()-inset,area.height()-inset,
-        radius(bounds),radius(bounds),paint);paint.setStyle(Paint.Style.FILL);
-    if(layer!=-1)canvas.restoreToCount(layer);canvas.restoreToCount(saved);
-  }
   private boolean drawSoftware(Canvas canvas,int width,int height,float dx,float dy){
     int needW=Math.max(1,(width+DOWNSAMPLE-1)/DOWNSAMPLE),needH=Math.max(1,(height+DOWNSAMPLE-1)/DOWNSAMPLE);
     long now=SystemClock.uptimeMillis();
     boolean grow=snapshot==null || needW>snapshotWidth || needH>snapshotHeight;
-    if(grow || sampledAt==Long.MIN_VALUE || dirty && now-sampledAt>=80){
+    boolean geometryChanged=Float.compare(dx,sampledDx)!=0 || Float.compare(dy,sampledDy)!=0 ||
+        width!=sampledWidth || height!=sampledHeight || source.getWidth()!=sampledSourceWidth || source.getHeight()!=sampledSourceHeight;
+    if(grow || sampledAt==Long.MIN_VALUE || liveGeometry && geometryChanged || dirty && now-sampledAt>=80){
       if(grow){
         int w=Math.max(snapshotWidth,((needW+15)/16)*16),h=Math.max(snapshotHeight,((needH+15)/16)*16);
         if(snapshot!=null)snapshot.recycle();snapshot=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
@@ -105,14 +108,20 @@ final class ConversationGlass extends Drawable {
       }
       int w=snapshotWidth,h=snapshotHeight;
       Canvas capture=new Canvas(snapshot);capture.drawColor(base);capture.scale(1f/DOWNSAMPLE,1f/DOWNSAMPLE);
-      capture.translate(dx,dy);
+      clipSource(capture,source,dx,dy);
       try{source.draw(capture);}catch(IllegalArgumentException | IllegalStateException unsupported){return false;}
       snapshot.getPixels(pixels,0,w,0,0,w,h);boxBlur(pixels,work,w,h,2);
       snapshot.setPixels(pixels,0,w,0,0,w,h);sampledAt=now;dirty=false;
+      sampledDx=dx;sampledDy=dy;sampledWidth=width;sampledHeight=height;
+      sampledSourceWidth=source.getWidth();sampledSourceHeight=source.getHeight();
     } else if(dirty && !refreshScheduled){refreshScheduled=true;owner.postDelayed(refresh,Math.max(1,80-(now-sampledAt)));}
     sampleRect.set(0,0,needW,needH);
     paint.setColor(Color.WHITE);paint.setAlpha(255);
     canvas.drawBitmap(snapshot,sampleRect,area,paint);return true;
+  }
+  private static void clipSource(Canvas canvas,View source,float dx,float dy){
+    float left=dx+source.getScrollX(),top=dy+source.getScrollY();
+    canvas.clipRect(left,top,left+source.getWidth(),top+source.getHeight());canvas.translate(dx,dy);
   }
   // Two separable box passes, downsampled sixfold, approximate a smooth Gaussian.
   static void boxBlur(int[] pixels,int[] work,int width,int height,int radius){
@@ -141,8 +150,9 @@ final class ConversationGlass extends Drawable {
       node.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP));}
     void draw(Canvas target,View source,int width,int height,float dx,float dy,int base){
       node.setPosition(0,0,width,height);Canvas capture=node.beginRecording(width,height);
-      capture.drawColor(base);capture.translate(dx,dy);
-      try{source.draw(capture);}finally{node.endRecording();}
+      capture.drawColor(base);int saved=capture.save();
+      try{clipSource(capture,source,dx,dy);source.draw(capture);}
+      finally{capture.restoreToCount(saved);node.endRecording();}
       target.drawRenderNode(node);
     }
   }

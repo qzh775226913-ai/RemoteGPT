@@ -596,28 +596,32 @@ public class MainActivityTest {
   }
 
   @Test @Config(sdk={26,35},qualifiers="zh-rCN-w411dp-h891dp-night-xhdpi")
-  public void typingKeepsComposerSurfaceUniformAcrossInputGrowth() throws Exception {
+  public void typingKeepsComposerGlassAcrossInputGrowth() throws Exception {
     RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;app.threadId="edit-render";
-    app.items.add(new ChatItem("item","agentMessage","Background content"));app.changed();
+    for(int i=0;i<35;i++)app.items.add(new ChatItem("item-"+i,"agentMessage","Background content "+i+"\nMore content"));app.changed();
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
-    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("composer");field.setAccessible(true);
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("scroll");field.setAccessible(true);
+    ConversationScrollView scroll=(ConversationScrollView)field.get(activity);scroll.scrollTo(0,scroll.getScrollY()/2);layoutContent();
+    field=MainActivity.class.getDeclaredField("composer");field.setAccessible(true);
     LinearLayout composer=(LinearLayout)field.get(activity);View host=(View)composer.getParent();
     FrameLayout inputLayer=(FrameLayout)composer.getChildAt(1);EditText input=(EditText)inputLayer.getChildAt(0);
     View haze=inputLayer.getChildAt(1),expand=inputLayer.getChildAt(2);int padding=input.getPaddingRight();
     input.requestFocus();layoutContent();assertEquals("focused editing has no local haze",View.INVISIBLE,haze.getVisibility());
-    assertEquals(View.VISIBLE,expand.getVisibility());int expected=-1;
+    assertEquals(View.VISIBLE,expand.getVisibility());
+    android.graphics.drawable.Drawable background=host.getBackground();assertTrue(background instanceof ConversationGlass);
     for(String text:new String[]{"A","A longer line","first\nsecond\nthird\nfourth"}){
       input.setText(text);shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(40));layoutContent();
       int w=host.getWidth(),h=host.getHeight();assertTrue(w>100 && h>30);
-      Bitmap surface=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);host.getBackground().draw(new Canvas(surface));
-      int center=surface.getPixel(w/2,h/2),left=surface.getPixel(Math.round(35*activity.getResources().getDisplayMetrics().density),h/2);
-      assertEquals("input growth does not introduce local opaque patches",center,left);
-      if(expected==-1)expected=center;else assertEquals("typing does not change the surface opacity",expected,center);
+      Bitmap surface=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+      background.setBounds(0,0,w,h);background.draw(new Canvas(surface));
+      assertSame("typing keeps the same glass surface",background,host.getBackground());
+      int margin=Math.round(35*activity.getResources().getDisplayMetrics().density);
+      for(int x:new int[]{margin,w/2,w-margin})assertEquals("no transparent hole while typing",255,Color.alpha(surface.getPixel(x,h/2)));
       assertEquals("input text layout remains unchanged",padding,input.getPaddingRight());
     }
     java.lang.reflect.Method size=MainActivity.class.getDeclaredMethod("sizeComposer",boolean.class);size.setAccessible(true);
     size.invoke(activity,true);assertEquals("keyboard keeps its four-line limit",4,input.getMaxLines());
-    captureLaidOutView(content(),"composer-editing-uniform-dark");
+    captureLaidOutView(content(),"composer-editing-glass-dark");
     input.clearFocus();layoutContent();assertEquals("the normal unfocused surface returns",View.VISIBLE,haze.getVisibility());
   }
 
