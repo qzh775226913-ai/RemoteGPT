@@ -65,6 +65,7 @@
       "ContextUsagePanel",
       "ConversationChromeController",
       "ConversationHeaderMotion",
+      "ConversationHeaderOverlay",
       "ConversationFooterMotion",
       "ConversationOverlayLayout",
       "ComposerRenderCache",

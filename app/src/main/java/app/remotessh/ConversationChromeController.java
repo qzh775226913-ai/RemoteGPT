@@ -26,6 +26,7 @@ final class ConversationChromeController {
   private boolean compact,composerCompact,large;
   private final ConversationHeaderMotion headerMotion;
   private ValueAnimator headerAnimator, composerAnimator;
+  private float headerProgress;
   private final int regularWidth;
   private int composerTargetHeight;
 
@@ -125,23 +126,24 @@ final class ConversationChromeController {
 
   private void animateHeader(boolean hide) {
     if(headerAnimator!=null){ValueAnimator old=headerAnimator;headerAnimator=null;old.cancel();}
-    int from=header.getVisibility()==View.GONE?0:currentHeight(header);
-    float fromAlpha=header.getVisibility()==View.GONE?0:header.getAlpha();
-    if(!hide){header.setVisibility(View.VISIBLE);header.getLayoutParams().height=ViewGroup.LayoutParams.WRAP_CONTENT;
-      header.measure(View.MeasureSpec.makeMeasureSpec(header.getWidth(),View.MeasureSpec.EXACTLY),
-          View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));}
-    int to=hide?0:header.getMeasuredHeight();
-    header.getLayoutParams().height=from;header.setAlpha(fromAlpha);header.requestLayout();
-    headerAnimator=ValueAnimator.ofInt(from,to);headerAnimator.setDuration(260);
+    headerMotion.beginDetails();
+    if(header.getVisibility()==View.GONE)header.setVisibility(View.VISIBLE);
+    int width=header.getWidth();
+    if(width<=0 && header.getParent() instanceof View)width=((View)header.getParent()).getWidth();
+    header.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1,width),View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+    int height=header.getMeasuredHeight();float from=headerProgress,to=hide?1:0;
+    header.setPivotY(0);
+    headerAnimator=ValueAnimator.ofFloat(from,to);headerAnimator.setDuration(Math.round(260*Math.abs(to-from)));
     headerAnimator.setInterpolator(new android.view.animation.PathInterpolator(.22f,0f,.2f,1f));
-    headerAnimator.addUpdateListener(a->{header.getLayoutParams().height=(int)a.getAnimatedValue();
-      header.requestLayout();header.setAlpha(fromAlpha+((hide?0:1)-fromAlpha)*a.getAnimatedFraction());});
+    headerAnimator.addUpdateListener(a->{headerProgress=(float)a.getAnimatedValue();
+      header.setScaleY(1-headerProgress);header.setAlpha(1-headerProgress);
+      headerMotion.shiftAfter(header,-height*headerProgress);});
     headerAnimator.addListener(new android.animation.AnimatorListenerAdapter(){
       @Override public void onAnimationEnd(android.animation.Animator a){
         if(headerAnimator!=a)return;
-        header.setVisibility(hide?View.GONE:View.VISIBLE);
-        header.getLayoutParams().height=ViewGroup.LayoutParams.WRAP_CONTENT;
-        header.setAlpha(1);header.requestLayout();
+        headerAnimator=null;header.setVisibility(hide?View.GONE:View.VISIBLE);
+        header.setScaleY(1);header.setAlpha(1);headerMotion.shiftAfter(header,0);headerMotion.endDetails();
       }
     });headerAnimator.start();
   }

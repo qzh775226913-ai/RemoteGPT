@@ -34,6 +34,7 @@ public final class ConversationScrollView extends ScrollView {
   public void follow() { stopFling(); following = true; requestLayout(); }
   public void read() { following = false; flingReachedLatest=false; }
   boolean userScrolling() {return userScrollCallback;}
+  boolean interactionActive() {return touchActive || flinging;}
   void setOnReadingTap(Runnable action){readingTap=action;}
   @Override public boolean dispatchTouchEvent(MotionEvent event) {
     int action=event.getActionMasked();

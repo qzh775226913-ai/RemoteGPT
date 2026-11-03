@@ -23,6 +23,7 @@ public final class MainActivity extends Activity {
   private LinearLayout root, body, conversation, messages, empty, sidebar, composer, headerDetails, footer;
   private ConversationChromeController chrome;
   private ConversationHeaderMotion headerMotion;
+  private ConversationHeaderOverlay headerOverlay;
   private QuestionBubbleController questionBubble;
   private ConversationScrollView scroll;
   private ConversationFooterMotion footerMotion;
@@ -222,6 +223,7 @@ public final class MainActivity extends Activity {
     if(resumeSpinner!=null)resumeSpinner.stop();
     if(chrome!=null)chrome.dispose();
     if(headerMotion!=null)headerMotion.dispose();
+    if(headerOverlay!=null)headerOverlay.dispose();
     if(footerMotion!=null)footerMotion.dispose();
     app.main.removeCallbacks(refreshMedia);
     for(MessageImageTile tile:mediaTiles)tile.release();
@@ -287,8 +289,9 @@ public final class MainActivity extends Activity {
       navigationScroll.addView(sidebar);
       body.addView(navigationScroll, new LinearLayout.LayoutParams(dp(260), -1));
     }
-    LinearLayout center = column();
-    body.addView(center, new LinearLayout.LayoutParams(0, -1, 1));
+    headerOverlay=new ConversationHeaderOverlay(this,isDark());
+    LinearLayout center=headerOverlay.header;
+    body.addView(headerOverlay.stack,new LinearLayout.LayoutParams(0,-1,1));
     LinearLayout bar = row();
     bar.setPadding(dp(12), dp(4), dp(12), dp(4));
     FrameLayout barHost = new FrameLayout(this);
@@ -317,7 +320,7 @@ public final class MainActivity extends Activity {
     contextRing.setContentDescription(UiText.get(R.string.ui_conversation_menu));
     clickable(contextRing, this::chatMenu);
     bar.addView(contextRing, new LinearLayout.LayoutParams(dp(48), dp(48)));
-    headerMotion=new ConversationHeaderMotion(barHost,heading,runningIndicator,menuButton,contextRing,fg,panel,()->chrome.setCompact(false));
+    headerMotion=new ConversationHeaderMotion(barHost,heading,runningIndicator,menuButton,contextRing,fg,panel,headerOverlay,()->chrome.setCompact(false));
     projectLabel = text("", 12, muted);
     projectLabel.setPadding(dp(20), 0, dp(20), 0);
     projectLabel.setMaxLines(1);
@@ -334,7 +337,7 @@ public final class MainActivity extends Activity {
     headerDetails.addView(usageLabel);
     readOnlyBar = column();
     resumeButton=action(UiText.get(R.string.ui_resume),()->{
-      if(app.connected)app.resume(app.threadId);else app.reconnectAndResume();
+      if(app.connected)app.resume(app.threadId);else if(app.profile!=null)app.reconnectAndResume();else showDrawer();
     });
     resumeButton.setContentDescription(UiText.get(R.string.ui_resume));resumeSpinner=new LoadingSpinner(fg,dp(16));
     ConversationOverlayLayout.addResume(readOnlyBar,resumeButton);
@@ -349,7 +352,6 @@ public final class MainActivity extends Activity {
     clickable(error, this::showConnectionError);
     center.addView(error);
     FrameLayout viewport = new FrameLayout(this);
-    center.addView(viewport, new LinearLayout.LayoutParams(-1, 0, 1));
     scroll = new ConversationScrollView(this);
     scroll.setContentDescription(UiText.get(R.string.ui_conversation_messages));
     scroll.setFillViewport(true);
@@ -363,10 +365,7 @@ public final class MainActivity extends Activity {
       return true;
     });
     viewport.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-    View headerFade=new View(this);
-    headerFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        new int[]{bg,Color.argb(0,Color.red(bg),Color.green(bg),Color.blue(bg))}));
-    viewport.addView(headerFade,new FrameLayout.LayoutParams(-1,dp(18),Gravity.TOP));
+    headerOverlay.attach(viewport,scroll);
     conversation = column();
     conversation.setGravity(Gravity.CENTER_HORIZONTAL);
     scroll.addView(conversation, new ScrollView.LayoutParams(-1, -2));
@@ -398,7 +397,7 @@ public final class MainActivity extends Activity {
       if(chrome!=null)chrome.setCompact(false);
     });
     jump.setRotation(180);
-    jump.setBackground(rounded(panel, 24));
+    jump.setBackground(ConversationHeaderOverlay.glassButton(this,isDark()));
     FrameLayout.LayoutParams jp =
         new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
     jp.bottomMargin = dp(12);
@@ -416,7 +415,7 @@ public final class MainActivity extends Activity {
     footer.setGravity(Gravity.CENTER_HORIZONTAL);
     footer.setPadding(dp(18), dp(4), dp(18), dp(8));
     viewport.addView(footer,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
-    footerMotion=new ConversationFooterMotion(footer,scroll,jump,this::positionReadOnlyBar);
+    footerMotion=new ConversationFooterMotion(footer,scroll,jump);
     queuedBar = row();
     footer.addView(queuedBar, new LinearLayout.LayoutParams(wide ? dp(Math.min(720, available - 32)) : -1, -2));
     composer = column();
@@ -526,16 +525,6 @@ public final class MainActivity extends Activity {
     input.setMinLines(chrome!=null && chrome.large()?expandedLines:1);
     input.setMaxLines(chrome!=null && chrome.large()?expandedLines:input.length() == 0 ? 1 : input.hasFocus() && keyboardVisible ? 4 : 3);
     if(chrome!=null)chrome.contentChanged();
-    positionReadOnlyBar();
-  }
-
-  private void positionReadOnlyBar() {
-    if(readOnlyBar==null || footer==null)return;
-    WindowInsets insets=root.getRootWindowInsets();
-    boolean keyboard=Build.VERSION.SDK_INT>=30 && insets!=null && insets.isVisible(WindowInsets.Type.ime());
-    boolean editorActive=keyboard || input!=null && input.hasFocus() || chrome!=null && chrome.large();
-    readOnlyBar.setVisibility((app.readOnly || app.connecting || app.recoveryInProgress()) && !editorActive?
-        View.VISIBLE:View.GONE);
   }
 
   private void scheduleRender() {
@@ -601,7 +590,7 @@ public final class MainActivity extends Activity {
     ComposerRenderCache.text(usageLabel,app.usage.summary());
     usageLabel.setVisibility(app.connected ? View.VISIBLE : View.GONE);
     boolean recovering=app.recoveryInProgress();
-    positionReadOnlyBar();
+    readOnlyBar.setVisibility(!app.connected || app.readOnly || app.connecting || recovering?View.VISIBLE:View.GONE);
     boolean available=app.connected && !app.connecting && !recovering;
     resumeButton.setEnabled((available && app.readOnly && !app.attaching) ||
         (!app.connected && !app.connecting && !recovering && !app.busy));

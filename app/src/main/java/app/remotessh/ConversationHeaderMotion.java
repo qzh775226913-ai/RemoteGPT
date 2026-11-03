@@ -20,13 +20,14 @@ final class ConversationHeaderMotion {
   private final View heading, indicator, left, right;
   private final StatusBubble bubble;
   private final Drawable leftSurface, rightSurface;
+  private final ConversationHeaderOverlay overlay;
   private final int[] origin=new int[2], target=new int[2];
   private ValueAnimator motion;
   private float progress;
 
   ConversationHeaderMotion(FrameLayout host, View heading, View indicator, View left, View right,
-      int foreground, int panel, Runnable expand) {
-    this.heading=heading;this.indicator=indicator;this.left=left;this.right=right;
+      int foreground, int panel, ConversationHeaderOverlay overlay, Runnable expand) {
+    this.heading=heading;this.indicator=indicator;this.left=left;this.right=right;this.overlay=overlay;
     bubble=new StatusBubble(host.getContext(),foreground);
     bubble.setBackground(ComposerSurface.create(host.getContext(),panel));
     bubble.setOnClickListener(v->expand.run());
@@ -40,6 +41,9 @@ final class ConversationHeaderMotion {
   }
 
   private static Drawable background(View view){return view.getBackground()==null?new ColorDrawable(android.graphics.Color.TRANSPARENT):view.getBackground();}
+  void beginDetails(){overlay.beginMotion();}
+  void endDetails(){overlay.endMotion();}
+  void shiftAfter(View child,float offset){overlay.shiftAfter(child,offset);}
   void reset() {bubble.reset();}
   void setRunning(boolean running,boolean reliable) {if(!reliable)bubble.reset();bubble.setRunning(running);}
   void setCompact(boolean compact) {
@@ -57,7 +61,7 @@ final class ConversationHeaderMotion {
     });motion.start();
   }
   private void apply(float value) {
-    progress=value;
+    progress=value;overlay.setCompactFraction(value);
     heading.setAlpha(1-value);heading.setScaleX(1-.12f*value);heading.setScaleY(1-.12f*value);
     heading.setClickable(value<.8f);heading.setImportantForAccessibility(value>.8f?
         View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);

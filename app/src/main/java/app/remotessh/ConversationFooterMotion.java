@@ -9,13 +9,12 @@ final class ConversationFooterMotion implements View.OnLayoutChangeListener {
   private final LinearLayout footer;
   private final ConversationScrollView scroll;
   private final View jump;
-  private final Runnable reposition;
   private boolean animating;
   private int reservedHeight;
   private final Runnable settle;
 
-  ConversationFooterMotion(LinearLayout footer,ConversationScrollView scroll,View jump,Runnable reposition){
-    this.footer=footer;this.scroll=scroll;this.jump=jump;this.reposition=reposition;
+  ConversationFooterMotion(LinearLayout footer,ConversationScrollView scroll,View jump){
+    this.footer=footer;this.scroll=scroll;this.jump=jump;
     settle=()->{if(!animating)apply(footer.getHeight());};
     footer.addOnLayoutChangeListener(this);
   }
@@ -63,7 +62,7 @@ final class ConversationFooterMotion implements View.OnLayoutChangeListener {
     FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)jump.getLayoutParams();
     int margin=height+dp(12);
     if(params.bottomMargin!=margin){params.bottomMargin=margin;jump.setLayoutParams(params);}
-    jump.setTranslationY(0);reposition.run();
+    jump.setTranslationY(0);
   }
 
   private int dp(float value){return Math.round(value*footer.getResources().getDisplayMetrics().density);}

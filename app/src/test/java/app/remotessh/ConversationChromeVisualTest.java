@@ -57,6 +57,25 @@ public class ConversationChromeVisualTest {
     } finally {owner.pause().stop().destroy();}
   }
 
+  @Test public void headerAndJumpSurfacesStayTranslucentAndCompactHeaderClears() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();
+      for(boolean dark:new boolean[]{false,true}){
+        ConversationHeaderOverlay overlay=new ConversationHeaderOverlay(activity,dark);
+        Drawable header=overlay.header.getBackground();header.setBounds(0,0,320,100);
+        Bitmap image=Bitmap.createBitmap(320,100,Bitmap.Config.ARGB_8888);header.draw(new Canvas(image));
+        int alpha=Color.alpha(image.getPixel(160,10));assertTrue(alpha>0 && alpha<255);
+        overlay.setCompactFraction(1);image.eraseColor(Color.TRANSPARENT);header.draw(new Canvas(image));
+        assertEquals(0,Color.alpha(image.getPixel(160,10)));
+        Drawable jump=ConversationHeaderOverlay.glassButton(activity,dark);jump.setBounds(0,0,44,44);
+        Bitmap button=Bitmap.createBitmap(44,44,Bitmap.Config.ARGB_8888);jump.draw(new Canvas(button));
+        alpha=Color.alpha(button.getPixel(22,22));assertTrue(alpha>0 && alpha<255);
+        assertEquals(0,Color.alpha(button.getPixel(0,0)));overlay.dispose();
+      }
+    } finally {owner.pause().stop().destroy();}
+  }
+
   @Test public void resumeButtonFitsAllLanguagesAndKeepsOneSize() {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{

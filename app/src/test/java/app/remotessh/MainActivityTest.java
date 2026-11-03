@@ -228,7 +228,7 @@ public class MainActivityTest {
     ScrollView sc = (ScrollView) find(content(), "对话消息");
     ViewGroup conversation = (ViewGroup) sc.getChildAt(0);
     assertTrue(sc.getScrollY() > 0);
-    assertEquals(conversation.getHeight() - sc.getHeight() + sc.getPaddingBottom(), sc.getScrollY());
+    assertEquals(conversation.getHeight() - sc.getHeight() + sc.getPaddingTop() + sc.getPaddingBottom(), sc.getScrollY());
     sc.scrollTo(0, 0);
     ChatItem latest = new ChatItem("latest", "agentMessage", "最新回复\n".repeat(50));
     app.items.add(latest); app.changed();
@@ -248,11 +248,11 @@ public class MainActivityTest {
     assertEquals(0, sc.getScrollY());
     find(content(), "滚动到最新消息").performClick();
     capture("scroll-jump"); shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
-    assertEquals(conversation.getHeight() - sc.getHeight() + sc.getPaddingBottom(), sc.getScrollY());
+    assertEquals(conversation.getHeight() - sc.getHeight() + sc.getPaddingTop() + sc.getPaddingBottom(), sc.getScrollY());
     latest.text += "跟随输出\n".repeat(20); app.changed();
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
     capture("scroll-follow-stream"); shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
-    assertEquals(conversation.getHeight() - sc.getHeight() + sc.getPaddingBottom(), sc.getScrollY());
+    assertEquals(conversation.getHeight() - sc.getHeight() + sc.getPaddingTop() + sc.getPaddingBottom(), sc.getScrollY());
     sc.scrollTo(0, 200);
     app.items.add(new ChatItem("last2", "agentMessage", "另一个工具结果\n".repeat(10))); app.changed();
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
@@ -292,7 +292,7 @@ public class MainActivityTest {
     capture("freeze-resumed"); shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
     assertTrue(sc.isFollowing()); assertTrue(bodies.containsKey("freeze-new"));
     assertTrue(original.getText().toString().contains("上方内容流式变长"));
-    assertEquals(conversation.getHeight() - sc.getHeight() + sc.getPaddingBottom(), sc.getScrollY());
+    assertEquals(conversation.getHeight() - sc.getHeight() + sc.getPaddingTop() + sc.getPaddingBottom(), sc.getScrollY());
   }
 
   @Test public void browserStatusShowsVersionsAndOffersManualUpdateEntry() throws Exception {
@@ -1573,7 +1573,7 @@ public class MainActivityTest {
     assertEquals(Gravity.TOP|Gravity.START,input.getGravity()&(Gravity.VERTICAL_GRAVITY_MASK|Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK));
     assertEquals(input.getHeight(),composer.getChildAt(1).getHeight());
     assertTrue(((View)composer.getParent()).getClipToOutline());
-    assertEquals(View.GONE,readOnly.getVisibility());
+    assertEquals(View.VISIBLE,readOnly.getVisibility());
     int[] buttonLocation=new int[2];
     View controls=composer.getChildAt(2);controls.getLocationOnScreen(buttonLocation);
     assertTrue("controls lost height: composer="+composer.getHeight()+" input="+input.getHeight(),
@@ -1583,8 +1583,36 @@ public class MainActivityTest {
         buttonLocation[1]+controls.getHeight()<=activity.getResources().getDisplayMetrics().heightPixels);
     enlarge.performClick();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));
     assertEquals(View.VISIBLE,readOnly.getVisibility());
-    input.requestFocus();assertEquals(View.GONE,readOnly.getVisibility());
+    input.requestFocus();assertEquals(View.VISIBLE,readOnly.getVisibility());
   }
+  @Test @Config(sdk={26,35}) public void disconnectedResumeRemainsVisibleAcrossEditorAndChromeStates() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=false;
+    app.threadId="offline-history";app.readOnly=false;app.connecting=false;app.busy=false;app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("readOnlyBar");field.setAccessible(true);
+    View bar=(View)field.get(activity);assertEquals(View.VISIBLE,bar.getVisibility());
+    field=MainActivity.class.getDeclaredField("resumeButton");field.setAccessible(true);TextView resume=(TextView)field.get(activity);
+    assertTrue(resume.isEnabled());assertEquals(UiText.get(R.string.ui_reconnect_and_resume),resume.getText());
+    field=MainActivity.class.getDeclaredField("composer");field.setAccessible(true);LinearLayout composer=(LinearLayout)field.get(activity);
+    ((FrameLayout)composer.getChildAt(1)).getChildAt(2).performClick();
+    EditText input=(EditText)find(content(),"消息输入框");input.requestFocus();
+    java.lang.reflect.Method size=MainActivity.class.getDeclaredMethod("sizeComposer",boolean.class);size.setAccessible(true);size.invoke(activity,true);
+    assertEquals("keyboard and enlarged input must not hide resume",View.VISIBLE,bar.getVisibility());
+    field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
+    ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));layoutContent();
+    assertEquals(View.VISIBLE,bar.getVisibility());
+    field=MainActivity.class.getDeclaredField("headerOverlay");field.setAccessible(true);
+    ConversationHeaderOverlay overlay=(ConversationHeaderOverlay)field.get(activity);
+    assertEquals("compact background is fully transparent",0,overlay.header.getBackground().getAlpha());
+    chrome.setCompact(false);shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));layoutContent();
+    assertEquals(255,overlay.header.getBackground().getAlpha());
+    field=MainActivity.class.getDeclaredField("scroll");field.setAccessible(true);View scroll=(View)field.get(activity);
+    assertEquals("timeline extends behind the header",0,((View)scroll.getParent()).getTop());
+    app.connected=true;app.readOnly=false;app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));
+    assertEquals(View.GONE,bar.getVisibility());
+  }
+
   @Test public void resumeStaysNearHeaderAndSeparateFromJumpAcrossRecoveryStates() throws Exception {
     RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;
     app.readOnly=true;app.threadId="history";
@@ -1863,6 +1891,35 @@ public class MainActivityTest {
     assertTrue("a new reading gesture must work after jumping",scroll.getScrollY()<latest);
     assertFalse(scroll.isFollowing());
   }
+  @Test @Config(sdk={26,35}) public void fastFlingContinuesWhileExpandedChromeCollapses() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;app.threadId="fling-collapse";
+    app.usage.update(Json.obj("rateLimits",Json.obj("primary",Json.obj("usedPercent",30,"windowDurationMins",300))),true);
+    for(int i=0;i<100;i++)app.items.add(new ChatItem("fast-"+i,"agentMessage","Message "+i+"\nMore content"));
+    app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("scroll");field.setAccessible(true);
+    ConversationScrollView scroll=(ConversationScrollView)field.get(activity);scroll.scrollTo(0,scroll.getScrollY()/2);layoutContent();
+    field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
+    ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(350));layoutContent();
+    field=MainActivity.class.getDeclaredField("composer");field.setAccessible(true);
+    LinearLayout composer=(LinearLayout)field.get(activity);((FrameLayout)composer.getParent()).getChildAt(1).performClick();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50));layoutContent();
+    long now=android.os.SystemClock.uptimeMillis();
+    dispatchTouch(scroll,now,now,MotionEvent.ACTION_DOWN,30,120);
+    dispatchTouch(scroll,now,now+12,MotionEvent.ACTION_MOVE,30,240);
+    dispatchTouch(scroll,now,now+24,MotionEvent.ACTION_MOVE,30,360);
+    dispatchTouch(scroll,now,now+32,MotionEvent.ACTION_UP,30,360);
+    field=ConversationChromeController.class.getDeclaredField("headerAnimator");field.setAccessible(true);
+    assertNotNull("reading starts the independent header animation",field.get(chrome));
+    scroll.fling(-8000);int start=scroll.getScrollY(),padding=scroll.getPaddingTop();
+    for(int i=0;i<14;i++){
+      shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(16));scroll.computeScroll();layoutContent();
+      assertEquals("header motion must not relayout the scrolling viewport every frame",padding,scroll.getPaddingTop());
+    }
+    assertTrue("fling must keep moving through the collapse",start-scroll.getScrollY()>100);
+    assertTrue("the fling must remain active during the animation",scroll.interactionActive());
+  }
+
   @Test public void quickFlingToLatestExpandsChromeWithoutOscillation() throws Exception {
     RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;app.threadId="fling";
     for(int i=0;i<60;i++)app.items.add(new ChatItem("line-"+i,"agentMessage","Message "+i+"\nSecond line"));
