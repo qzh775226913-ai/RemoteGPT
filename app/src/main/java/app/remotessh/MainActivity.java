@@ -22,6 +22,7 @@ public final class MainActivity extends Activity {
   private int bg, fg, muted, panel, line;
   private LinearLayout root, body, conversation, messages, empty, sidebar, composer, headerDetails, footer;
   private ConversationChromeController chrome;
+  private ConversationHeaderMotion headerMotion;
   private QuestionBubbleController questionBubble;
   private ConversationScrollView scroll;
   private ConversationFooterMotion footerMotion;
@@ -220,6 +221,7 @@ public final class MainActivity extends Activity {
     if(questionBubble!=null)questionBubble.dispose();
     if(resumeSpinner!=null)resumeSpinner.stop();
     if(chrome!=null)chrome.dispose();
+    if(headerMotion!=null)headerMotion.dispose();
     if(footerMotion!=null)footerMotion.dispose();
     app.main.removeCallbacks(refreshMedia);
     for(MessageImageTile tile:mediaTiles)tile.release();
@@ -253,6 +255,9 @@ public final class MainActivity extends Activity {
     if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
     else root.setFitsSystemWindows(true);
     setContentView(root);
+    if(Build.VERSION.SDK_INT<30)root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
+      if(chrome!=null && chrome.large() && input.getMinLines()!=(chrome.legacyKeyboardVisible()?8:14))sizeComposer();
+    });
     root.setOnApplyWindowInsetsListener(
         (v, insets) -> {
           if (Build.VERSION.SDK_INT >= 30) {
@@ -286,9 +291,11 @@ public final class MainActivity extends Activity {
     body.addView(center, new LinearLayout.LayoutParams(0, -1, 1));
     LinearLayout bar = row();
     bar.setPadding(dp(12), dp(4), dp(12), dp(4));
-    center.addView(bar, new LinearLayout.LayoutParams(-1, dp(56)));
-    bar.addView(
-        icon("menu", UiText.get(R.string.ui_open_connection_and_chat_history), this::showDrawer), new LinearLayout.LayoutParams(dp(48), dp(48)));
+    FrameLayout barHost = new FrameLayout(this);
+    center.addView(barHost, new LinearLayout.LayoutParams(-1, dp(56)));
+    barHost.addView(bar, new FrameLayout.LayoutParams(-1, -1));
+    View menuButton=icon("menu", UiText.get(R.string.ui_open_connection_and_chat_history), this::showDrawer);
+    bar.addView(menuButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
     LinearLayout heading = column();
     heading.setGravity(Gravity.CENTER);
     title = text(getString(R.string.app_name), 18, fg);
@@ -310,6 +317,7 @@ public final class MainActivity extends Activity {
     contextRing.setContentDescription(UiText.get(R.string.ui_conversation_menu));
     clickable(contextRing, this::chatMenu);
     bar.addView(contextRing, new LinearLayout.LayoutParams(dp(48), dp(48)));
+    headerMotion=new ConversationHeaderMotion(barHost,heading,runningIndicator,menuButton,contextRing,fg,panel,()->chrome.setCompact(false));
     projectLabel = text("", 12, muted);
     projectLabel.setPadding(dp(20), 0, dp(20), 0);
     projectLabel.setMaxLines(1);
@@ -400,7 +408,7 @@ public final class MainActivity extends Activity {
         (v, x, y, ox, oy) -> {
           jump.setVisibility(scroll.isFollowing() ? View.GONE : View.VISIBLE);
           if (scroll.isFollowing() && messageUpdatesPaused) scheduleRender();
-          if(chrome!=null)chrome.onScroll(y,oy,scroll.userScrolling(),scroll.nearBottom(),app.threadId.isEmpty() && app.items.isEmpty());
+          if(chrome!=null)chrome.onScroll(y,oy,scroll.userScrolling(),scroll.isFollowing(),app.threadId.isEmpty() && app.items.isEmpty());
           if(footerMotion!=null)footerMotion.scrollChanged();
           scheduleMedia();
         });
@@ -459,7 +467,7 @@ public final class MainActivity extends Activity {
     send = icon("arrow", UiText.get(R.string.ui_send_message), this::sendMessage);send.glyphScale=.36f;
     controls.addView(send, new LinearLayout.LayoutParams(dp(44), dp(44)));
     chrome=new ConversationChromeController(this,headerDetails,composer,input,
-        fg,muted,panel,this::sizeComposer,footerMotion::begin,footerMotion::end);
+        fg,muted,panel,this::sizeComposer,footerMotion::begin,footerMotion::end,headerMotion);
     questionBubble=new QuestionBubbleController(this,app,ui,viewport,(View)composer.getParent());
     scroll.setOnReadingTap(()->chrome.setCompact(false));
     input.addTextChangedListener(
@@ -509,13 +517,14 @@ public final class MainActivity extends Activity {
 
   private void sizeComposer() {
     WindowInsets insets = root.getRootWindowInsets();
-    sizeComposer(Build.VERSION.SDK_INT < 30 ? input.hasFocus()
+    sizeComposer(Build.VERSION.SDK_INT < 30 ? chrome!=null && chrome.large()?chrome.legacyKeyboardVisible():input.hasFocus()
         : insets != null && insets.isVisible(WindowInsets.Type.ime()));
   }
 
   private void sizeComposer(boolean keyboardVisible) {
-    input.setMinLines(chrome!=null && chrome.large()?8:1);
-    input.setMaxLines(chrome!=null && chrome.large()?8:input.length() == 0 ? 1 : input.hasFocus() && keyboardVisible ? 4 : 3);
+    int expandedLines=keyboardVisible?8:14;
+    input.setMinLines(chrome!=null && chrome.large()?expandedLines:1);
+    input.setMaxLines(chrome!=null && chrome.large()?expandedLines:input.length() == 0 ? 1 : input.hasFocus() && keyboardVisible ? 4 : 3);
     if(chrome!=null)chrome.contentChanged();
     positionReadOnlyBar();
   }
@@ -569,6 +578,7 @@ public final class MainActivity extends Activity {
     if (!renderedThread.equals(app.threadId)) {
       if(imageDialog!=null)imageDialog.dismiss();
       renderedThread = app.threadId;
+      headerMotion.reset();
       expandedActivity.clear();
       collapseComposer();
       if (input != null) {
@@ -620,6 +630,7 @@ public final class MainActivity extends Activity {
         + (app.serviceTierSummary().isEmpty() ? "" : " · " + app.serviceTierSummary()));
     modelButton.setTooltipText(modelButton.getText());
     runningIndicator.setVisibility(app.currentThreadRunning() ? View.VISIBLE : View.GONE);
+    headerMotion.setRunning(app.currentThreadRunning(),app.connected && !app.connecting && !app.recoveryInProgress());
     if (scroll.isFollowing() || historyRender) {
       messageUpdatesPaused = false;
       jump.setTooltipText(UiText.get(R.string.ui_scroll_to_latest_message));

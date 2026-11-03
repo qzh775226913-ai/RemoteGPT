@@ -595,6 +595,45 @@ public class MainActivityTest {
     assertSame(input, inputField(root, "消息输入框"));
   }
 
+  @Test public void expandedComposerKeepsKeyboardHeightAndAddsSixLinesWithoutKeyboard() throws Exception {
+    EditText input=inputField(content(),"消息输入框");
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("composer");field.setAccessible(true);
+    LinearLayout composer=(LinearLayout)field.get(activity);
+    ((FrameLayout)composer.getChildAt(1)).getChildAt(2).performClick();
+    java.lang.reflect.Method size=MainActivity.class.getDeclaredMethod("sizeComposer",boolean.class);size.setAccessible(true);
+    size.invoke(activity,false);assertEquals(14,input.getMinLines());assertEquals(14,input.getMaxLines());
+    size.invoke(activity,true);assertEquals(8,input.getMinLines());assertEquals(8,input.getMaxLines());
+    size.invoke(activity,false);assertEquals(14,input.getMaxLines());
+  }
+
+  @Test public void compactStatusTransitionsAndExpandsBothChromeSections() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;
+    app.threadId="status-bubble";app.turnId="running";app.busy=true;
+    app.items.add(new ChatItem("line","agentMessage","Content"));app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
+    ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));layoutContent();
+    field=MainActivity.class.getDeclaredField("headerMotion");field.setAccessible(true);
+    Object header=field.get(activity);field=ConversationHeaderMotion.class.getDeclaredField("bubble");field.setAccessible(true);
+    View bubble=(View)field.get(header);assertEquals(View.VISIBLE,bubble.getVisibility());
+    assertEquals(UiText.get(R.string.ui_the_current_conversation_is_running),bubble.getContentDescription());
+    app.busy=false;app.turnId="";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(120));
+    assertEquals(UiText.get(R.string.ui_task_completed),bubble.getContentDescription());
+    field=bubble.getClass().getDeclaredField("transition");field.setAccessible(true);
+    android.animation.ValueAnimator transition=(android.animation.ValueAnimator)field.get(bubble);assertNotNull(transition);
+    transition.setCurrentPlayTime(210);
+    field=bubble.getClass().getDeclaredField("completion");field.setAccessible(true);
+    float mid=field.getFloat(bubble);assertTrue("completion draws progressively",mid>0 && mid<1);
+    transition.end();assertEquals(1f,field.getFloat(bubble),.001f);
+    assertTrue(bubble.performClick());shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(400));
+    field=MainActivity.class.getDeclaredField("headerDetails");field.setAccessible(true);assertEquals(View.VISIBLE,((View)field.get(activity)).getVisibility());
+    field=MainActivity.class.getDeclaredField("composer");field.setAccessible(true);assertEquals(View.VISIBLE,((View)field.get(activity)).getVisibility());
+    assertEquals(View.INVISIBLE,bubble.getVisibility());
+    app.threadId="other-status";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));
+    assertEquals("a different idle thread must not inherit completion",UiText.get(R.string.ui_conversation_information),bubble.getContentDescription());
+  }
+
   @Test public void unfocusedComposerKeepsMultilineDraftReadable() {
     EditText input = inputField(content(), "消息输入框");
     assertNotNull(input);
@@ -1751,8 +1790,9 @@ public class MainActivityTest {
     assertTrue("return scroll must advance toward latest: "+olderY+" -> "+scroll.getScrollY(),scroll.getScrollY()>olderY);
     dispatchTouch(scroll,time,time+30,MotionEvent.ACTION_UP,20,250);
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
-    assertEquals(View.VISIBLE,details.getVisibility());
-    assertEquals(View.VISIBLE,composer.getVisibility());
+    assertFalse("the reverse gesture remains in history",scroll.nearBottom());
+    assertEquals(View.GONE,details.getVisibility());
+    assertEquals(View.GONE,composer.getVisibility());
     field=MainActivity.class.getDeclaredField("chrome");field.setAccessible(true);
     ConversationChromeController chrome=(ConversationChromeController)field.get(activity);
     chrome.setCompact(true);shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(500));

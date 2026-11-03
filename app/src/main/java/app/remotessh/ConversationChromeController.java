@@ -24,16 +24,17 @@ final class ConversationChromeController {
   private final Runnable resizeInput,endMotion;
   private final java.util.function.IntConsumer beginMotion;
   private boolean compact,composerCompact,large;
-  private int accumulated, direction;
+  private final ConversationHeaderMotion headerMotion;
   private ValueAnimator headerAnimator, composerAnimator;
   private final int regularWidth;
   private int composerTargetHeight;
 
   ConversationChromeController(Activity activity, LinearLayout header, LinearLayout composer,
       EditText input, int foreground, int muted,
-      int panel, Runnable resizeInput,java.util.function.IntConsumer beginMotion,Runnable endMotion) {
+      int panel, Runnable resizeInput,java.util.function.IntConsumer beginMotion,Runnable endMotion,
+      ConversationHeaderMotion headerMotion) {
     this.activity=activity;this.header=header;this.composer=composer;this.input=input;
-    this.resizeInput=resizeInput;this.beginMotion=beginMotion;this.endMotion=endMotion;
+    this.resizeInput=resizeInput;this.beginMotion=beginMotion;this.endMotion=endMotion;this.headerMotion=headerMotion;
     LinearLayout parent=(LinearLayout)composer.getParent();
     int index=parent.indexOfChild(composer);
     LinearLayout.LayoutParams hostParams=(LinearLayout.LayoutParams)composer.getLayoutParams();
@@ -85,6 +86,12 @@ final class ConversationChromeController {
   }
 
   boolean large() {return large;}
+  boolean legacyKeyboardVisible(){
+    android.graphics.Rect frame=new android.graphics.Rect();
+    activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
+    if(frame.height()<=0)return input.hasFocus();
+    return activity.getResources().getDisplayMetrics().heightPixels-frame.height()>dp(120);
+  }
   void restore() {large=false;enlarge.icon="expand";
     enlarge.setContentDescription(UiText.get(R.string.ui_expand_composer));enlarge.invalidate();resizeInput.run();
     if(compact || composerCompact)setCompact(false);}
@@ -96,13 +103,8 @@ final class ConversationChromeController {
 
   void onScroll(int y,int oldY,boolean userScroll,boolean atLatest,boolean home) {
     if(!userScroll || editingWithKeyboard())return;
-    int delta=y-oldY;
-    if(delta==0)return;
-    if(atLatest && delta>0){accumulated=0;direction=0;setCompact(false,home);return;}
-    int sign=delta<0?1:-1;
-    if(sign!=direction){direction=sign;accumulated=0;}
-    accumulated+=Math.min(Math.abs(delta),dp(60));
-    if(accumulated>=dp(sign>0?32:40)) {setCompact(sign>0,home);accumulated=0;}
+    if(y==oldY)return;
+    setCompact(!atLatest,home);
   }
 
   void keepComposerOpen(){
@@ -111,7 +113,7 @@ final class ConversationChromeController {
 
   void setCompact(boolean value) {setCompact(value,false);}
   private void setCompact(boolean value,boolean home) {
-    if(compact!=value){compact=value;animateHeader(value);}
+    if(compact!=value){compact=value;animateHeader(value);headerMotion.setCompact(value);}
     boolean shrinkComposer=value && !home;
     if(composerCompact!=shrinkComposer){composerCompact=shrinkComposer;animateComposer(shrinkComposer);}
   }

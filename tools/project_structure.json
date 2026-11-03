@@ -64,6 +64,7 @@
       "ContextRingView",
       "ContextUsagePanel",
       "ConversationChromeController",
+      "ConversationHeaderMotion",
       "ConversationFooterMotion",
       "ConversationOverlayLayout",
       "ComposerRenderCache",
