@@ -72,17 +72,16 @@ final class ConversationChromeController {
       }
     };
     inputLayer.addView(input,new FrameLayout.LayoutParams(-1,-2));
-    expandHaze=new View(activity);
     boolean light=Color.red(panel)+Color.green(panel)+Color.blue(panel)>=384;
-    int hazeColor=light?panel&0x00ffffff:0;
-    GradientDrawable haze=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-        new int[]{Color.TRANSPARENT,(light?185:55)<<24|hazeColor,(light?225:90)<<24|hazeColor});
-    haze.setCornerRadius(dp(18));expandHaze.setBackground(haze);
+    if(light){
+      expandHaze=new View(activity);int hazeColor=panel&0x00ffffff;
+      GradientDrawable haze=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+          new int[]{Color.TRANSPARENT,185<<24|hazeColor,225<<24|hazeColor});
+      haze.setCornerRadius(dp(18));expandHaze.setBackground(haze);
+    } else expandHaze=new ComposerButtonGlass(activity,composerHost,input,composerGlass);
     FrameLayout.LayoutParams glassParams=new FrameLayout.LayoutParams(dp(43),dp(36),Gravity.TOP|Gravity.END);
     glassParams.topMargin=dp(2);glassParams.rightMargin=dp(2);
     inputLayer.addView(expandHaze,glassParams);
-    if(android.os.Build.VERSION.SDK_INT>=31)expandHaze.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-        dp(2),dp(2),android.graphics.Shader.TileMode.CLAMP));
     enlarge=new IconView(activity,"expand",foreground);
     enlarge.setContentDescription(UiText.get(R.string.ui_expand_composer));
     enlarge.setOnClickListener(v->{large=!large;enlarge.icon=large?"collapse":"expand";
@@ -133,7 +132,9 @@ final class ConversationChromeController {
   void updateEditing(boolean visible){keyboardVisible=visible;refreshEditingSurface();}
   private void refreshEditingSurface(){
     boolean editing=!composerCompact && (keyboardVisible || input.hasFocus());
-    composerGlass.setLiveGeometry(editing);expandHaze.setVisibility(editing?View.INVISIBLE:View.VISIBLE);
+    composerGlass.setLiveGeometry(editing);
+    if(!(expandHaze instanceof ComposerButtonGlass))expandHaze.setVisibility(editing?View.INVISIBLE:View.VISIBLE);
+    expandHaze.invalidate();
     if(editing)composerGlass.refreshEditingFrame();
   }
 

@@ -606,7 +606,8 @@ public class MainActivityTest {
     LinearLayout composer=(LinearLayout)field.get(activity);View host=(View)composer.getParent();
     FrameLayout inputLayer=(FrameLayout)composer.getChildAt(1);EditText input=(EditText)inputLayer.getChildAt(0);
     View haze=inputLayer.getChildAt(1),expand=inputLayer.getChildAt(2);int padding=input.getPaddingRight();
-    input.requestFocus();layoutContent();assertEquals("focused editing has no local haze",View.INVISIBLE,haze.getVisibility());
+    input.requestFocus();layoutContent();assertEquals("the button backdrop remains visible while editing",View.VISIBLE,haze.getVisibility());
+    assertTrue("the button blurs the text and backdrop",haze instanceof ComposerButtonGlass);
     assertEquals(View.VISIBLE,expand.getVisibility());
     android.graphics.drawable.Drawable background=host.getBackground();assertTrue(background instanceof ConversationGlass);
     android.graphics.drawable.Drawable.Callback originalCallback=background.getCallback();int[] refreshes={0};

@@ -27,11 +27,10 @@ final class ConversationGlass extends Drawable {
   private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
   private final Path clip=new Path();
   private final RectF area=new RectF();
-  private final Rect sampleRect=new Rect();
   private final Drawable fallback,lightSurface;
   private final int[] sourcePosition=new int[2],ownerPosition=new int[2];
   private Bitmap snapshot;
-  private int alpha=255,snapshotWidth,snapshotHeight;
+  private int alpha=255,snapshotWidth,snapshotHeight,sampledPadding;
   private long sampledAt=Long.MIN_VALUE;
   private boolean dirty=true,refreshScheduled,gpuDisabled,tracking,liveGeometry;
   private float sampledDx=Float.NaN,sampledDy=Float.NaN;
@@ -98,12 +97,17 @@ final class ConversationGlass extends Drawable {
     if(layer!=-1)canvas.restoreToCount(layer);canvas.restoreToCount(saved);
   }
   private boolean drawSoftware(Canvas canvas,int width,int height,float dx,float dy){
-    int needW=Math.max(1,(width+DOWNSAMPLE-1)/DOWNSAMPLE),needH=Math.max(1,(height+DOWNSAMPLE-1)/DOWNSAMPLE);
+    int padding=Math.max(1,(int)Math.ceil(72*density/DOWNSAMPLE));
+    int needW=Math.max(1,(width+DOWNSAMPLE-1)/DOWNSAMPLE)+2*padding;
+    int needH=Math.max(1,(height+DOWNSAMPLE-1)/DOWNSAMPLE)+2*padding;
     long now=SystemClock.uptimeMillis();
     boolean grow=snapshot==null || needW>snapshotWidth || needH>snapshotHeight;
     boolean geometryChanged=Float.compare(dx,sampledDx)!=0 || Float.compare(dy,sampledDy)!=0 ||
         width!=sampledWidth || height!=sampledHeight || source.getWidth()!=sampledSourceWidth || source.getHeight()!=sampledSourceHeight;
-    if(grow || sampledAt==Long.MIN_VALUE || liveGeometry && (geometryChanged || dirty) || dirty && now-sampledAt>=80){
+    float shiftX=dx-sampledDx,shiftY=dy-sampledDy;
+    float left=sampledPadding*DOWNSAMPLE-shiftX,top=sampledPadding*DOWNSAMPLE-shiftY;
+    boolean outside=left<0 || top<0 || left+width>snapshotWidth*DOWNSAMPLE || top+height>snapshotHeight*DOWNSAMPLE;
+    if(grow || sampledAt==Long.MIN_VALUE || outside || liveGeometry && (geometryChanged || dirty) || dirty && now-sampledAt>=80){
       if(grow){
         int w=Math.max(snapshotWidth,((needW+15)/16)*16),h=Math.max(snapshotHeight,((needH+15)/16)*16);
         if(snapshot!=null)snapshot.recycle();snapshot=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
@@ -111,16 +115,25 @@ final class ConversationGlass extends Drawable {
       }
       int w=snapshotWidth,h=snapshotHeight;
       Canvas capture=new Canvas(snapshot);capture.drawColor(base);capture.scale(1f/DOWNSAMPLE,1f/DOWNSAMPLE);
-      clipSource(capture,source,dx,dy);
-      try{source.draw(capture);}catch(IllegalArgumentException | IllegalStateException unsupported){return false;}
+      capture.translate(padding*DOWNSAMPLE,padding*DOWNSAMPLE);
+      try{drawSoftwareSource(capture,source,dx,dy);}catch(IllegalArgumentException | IllegalStateException unsupported){return false;}
       snapshot.getPixels(pixels,0,w,0,0,w,h);boxBlur(pixels,work,w,h,2);
       snapshot.setPixels(pixels,0,w,0,0,w,h);sampledAt=now;dirty=false;
       sampledDx=dx;sampledDy=dy;sampledWidth=width;sampledHeight=height;
-      sampledSourceWidth=source.getWidth();sampledSourceHeight=source.getHeight();
+      sampledSourceWidth=source.getWidth();sampledSourceHeight=source.getHeight();sampledPadding=padding;
     } else if(dirty && !refreshScheduled){refreshScheduled=true;owner.postDelayed(refresh,Math.max(1,80-(now-sampledAt)));}
-    sampleRect.set(0,0,needW,needH);
     paint.setColor(Color.WHITE);paint.setAlpha(255);
-    canvas.drawBitmap(snapshot,sampleRect,area,paint);return true;
+    canvas.drawColor(base);int saved=canvas.save();
+    float viewportX=dx+source.getScrollX(),viewportY=dy+source.getScrollY();
+    canvas.clipRect(viewportX,viewportY,viewportX+source.getWidth(),viewportY+source.getHeight());
+    canvas.translate(dx-sampledDx-sampledPadding*DOWNSAMPLE,dy-sampledDy-sampledPadding*DOWNSAMPLE);
+    canvas.scale(DOWNSAMPLE,DOWNSAMPLE);canvas.drawBitmap(snapshot,0,0,paint);canvas.restoreToCount(saved);return true;
+  }
+  private static void drawSoftwareSource(Canvas canvas,View source,float dx,float dy){
+    if(source instanceof android.widget.ScrollView && ((android.widget.ScrollView)source).getChildCount()==1){
+      View child=((android.widget.ScrollView)source).getChildAt(0);
+      canvas.translate(dx+child.getLeft()-child.getScrollX(),dy+child.getTop()-child.getScrollY());child.draw(canvas);
+    } else {clipSource(canvas,source,dx,dy);source.draw(canvas);}
   }
   private static void clipSource(Canvas canvas,View source,float dx,float dy){
     float left=dx+source.getScrollX(),top=dy+source.getScrollY();
@@ -128,17 +141,23 @@ final class ConversationGlass extends Drawable {
   }
   // Two separable box passes, downsampled sixfold, approximate a smooth Gaussian.
   static void boxBlur(int[] pixels,int[] work,int width,int height,int radius){
-    for(int y=0;y<height;y++)for(int x=0;x<width;x++)work[y*width+x]=average(pixels,width,height,x,y,radius,true);
-    for(int y=0;y<height;y++)for(int x=0;x<width;x++)pixels[y*width+x]=average(work,width,height,x,y,radius,false);
+    blurPass(pixels,work,width,height,radius,true);blurPass(work,pixels,width,height,radius,false);
   }
-  private static int average(int[] input,int width,int height,int x,int y,int radius,boolean horizontal){
-    int a=0,r=0,g=0,b=0,n=radius*2+1;
-    for(int k=-radius;k<=radius;k++){
-      int px=horizontal?Math.max(0,Math.min(width-1,x+k)):x;
-      int py=horizontal?y:Math.max(0,Math.min(height-1,y+k));
-      int color=input[py*width+px];a+=Color.alpha(color);r+=Color.red(color);g+=Color.green(color);b+=Color.blue(color);
+  private static void blurPass(int[] input,int[] output,int width,int height,int radius,boolean horizontal){
+    int length=horizontal?width:height,lines=horizontal?height:width,stride=horizontal?1:width,n=radius*2+1;
+    for(int line=0;line<lines;line++){
+      int start=horizontal?line*width:line,a=0,r=0,g=0,b=0;
+      for(int k=-radius;k<=radius;k++){
+        int color=input[start+Math.max(0,Math.min(length-1,k))*stride];
+        a+=Color.alpha(color);r+=Color.red(color);g+=Color.green(color);b+=Color.blue(color);
+      }
+      for(int p=0;p<length;p++){
+        output[start+p*stride]=Color.argb(a/n,r/n,g/n,b/n);
+        int old=input[start+Math.max(0,p-radius)*stride],next=input[start+Math.min(length-1,p+radius+1)*stride];
+        a+=Color.alpha(next)-Color.alpha(old);r+=Color.red(next)-Color.red(old);
+        g+=Color.green(next)-Color.green(old);b+=Color.blue(next)-Color.blue(old);
+      }
     }
-    return Color.argb(a/n,r/n,g/n,b/n);
   }
   void dispose(){owner.removeCallbacks(refresh);refreshScheduled=false;if(snapshot!=null){snapshot.recycle();snapshot=null;}pixels=null;work=null;gpu=null;}
   @Override public void getOutline(Outline outline){Rect b=getBounds();outline.setRoundRect(b,radius(b));}

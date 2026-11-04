@@ -31,6 +31,26 @@ import org.robolectric.annotation.GraphicsMode;
 @Config(sdk=35,qualifiers="en-w320dp-h720dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ConversationChromeVisualTest {
+  @Test public void fastBlurMatchesClampedBoxReference() {
+    java.util.Random random=new java.util.Random(17);
+    for(int width:new int[]{1,3,8})for(int height:new int[]{1,2,7}){
+      int[] pixels=new int[width*height];for(int i=0;i<pixels.length;i++)pixels[i]=random.nextInt();
+      int[] expected=pixels.clone(),scratch=new int[pixels.length];
+      referencePass(expected,scratch,width,height,true);referencePass(scratch,expected,width,height,false);
+      ConversationGlass.boxBlur(pixels,new int[pixels.length],width,height,2);assertArrayEquals(expected,pixels);
+    }
+  }
+  private static void referencePass(int[] input,int[] output,int width,int height,boolean horizontal){
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+      int a=0,r=0,g=0,b=0;for(int k=-2;k<=2;k++){
+        int px=horizontal?Math.max(0,Math.min(width-1,x+k)):x;
+        int py=horizontal?y:Math.max(0,Math.min(height-1,y+k));int c=input[py*width+px];
+        a+=Color.alpha(c);r+=Color.red(c);g+=Color.green(c);b+=Color.blue(c);
+      }
+      output[y*width+x]=Color.argb(a/5,r/5,g/5,b/5);
+    }
+  }
+
   @Test public void composerHasSubtleInsetEdgeInBothThemes() throws Exception {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{
@@ -125,6 +145,53 @@ public class ConversationChromeVisualTest {
       int above=Color.red(image.getPixel(140,25)),boundary=Color.red(image.getPixel(140,40)),below=Color.red(image.getPixel(140,55));
       assertTrue("the horizontal boundary remains blurred",boundary>Math.min(above,below) && boundary<Math.max(above,below));
       glass.dispose();
+    } finally {owner.pause().stop().destroy();}
+  }
+
+  @Test @Config(sdk={26,35}) public void glassMovesSmoothlyBetweenBackdropCaptures() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
+      ConversationScrollView scroll=new ConversationScrollView(activity);int[] captures={0};
+      View source=new View(activity){@Override protected void onDraw(Canvas canvas){
+        captures[0]++;Paint ink=new Paint();ink.setColor(Color.BLACK);canvas.drawRect(0,0,320,160,ink);
+        ink.setColor(Color.WHITE);canvas.drawRect(0,160,320,320,ink);
+      }};
+      source.setMinimumHeight(320);scroll.addView(source,new android.widget.ScrollView.LayoutParams(320,320));scroll.read();
+      root.addView(scroll,new android.widget.FrameLayout.LayoutParams(320,160));View target=new View(activity);
+      root.addView(target,new android.widget.FrameLayout.LayoutParams(320,160));activity.setContentView(root);
+      root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
+      root.layout(0,0,320,160);scroll.scrollTo(0,60);assertEquals(60,scroll.getScrollY());
+      ConversationGlass glass=new ConversationGlass(target,scroll,true);glass.setBounds(0,0,320,160);
+      Bitmap image=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(image));int initial=captures[0];
+      int previous=-1,changes=0;StringBuilder observed=new StringBuilder();
+      for(int y:new int[]{60,66,72,78,84,90,96,102}){
+        scroll.scrollTo(0,y);glass.contentChanged();image.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(image));
+        int value=Color.red(image.getPixel(160,80));observed.append(y).append(':').append(value).append(' ');if(previous>=0 && value>previous)changes++;
+        assertTrue("background must move continuously with scrolling",value>=previous);previous=value;
+      }
+      assertTrue("the blurred boundary must move across multiple frames: "+observed,changes>=4);
+      assertEquals("small movements reuse the padded capture",initial,captures[0]);glass.dispose();
+    } finally {owner.pause().stop().destroy();}
+  }
+
+  @Test @Config(sdk={26,35}) public void expandButtonBlursTheInputBehindIt() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
+      View source=new View(activity);source.setBackgroundColor(Color.BLACK);root.addView(source,new android.widget.FrameLayout.LayoutParams(320,160));
+      android.widget.FrameLayout host=new android.widget.FrameLayout(activity);root.addView(host,new android.widget.FrameLayout.LayoutParams(320,160));
+      ConversationGlass glass=new ConversationGlass(host,source,true,26,ComposerSurface.create(activity,0xff303030));host.setBackground(glass);
+      View input=new View(activity){@Override protected void onDraw(Canvas canvas){Paint ink=new Paint();ink.setColor(Color.WHITE);canvas.drawRect(160,0,320,160,ink);}};
+      host.addView(input,new android.widget.FrameLayout.LayoutParams(320,160));
+      ComposerButtonGlass button=new ComposerButtonGlass(activity,host,input,glass);
+      host.addView(button,new android.widget.FrameLayout.LayoutParams(120,80));activity.setContentView(root);
+      root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
+      root.layout(0,0,320,160);button.layout(100,40,220,120);glass.setBounds(0,0,320,160);
+      Bitmap result=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888);button.draw(new Canvas(result));
+      int left=Color.red(result.getPixel(30,40)),edge=Color.red(result.getPixel(60,40)),right=Color.red(result.getPixel(90,40));
+      assertTrue("the button blurs the actual input pixels",left<edge && edge<right);
+      button.release();glass.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
