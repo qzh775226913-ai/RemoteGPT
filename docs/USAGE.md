@@ -1,6 +1,6 @@
 # 使用说明
 
-适用版本：1.1.2。手机通过 SSH 操作远端 Codex，账户与模型服务在服务器上配置。
+适用源码版本：1.1.3。手机通过 SSH 操作远端 Codex，账户与模型服务在服务器上配置。
 
 [English guide](USAGE.en.md) · [下载 APK](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v1.1.2/RemoteGPT-1.1.2-Android-universal-debug.apk)
 
