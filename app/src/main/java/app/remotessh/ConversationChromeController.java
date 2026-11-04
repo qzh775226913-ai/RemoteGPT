@@ -79,7 +79,7 @@ final class ConversationChromeController {
           new int[]{Color.TRANSPARENT,185<<24|hazeColor,225<<24|hazeColor});
       haze.setCornerRadius(dp(18));expandHaze.setBackground(haze);
     } else expandHaze=new ComposerButtonGlass(activity,composerHost,input,composerGlass);
-    FrameLayout.LayoutParams glassParams=new FrameLayout.LayoutParams(dp(43),dp(36),Gravity.TOP|Gravity.END);
+    FrameLayout.LayoutParams glassParams=new FrameLayout.LayoutParams(dp(40),dp(36),Gravity.TOP|Gravity.END);
     glassParams.topMargin=dp(2);glassParams.rightMargin=dp(2);
     inputLayer.addView(expandHaze,glassParams);
     enlarge=new IconView(activity,"expand",foreground);

@@ -191,6 +191,11 @@ public class ConversationChromeVisualTest {
       Bitmap result=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888);button.draw(new Canvas(result));
       int left=Color.red(result.getPixel(30,40)),edge=Color.red(result.getPixel(60,40)),right=Color.red(result.getPixel(90,40));
       assertTrue("the button blurs the actual input pixels",left<edge && edge<right);
+      int centerAlpha=Color.alpha(result.getPixel(60,40)),nearAlpha=Color.alpha(result.getPixel(78,40));
+      int outerAlpha=Color.alpha(result.getPixel(92,40));
+      assertTrue("blur is strongest beneath the icon",centerAlpha>nearAlpha && nearAlpha>outerAlpha && outerAlpha>0);
+      assertEquals("blur fades away beyond its circular edge",0,Color.alpha(result.getPixel(5,40)));
+      assertEquals("the fade is centered on the icon",outerAlpha,Color.alpha(result.getPixel(60,7)),12);
       button.release();glass.dispose();
     } finally {owner.pause().stop().destroy();}
   }

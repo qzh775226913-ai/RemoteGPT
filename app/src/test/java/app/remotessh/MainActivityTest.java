@@ -609,6 +609,12 @@ public class MainActivityTest {
     input.requestFocus();layoutContent();assertEquals("the button backdrop remains visible while editing",View.VISIBLE,haze.getVisibility());
     assertTrue("the button blurs the text and backdrop",haze instanceof ComposerButtonGlass);
     assertEquals(View.VISIBLE,expand.getVisibility());
+    assertEquals("the blur and icon share the same horizontal position",expand.getLeft(),haze.getLeft());
+    assertEquals("the blur and icon share the same vertical position",expand.getTop(),haze.getTop());
+    assertEquals(expand.getWidth(),haze.getWidth());assertEquals(expand.getHeight(),haze.getHeight());
+    expand.performClick();layoutContent();assertEquals("collapse",((IconView)expand).icon);
+    assertEquals(expand.getLeft(),haze.getLeft());assertEquals(expand.getTop(),haze.getTop());
+    expand.performClick();layoutContent();assertEquals("expand",((IconView)expand).icon);
     android.graphics.drawable.Drawable background=host.getBackground();assertTrue(background instanceof ConversationGlass);
     android.graphics.drawable.Drawable.Callback originalCallback=background.getCallback();int[] refreshes={0};
     background.setCallback(new android.graphics.drawable.Drawable.Callback(){
