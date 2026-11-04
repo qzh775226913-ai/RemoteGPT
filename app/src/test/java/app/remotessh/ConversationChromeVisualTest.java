@@ -128,6 +128,30 @@ public class ConversationChromeVisualTest {
     } finally {owner.pause().stop().destroy();}
   }
 
+  @Test @Config(sdk=35) public void hardwareTargetUsesStableFullBitmapBackdrop() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
+      boolean[] softwareCapture={false};View source=new View(activity){@Override protected void onDraw(Canvas canvas){
+        softwareCapture[0]=!canvas.isHardwareAccelerated();Paint ink=new Paint();
+        ink.setColor(Color.BLACK);canvas.drawRect(0,0,160,160,ink);
+        ink.setColor(Color.WHITE);canvas.drawRect(160,0,320,160,ink);
+      }};
+      root.addView(source,new android.widget.FrameLayout.LayoutParams(320,160));View target=new View(activity);
+      root.addView(target,new android.widget.FrameLayout.LayoutParams(320,160));activity.setContentView(root);
+      root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
+      root.layout(0,0,320,160);
+      ConversationGlass glass=new ConversationGlass(target,source,true);glass.setBounds(0,0,320,160);
+      Bitmap image=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);
+      Canvas hardwareTarget=new Canvas(image){@Override public boolean isHardwareAccelerated(){return true;}};
+      glass.draw(hardwareTarget);
+      assertTrue("hardware targets capture the backdrop into one software bitmap",softwareCapture[0]);
+      int left=Color.red(image.getPixel(100,80)),edge=Color.red(image.getPixel(160,80)),right=Color.red(image.getPixel(220,80));
+      assertTrue("the hardware target receives a genuinely blurred background",left<edge && edge<right);
+      glass.dispose();
+    } finally {owner.pause().stop().destroy();}
+  }
+
   @Test @Config(sdk={26,35}) public void composerGlassFallsBackWhenSourceCannotBeCaptured() {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{

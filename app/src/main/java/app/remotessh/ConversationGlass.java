@@ -82,13 +82,12 @@ final class ConversationGlass extends Drawable {
     int saved=canvas.save();canvas.translate(bounds.left,bounds.top);
     canvas.clipPath(clip);
     int layer=alpha<255?canvas.saveLayerAlpha(0,0,width,height,alpha):-1;
-    boolean rendered=false;
-    if(Build.VERSION.SDK_INT>=31 && canvas.isHardwareAccelerated() && !gpuDisabled){
+    boolean rendered=drawSoftware(canvas,width,height,dx,dy);
+    if(!rendered && Build.VERSION.SDK_INT>=31 && canvas.isHardwareAccelerated() && !gpuDisabled){
       try{if(gpu==null)gpu=new GpuBlur(density);
         ((GpuBlur)gpu).draw(canvas,source,width,height,dx,dy,base);rendered=true;
       }catch(RuntimeException unsupported){gpuDisabled=true;gpu=null;}
     }
-    if(!rendered)rendered=drawSoftware(canvas,width,height,dx,dy);
     if(!rendered && fallback!=null)fallback.draw(canvas);
     paint.setStyle(Paint.Style.FILL);paint.setColor(dark?0x7720242a:0x5a161b20);
     canvas.drawRect(0,0,width,height,paint);

@@ -727,6 +727,9 @@ public class MainActivityTest {
     ConversationChromeController chrome=(ConversationChromeController)field.get(activity);chrome.setCompact(true);
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(500));layoutContent();
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));layoutContent();
+    android.graphics.drawable.LayerDrawable layers=(android.graphics.drawable.LayerDrawable)left.getBackground();
+    android.graphics.drawable.InsetDrawable inset=(android.graphics.drawable.InsetDrawable)layers.getDrawable(0);
+    assertEquals("compact side glass matches the jump button without a sharp background leaking through",255,inset.getDrawable().getAlpha());
     int[] l1=new int[2],r1=new int[2];left.getLocationOnScreen(l1);right.getLocationOnScreen(r1);
     assertArrayEquals("left button stays anchored",l0,l1);assertArrayEquals("right button stays anchored",r0,r1);
     host.getLocationOnScreen(a);jump.getLocationOnScreen(b);
@@ -1753,7 +1756,7 @@ public class MainActivityTest {
       android.graphics.drawable.LayerDrawable background=(android.graphics.drawable.LayerDrawable)button.getBackground();
       android.graphics.drawable.InsetDrawable inset=(android.graphics.drawable.InsetDrawable)background.getDrawable(0);
       assertTrue(name+" uses the same glass as jump",inset.getDrawable() instanceof ConversationGlass);
-      assertEquals(200,inset.getDrawable().getAlpha());
+      assertEquals(255,inset.getDrawable().getAlpha());
     }
     field=ConversationHeaderMotion.class.getDeclaredField("bubble");field.setAccessible(true);View bubble=(View)field.get(motion);
     assertTrue(bubble.getBackground() instanceof ConversationGlass);
