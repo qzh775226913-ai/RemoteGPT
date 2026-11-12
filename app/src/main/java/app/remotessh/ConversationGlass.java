@@ -34,6 +34,7 @@ final class ConversationGlass extends Drawable {
   private long sampledAt=Long.MIN_VALUE;
   private boolean dirty=true,refreshScheduled,gpuDisabled,tracking,liveGeometry;
   private float sampledDx=Float.NaN,sampledDy=Float.NaN;
+  private float sampledTranslationX,sampledTranslationY,trackedTranslationX,trackedTranslationY;
   private int sampledWidth,sampledHeight,sampledSourceWidth,sampledSourceHeight;
   private final int[] tracked=new int[8],current=new int[8];
   private final Runnable refresh=()->{refreshScheduled=false;invalidateSelf();};
@@ -69,22 +70,26 @@ final class ConversationGlass extends Drawable {
     current[4]=sourcePosition[0]-source.getScrollX();current[5]=sourcePosition[1]-source.getScrollY();
     current[6]=source.getWidth();current[7]=source.getHeight();boolean changed=!tracking;
     for(int i=0;i<current.length;i++){if(tracked[i]!=current[i])changed=true;tracked[i]=current[i];}
-    tracking=true;if(changed)contentChanged();
+    float tx=timelineTranslation(true),ty=timelineTranslation(false);
+    boolean moved=!tracking || Float.compare(tx,trackedTranslationX)!=0 || Float.compare(ty,trackedTranslationY)!=0;
+    trackedTranslationX=tx;trackedTranslationY=ty;tracking=true;
+    if(changed)contentChanged();else if(moved)invalidateSelf();
   }
   @Override public void draw(Canvas canvas){
     Rect bounds=getBounds();int width=bounds.width(),height=bounds.height();
     if(alpha==0 || width<=0 || height<=0)return;
     if(lightSurface!=null){lightSurface.setAlpha(alpha);lightSurface.draw(canvas);return;}
     owner.getLocationOnScreen(ownerPosition);source.getLocationOnScreen(sourcePosition);
-    float dx=sourcePosition[0]-ownerPosition[0]-bounds.left-source.getScrollX();
-    float dy=sourcePosition[1]-ownerPosition[1]-bounds.top-source.getScrollY();
+    float tx=timelineTranslation(true),ty=timelineTranslation(false);
+    float dx=sourcePosition[0]-ownerPosition[0]-bounds.left-source.getScrollX()+tx;
+    float dy=sourcePosition[1]-ownerPosition[1]-bounds.top-source.getScrollY()+ty;
     int saved=canvas.save();canvas.translate(bounds.left,bounds.top);
     canvas.clipPath(clip);
     int layer=alpha<255?canvas.saveLayerAlpha(0,0,width,height,alpha):-1;
-    boolean rendered=drawSoftware(canvas,width,height,dx,dy);
+    boolean rendered=drawSoftware(canvas,width,height,dx,dy,tx,ty);
     if(!rendered && Build.VERSION.SDK_INT>=31 && canvas.isHardwareAccelerated() && !gpuDisabled){
       try{if(gpu==null)gpu=new GpuBlur(density);
-        ((GpuBlur)gpu).draw(canvas,source,width,height,dx,dy,base);rendered=true;
+        ((GpuBlur)gpu).draw(canvas,source,width,height,dx-tx,dy-ty,base);rendered=true;
       }catch(RuntimeException unsupported){gpuDisabled=true;gpu=null;}
     }
     if(!rendered && fallback!=null)fallback.draw(canvas);
@@ -96,13 +101,13 @@ final class ConversationGlass extends Drawable {
         radius(bounds),radius(bounds),paint);paint.setStyle(Paint.Style.FILL);
     if(layer!=-1)canvas.restoreToCount(layer);canvas.restoreToCount(saved);
   }
-  private boolean drawSoftware(Canvas canvas,int width,int height,float dx,float dy){
+  private boolean drawSoftware(Canvas canvas,int width,int height,float dx,float dy,float tx,float ty){
     int padding=Math.max(1,(int)Math.ceil(72*density/DOWNSAMPLE));
     int needW=Math.max(1,(width+DOWNSAMPLE-1)/DOWNSAMPLE)+2*padding;
     int needH=Math.max(1,(height+DOWNSAMPLE-1)/DOWNSAMPLE)+2*padding;
     long now=SystemClock.uptimeMillis();
     boolean grow=snapshot==null || needW>snapshotWidth || needH>snapshotHeight;
-    boolean geometryChanged=Float.compare(dx,sampledDx)!=0 || Float.compare(dy,sampledDy)!=0 ||
+    boolean geometryChanged=Float.compare(dx-tx,sampledDx-sampledTranslationX)!=0 || Float.compare(dy-ty,sampledDy-sampledTranslationY)!=0 ||
         width!=sampledWidth || height!=sampledHeight || source.getWidth()!=sampledSourceWidth || source.getHeight()!=sampledSourceHeight;
     float shiftX=dx-sampledDx,shiftY=dy-sampledDy;
     float left=sampledPadding*DOWNSAMPLE-shiftX,top=sampledPadding*DOWNSAMPLE-shiftY;
@@ -119,15 +124,20 @@ final class ConversationGlass extends Drawable {
       try{drawSoftwareSource(capture,source,dx,dy);}catch(IllegalArgumentException | IllegalStateException unsupported){return false;}
       snapshot.getPixels(pixels,0,w,0,0,w,h);boxBlur(pixels,work,w,h,2);
       snapshot.setPixels(pixels,0,w,0,0,w,h);sampledAt=now;dirty=false;
-      sampledDx=dx;sampledDy=dy;sampledWidth=width;sampledHeight=height;
+      sampledDx=dx;sampledDy=dy;sampledTranslationX=tx;sampledTranslationY=ty;sampledWidth=width;sampledHeight=height;
       sampledSourceWidth=source.getWidth();sampledSourceHeight=source.getHeight();sampledPadding=padding;
     } else if(dirty && !refreshScheduled){refreshScheduled=true;owner.postDelayed(refresh,Math.max(1,80-(now-sampledAt)));}
     paint.setColor(Color.WHITE);paint.setAlpha(255);
     canvas.drawColor(base);int saved=canvas.save();
-    float viewportX=dx+source.getScrollX(),viewportY=dy+source.getScrollY();
+    float viewportX=dx-tx+source.getScrollX(),viewportY=dy-ty+source.getScrollY();
     canvas.clipRect(viewportX,viewportY,viewportX+source.getWidth(),viewportY+source.getHeight());
     canvas.translate(dx-sampledDx-sampledPadding*DOWNSAMPLE,dy-sampledDy-sampledPadding*DOWNSAMPLE);
     canvas.scale(DOWNSAMPLE,DOWNSAMPLE);canvas.drawBitmap(snapshot,0,0,paint);canvas.restoreToCount(saved);return true;
+  }
+  private float timelineTranslation(boolean horizontal){
+    if(!(source instanceof android.widget.ScrollView) || ((android.widget.ScrollView)source).getChildCount()!=1)return 0;
+    View child=((android.widget.ScrollView)source).getChildAt(0);
+    return horizontal?child.getTranslationX():child.getTranslationY();
   }
   private static void drawSoftwareSource(Canvas canvas,View source,float dx,float dy){
     if(source instanceof android.widget.ScrollView && ((android.widget.ScrollView)source).getChildCount()==1){

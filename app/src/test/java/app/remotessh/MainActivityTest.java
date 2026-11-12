@@ -1616,6 +1616,36 @@ public class MainActivityTest {
     assertGap("activity-q-turn-first","interaction-call:spacing-q",8);assertGap("interaction-call:spacing-q","third",8);
   }
   @Test public void conversationSpacingIsBalancedAcrossCardsParagraphsAndHistory() throws Exception {verifyConversationSpacing("conversation-spacing-light");}
+  @Test @Config(sdk={26,35}) public void newSummaryAnimatesButHistoryRebuildAndThreadSwitchStayStill() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;
+    app.threadId="summary-rebuild";app.turnId="turn";app.busy=true;
+    ChatItem edit=ChatItem.from(Json.obj("id","edit","type","fileChange","changes",
+        new org.json.JSONArray().put(Json.obj("path","src/Main.java","diff","@@ -1 +1 @@\n-old\n+new\n"))));edit.turnId="turn";
+    ChatItem answer=new ChatItem("answer","agentMessage","Done");answer.turnId="turn";answer.phase="commentary";
+    app.items.add(edit);app.items.add(answer);app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));
+    answer.phase="final_answer";app.turnId="";app.busy=false;app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+    java.lang.reflect.Field field=MainActivity.class.getDeclaredField("activityViews");field.setAccessible(true);
+    java.util.Map<?,?> views=(java.util.Map<?,?>)field.get(activity);ToolActivityGroupView first=(ToolActivityGroupView)views.get("files-turn");
+    assertNotNull(first);java.lang.reflect.Field initial=ToolActivityGroupView.class.getDeclaredField("animateInitialSummary");initial.setAccessible(true);
+    assertTrue("a newly completed summary gets an initial animation (recovery="+app.recoveryInProgress()+", readOnly="+app.readOnly+")",initial.getBoolean(first));
+    assertTrue("a newly completed summary still rolls once",first.countsAnimating() || first.countTransitioned("header",0,"+","0","1"));
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(700));assertFalse(first.countsAnimating());
+    app.items.add(0,new ChatItem("earlier","userMessage","Earlier"));app.changed();
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+    ToolActivityGroupView rebuilt=(ToolActivityGroupView)views.get("files-turn");
+    assertNotNull(rebuilt);assertNotSame("changing earlier content rebuilds the card",first,rebuilt);
+    assertFalse("the same historical summary must not roll again",rebuilt.countsAnimating());
+    app.threadId="other-thread";app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+    ToolActivityGroupView switched=(ToolActivityGroupView)views.get("files-turn");assertNotNull(switched);
+    assertFalse("a summary loaded in another thread stays still",switched.countsAnimating());
+    app.readOnly=true;ChatItem older=ChatItem.from(Json.obj("id","older-edit","type","fileChange","changes",
+        new org.json.JSONArray().put(Json.obj("path","src/Old.java","diff","-old\n+new\n"))));older.turnId="old-turn";
+    ChatItem oldAnswer=new ChatItem("old-answer","agentMessage","Earlier result");oldAnswer.turnId="old-turn";oldAnswer.phase="final_answer";
+    app.items.add(older);app.items.add(oldAnswer);app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+    ToolActivityGroupView loaded=(ToolActivityGroupView)views.get("files-old-turn");assertNotNull(loaded);
+    assertFalse("summaries loaded during read-only history must stay still",loaded.countsAnimating());
+  }
+
   @Test public void activityGroupAndFinalDiffCardExpandWithoutLosingFileCounts() throws Exception {
     RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;app.threadId="timeline";
     ChatItem command=ChatItem.from(Json.obj("id","cmd","type","commandExecution","command","git diff --check"));command.turnId="turn";

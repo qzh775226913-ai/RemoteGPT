@@ -655,6 +655,7 @@ public final class MainActivity extends Activity {
       boolean styleChanged=false;
       for(ChatItem item:visibleItems){ChatItem prior=currentItems.get(item.id);if(prior!=null && (!prior.type.equals(item.type)||!prior.phase.equals(item.phase)))styleChanged=true;}
       if (!desired.equals(order) || styleChanged) {
+        Set<String> previousOrder=new HashSet<>(order);
         boolean appendOnly = desired.size() >= order.size() && desired.subList(0, order.size()).equals(order);
         if(styleChanged)appendOnly=false;
         int from = appendOnly ? order.size() : 0;
@@ -672,7 +673,8 @@ public final class MainActivity extends Activity {
         }
         order.clear();
         order.addAll(desired);
-        for (int i = from; i < visibleItems.size(); i++) addItem(visibleItems.get(i), appendOnly && !firstRender);
+        for (int i = from; i < visibleItems.size(); i++) addItem(visibleItems.get(i), appendOnly && !firstRender,
+            !firstRender && !historyRender && !app.readOnly && !app.recoveryInProgress() && !previousOrder.contains(visibleItems.get(i).id));
       }
       for (ChatItem item : visibleItems) {
         currentItems.put(item.id, item);
@@ -775,13 +777,14 @@ public final class MainActivity extends Activity {
     }
   }
 
-  private void addItem(ChatItem item, boolean animate) {
+  private void addItem(ChatItem item, boolean animate,boolean animateSummary) {
     LinearLayout wrap = column();
     wrap.setGravity(item.user() ? Gravity.END : Gravity.START);
     LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1, -2);
     messages.addView(wrap, wp);
     if(item.type.equals("activityGroup") || item.type.equals("fileSummary")) {
-      ToolActivityGroupView activityView=new ToolActivityGroupView(this,ui,item,expandedActivity,this::showDetails);
+      ToolActivityGroupView activityView=new ToolActivityGroupView(this,ui,item,expandedActivity,this::showDetails,
+          animateSummary);
       activityViews.put(item.id,activityView);currentItems.put(item.id,item);
       wrap.addView(activityView,new LinearLayout.LayoutParams(-1,-2));
       if(item.type.equals("activityGroup")){

@@ -25,13 +25,19 @@ final class ToolActivityGroupView extends LinearLayout {
   private final TextView header;
   private final LinearLayout content;
   private final boolean summary;
+  private final boolean animateInitialSummary;
   private final RollingChangeNumbers numbers;
   private final Rect visibleBounds=new Rect();
   private final List<TextView> rollingRows=new ArrayList<>();
 
   ToolActivityGroupView(Activity activity,DialogUi ui,ChatItem item,Set<String> expanded,
       Consumer<ChatItem> openDetail){
+    this(activity,ui,item,expanded,openDetail,true);
+  }
+  ToolActivityGroupView(Activity activity,DialogUi ui,ChatItem item,Set<String> expanded,
+      Consumer<ChatItem> openDetail,boolean animateInitialSummary){
     super(activity);this.ui=ui;this.item=item;this.expanded=expanded;this.openDetail=openDetail;
+    this.animateInitialSummary=animateInitialSummary;
     summary=item.type.equals("fileSummary");
     numbers=new RollingChangeNumbers(ui.bg==Color.BLACK,this::invalidateNumbers);
     setOrientation(VERTICAL);
@@ -77,7 +83,7 @@ final class ToolActivityGroupView extends LinearLayout {
     else if(child.type.equals("commandExecution") || child.type.equals("mcpToolCall"))groupIcon="terminal";
     CharSequence title=AppIcons.compactLabel(getContext(),summary?label:"◦  "+label,summary?null:groupIcon,
         open?"chevronDown":"chevron",summary?ui.fg:ui.muted,ui.dp(15));
-    header.setText(numbers.style("header",title,running,summary));
+    header.setText(numbers.style("header",title,running,summary && animateInitialSummary));
     header.setContentDescription(label);
     rollingRows.clear();
     content.removeAllViews();

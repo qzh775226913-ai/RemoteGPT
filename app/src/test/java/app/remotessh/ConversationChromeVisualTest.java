@@ -148,6 +148,37 @@ public class ConversationChromeVisualTest {
     } finally {owner.pause().stop().destroy();}
   }
 
+  @Test @Config(sdk={26,35}) public void glassTracksTranslatedTimelineWithoutRecreatingBackdropEachFrame() {
+    ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
+    try{
+      Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
+      ConversationScrollView scroll=new ConversationScrollView(activity);scroll.read();scroll.setClipToPadding(false);int[] captures={0};
+      View timeline=new View(activity){@Override protected void onDraw(Canvas canvas){
+        captures[0]++;Paint ink=new Paint();ink.setColor(Color.BLACK);canvas.drawRect(0,0,320,160,ink);
+        ink.setColor(Color.WHITE);canvas.drawRect(0,160,320,400,ink);
+      }};
+      timeline.setMinimumHeight(400);scroll.addView(timeline,new android.widget.ScrollView.LayoutParams(320,400));
+      root.addView(scroll,new android.widget.FrameLayout.LayoutParams(320,240));View target=new View(activity);
+      root.addView(target,new android.widget.FrameLayout.LayoutParams(320,240));activity.setContentView(root);
+      root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(240,View.MeasureSpec.EXACTLY));
+      root.layout(0,0,320,240);timeline.setTranslationY(40);
+      Bitmap actual=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);scroll.draw(new Canvas(actual));
+      ConversationGlass glass=new ConversationGlass(target,scroll,true,26,ComposerSurface.create(activity,0xff303030));
+      glass.setBounds(0,0,320,240);glass.setLiveGeometry(true);glass.trackPosition();
+      Bitmap blurred=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(blurred));
+      assertTrue("visible source is dark at the translated position",Color.red(actual.getPixel(160,180))<40);
+      assertTrue("the blur samples that same translated area",Color.red(blurred.getPixel(160,180))<60);
+      int initial=captures[0],previous=256,changes=0;
+      for(int y:new int[]{0,5,10,15,20,25,30,35,40}){
+        timeline.setTranslationY(y);glass.trackPosition();blurred.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(blurred));
+        int value=Color.red(blurred.getPixel(160,180));if(value<previous && previous<256)changes++;
+        assertTrue("the blurred boundary moves with the timeline",value<=previous);previous=value;
+      }
+      assertTrue("animation advances over multiple frames",changes>=4);
+      assertEquals("timeline translation reuses the captured blur",initial,captures[0]);glass.dispose();
+    } finally {owner.pause().stop().destroy();}
+  }
+
   @Test @Config(sdk={26,35}) public void glassMovesSmoothlyBetweenBackdropCaptures() {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{
