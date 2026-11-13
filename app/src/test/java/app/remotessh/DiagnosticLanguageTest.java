@@ -8,6 +8,14 @@ import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class) @Config(sdk=35,qualifiers="en")
 public class DiagnosticLanguageTest {
+  @Test public void malformedProtocolDiagnosticIsLocalizedWithoutRawInput() {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    DiagnosticText diagnostic = DiagnosticText.connection(new RpcClient.MalformedMessage(), "初始化远端程序", -1, "");
+    for (int i = 1; i < AppLanguage.TAGS.length; i++) {
+      app.language.select(AppLanguage.TAGS[i]);
+      assertTrue(DiagnosticText.display(diagnostic.raw, diagnostic).contains(UiText.get(R.string.diagnostic_invalid_rpc)));
+    }
+  }
   @Test public void localConnectionGuidanceFollowsLanguageWithoutTranslatingRawException() {
     RemoteApp app=(RemoteApp)RuntimeEnvironment.getApplication();
     String raw="Session.connect: 原始服务器报错 %1$s /192.0.2.10 (port 22)";

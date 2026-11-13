@@ -568,4 +568,6 @@
     <string name="ui_historical_task_error">"Past task error"</string>
     <string name="ui_minimize_question">"Minimize question"</string>
     <string name="ui_restore_question">"Restore question"</string>
+<string name="diagnostic_invalid_rpc">"The remote JSON-RPC response is invalid"</string>
+<string name="diagnostic_output_withheld">"\n\nRemote diagnostic output was hidden because it may contain credentials."</string>
 </resources>

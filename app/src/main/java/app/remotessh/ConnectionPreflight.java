@@ -7,6 +7,7 @@ import org.json.JSONObject;
 
 /** Bounded, credential-free checks before starting the remote protocol. Never runs a model. */
 final class ConnectionPreflight {
+  enum AccountState { UNKNOWN, NOT_REQUIRED, SIGNED_IN, NO_SAVED_ACCOUNT }
   interface Probe { String run(String command) throws Exception; }
   static final String MARKER = "REMOTE_GPT_CHECK_V1";
   private static final Pattern DIRECT = Pattern.compile("^\\s*(?:'([^']+)'|\"([^\"$`]+)\"|([^\\s'\"$`;|&<>]+))\\s+app-server(?:\\s+[^;&|<>]*)?\\s*$");
@@ -62,16 +63,20 @@ final class ConnectionPreflight {
     }
   }
 
-  static void checkAccount(RpcClient rpc) throws Exception {
+  static AccountState checkAccount(RpcClient rpc) throws Exception {
     JSONObject account;
     try { account = rpc.request("account/read", Json.obj("refreshToken", false)).get(12, TimeUnit.SECONDS); }
     catch (java.util.concurrent.ExecutionException e) {
       Throwable cause = ConnectionFailure.unwrap(e);
-      if (cause instanceof RpcException && ((RpcException) cause).code == -32601) return;
+      if (cause instanceof RpcException && ((RpcException) cause).code == -32601) return AccountState.UNKNOWN;
       throw failure("ACCOUNT_CHECK_FAILED", "App Server 已启动，但账户检查失败。请检查远端登录和服务版本；环境检查未调用模型。");
     }
-    if (account.optBoolean("requiresOpenaiAuth") && account.isNull("account"))
-      throw failure("CODEX_LOGIN_REQUIRED", "App Server 已启动，但服务器报告需要 Codex 登录。请用同一 SSH 账号执行 codex login（无浏览器可用 codex login --device-auth），完成后重连。");
+    Object required = account.opt("requiresOpenaiAuth");
+    if (!(required instanceof Boolean)) return AccountState.UNKNOWN;
+    if (!(Boolean) required) return AccountState.NOT_REQUIRED;
+    if (!account.has("account")) return AccountState.UNKNOWN;
+    if (account.isNull("account")) return AccountState.NO_SAVED_ACCOUNT;
+    return account.optJSONObject("account") == null ? AccountState.UNKNOWN : AccountState.SIGNED_IN;
   }
 
   static boolean canDisablePersistence(String diagnostic) {

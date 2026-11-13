@@ -63,6 +63,9 @@ public final class SshTransport implements AutoCloseable {
   private volatile ChannelExec channel;
   private volatile boolean closed;
   private final ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
+  private boolean protectedDiagnostics;
+  static final String DIAGNOSTICS_WITHHELD = "REMOTE_DIAGNOSTICS_WITHHELD";
+  static final String DIAGNOSTICS_WITHHELD_403 = "REMOTE_DIAGNOSTICS_WITHHELD_UPSTREAM_403";
   private volatile String phase = "SSH 连接与认证";
 
   public RpcClient connect(Profile p, HostPins vault, Trust trust, RpcClient.Events events)
@@ -226,9 +229,13 @@ public final class SshTransport implements AutoCloseable {
 
   public String diagnostic() {
     synchronized (diagnostics) {
-      return new String(diagnostics.toByteArray(), StandardCharsets.UTF_8);
+      String output = new String(diagnostics.toByteArray(), StandardCharsets.UTF_8);
+      if (!protectedDiagnostics || output.trim().isEmpty()) return output;
+      return ConnectionFailure.upstreamForbidden(output) ? DIAGNOSTICS_WITHHELD_403 : DIAGNOSTICS_WITHHELD;
     }
   }
+
+  void protectDiagnostics() { synchronized (diagnostics) { protectedDiagnostics = true; } }
 
   /** A separate SSH channel keeps version checks/install output out of JSON-RPC. */
   public org.json.JSONObject maintenance(String script, org.json.JSONObject request) throws Exception {

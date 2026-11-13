@@ -552,4 +552,6 @@
     <string name="ui_historical_task_error">"過去のタスクエラー"</string>
     <string name="ui_minimize_question">"質問を最小化"</string>
     <string name="ui_restore_question">"質問を再表示"</string>
+<string name="diagnostic_invalid_rpc">"リモートの JSON-RPC 応答が無効です"</string>
+<string name="diagnostic_output_withheld">"\n\n認証情報が含まれる可能性があるため、リモート診断出力を非表示にしました。"</string>
 </resources>

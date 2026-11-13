@@ -8,6 +8,9 @@ import org.json.*;
 
 /** Bidirectional JSON-RPC over SSH stdio, with independent request and notification paths. */
 public final class RpcClient implements AutoCloseable {
+  static final class MalformedMessage extends JSONException {
+    MalformedMessage() { super("远端 JSON-RPC 格式无效"); }
+  }
   public interface Events {
     void onEvent(JSONObject event);
 
@@ -114,6 +117,9 @@ public final class RpcClient implements AutoCloseable {
           }
         }
       }
+    } catch (JSONException e) {
+      // Parser exceptions can include the raw line, including configuration secrets.
+      failure = new MalformedMessage();
     } catch (Exception e) {
       failure = e;
     }

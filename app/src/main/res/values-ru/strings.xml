@@ -570,4 +570,6 @@
     <string name="ui_historical_task_error">"Ошибка предыдущей задачи"</string>
     <string name="ui_minimize_question">"Свернуть вопрос"</string>
     <string name="ui_restore_question">"Открыть вопрос"</string>
+<string name="diagnostic_invalid_rpc">"Некорректный ответ JSON-RPC удалённого сервера"</string>
+<string name="diagnostic_output_withheld">"\n\nУдалённый диагностический вывод скрыт, поскольку он может содержать учётные данные."</string>
 </resources>

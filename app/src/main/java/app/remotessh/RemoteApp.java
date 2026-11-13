@@ -835,6 +835,7 @@ public final class RemoteApp extends Application {
 
   public void refreshModelSettings() {
     if (!connected || rpc == null) return;
+    protectRemoteDiagnostics();
     String cwd = currentProject();
     if (modelSettingsLoading && modelSettings.cwd.equals(cwd)) return;
     final RpcClient client = rpc; final int g = generation, revision = ++settingsRevision;
@@ -1336,6 +1337,8 @@ public final class RemoteApp extends Application {
 
   SshTransport currentTransport() { return transport; }
   void executeBackground(Runnable action) { worker.execute(action); }
+
+  void protectRemoteDiagnostics() { SshTransport current = transport; if (current != null) current.protectDiagnostics(); }
   boolean isRestartingRemote() { return restartingRemote; }
   void rememberLoadedThread() { loadedThreads.add(threadId); }
   void noteServiceTierProtocol() { serviceTierProtocol = true; }

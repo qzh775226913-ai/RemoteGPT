@@ -552,4 +552,6 @@
     <string name="ui_historical_task_error">"历史任务错误"</string>
     <string name="ui_minimize_question">"缩小提问"</string>
     <string name="ui_restore_question">"恢复提问"</string>
+<string name="diagnostic_invalid_rpc">"远端 JSON-RPC 格式无效"</string>
+<string name="diagnostic_output_withheld">"\n\n为保护认证信息，已隐藏可能含有敏感内容的远端诊断输出。"</string>
 </resources>

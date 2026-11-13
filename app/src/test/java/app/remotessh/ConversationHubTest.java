@@ -18,6 +18,7 @@ public class ConversationHubTest {
     ConversationHub hub=new ConversationHub(activity,app);
     hub.show();
     AlertDialog list=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+    assertEquals("the conversation menu has no provider management entry",3,list.getListView().getAdapter().getCount());
     assertEquals(UiText.get(R.string.ui_current_project_and_conversation),list.getListView().getAdapter().getItem(0));
     assertEquals(UiText.get(R.string.ui_available_skills),list.getListView().getAdapter().getItem(1));
     assertEquals(UiText.get(R.string.ui_mcp_servers),list.getListView().getAdapter().getItem(2));

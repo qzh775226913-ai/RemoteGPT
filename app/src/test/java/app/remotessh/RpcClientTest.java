@@ -168,4 +168,18 @@ public class RpcClientTest {
           expected.getCause() instanceof JSONException);
     }
   }
+
+  @Test public void malformedConfigurationResponseDoesNotExposeItsContentsInErrors() throws Exception {
+    CompletableFuture<JSONObject> f = client.request("config/read", new JSONObject());
+    server.write("{\"experimental_bearer_token\":\"DUMMY_SECRET_FOR_TEST\",\n".getBytes(StandardCharsets.UTF_8));
+    server.flush();
+    try {
+      f.get(2, TimeUnit.SECONDS);
+      fail("malformed input must fail");
+    } catch (ExecutionException expected) {
+      assertTrue(expected.getCause() instanceof JSONException);
+      assertFalse(expected.getCause().getMessage().contains("DUMMY_SECRET_FOR_TEST"));
+      assertNull(expected.getCause().getCause());
+    }
+  }
 }

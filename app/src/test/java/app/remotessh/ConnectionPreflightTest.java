@@ -78,7 +78,7 @@ public class ConnectionPreflightTest {
     assertEquals("", ConnectionPreflight.executable("TOKEN=private codex app-server"));
   }
 
-  private void account(org.json.JSONObject result, org.json.JSONObject error) throws Exception {
+  private ConnectionPreflight.AccountState account(org.json.JSONObject result, org.json.JSONObject error) throws Exception {
     PipedOutputStream server = new PipedOutputStream();
     ByteArrayOutputStream output = new ByteArrayOutputStream() {
       @Override public void flush() throws IOException {
@@ -97,18 +97,22 @@ public class ConnectionPreflightTest {
       public void onClosed(Exception error) {}
     });
     rpc.start();
-    try { ConnectionPreflight.checkAccount(rpc); }
+    try { return ConnectionPreflight.checkAccount(rpc); }
     finally { rpc.close(); server.close(); }
   }
 
   @Test public void requiredLoginIsReportedWithoutReadingAuthFiles() throws Exception {
-    try { account(Json.obj("requiresOpenaiAuth", true, "account", org.json.JSONObject.NULL), null); fail("Required login accepted"); }
-    catch (IOException error) { assertTrue(error.getMessage().contains("CODEX_LOGIN_REQUIRED")); }
+    assertEquals(ConnectionPreflight.AccountState.NO_SAVED_ACCOUNT,
+        account(Json.obj("requiresOpenaiAuth", true, "account", org.json.JSONObject.NULL), null));
   }
 
   @Test public void customProviderAndOlderAccountApiRemainUsable() throws Exception {
-    account(Json.obj("requiresOpenaiAuth", false, "account", org.json.JSONObject.NULL), null);
-    account(Json.obj("requiresOpenaiAuth", true, "account", Json.obj("type", "apiKey")), null);
-    account(null, Json.obj("code", -32601, "message", "unsupported"));
+    assertEquals(ConnectionPreflight.AccountState.NOT_REQUIRED,
+        account(Json.obj("requiresOpenaiAuth", false, "account", org.json.JSONObject.NULL), null));
+    assertEquals(ConnectionPreflight.AccountState.SIGNED_IN,
+        account(Json.obj("requiresOpenaiAuth", true, "account", Json.obj("type", "apiKey")), null));
+    assertEquals(ConnectionPreflight.AccountState.UNKNOWN, account(null, Json.obj("code", -32601, "message", "unsupported")));
+    assertEquals(ConnectionPreflight.AccountState.UNKNOWN, account(new org.json.JSONObject(), null));
+    assertEquals(ConnectionPreflight.AccountState.UNKNOWN, account(Json.obj("requiresOpenaiAuth", true), null));
   }
 }

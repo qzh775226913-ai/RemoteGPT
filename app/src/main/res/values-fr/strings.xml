@@ -564,4 +564,6 @@
     <string name="ui_historical_task_error">"Erreur d’une tâche précédente"</string>
     <string name="ui_minimize_question">"Réduire la question"</string>
     <string name="ui_restore_question">"Rouvrir la question"</string>
+<string name="diagnostic_invalid_rpc">"La réponse JSON-RPC distante est invalide"</string>
+<string name="diagnostic_output_withheld">"\n\nLa sortie de diagnostic distante est masquée car elle peut contenir des identifiants."</string>
 </resources>
