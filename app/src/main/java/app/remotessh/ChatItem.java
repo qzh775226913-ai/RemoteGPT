@@ -25,6 +25,18 @@ public final class ChatItem {
     return user() || type.equals("agentMessage") || type.equals("plan");
   }
 
+  static String streamedType(String method) {
+    switch (method) {
+      case "item/agentMessage/delta": return "agentMessage";
+      case "item/plan/delta": return "plan";
+      case "item/reasoning/summaryTextDelta":
+      case "item/reasoning/textDelta": return "reasoning";
+      case "item/commandExecution/outputDelta": return "commandExecution";
+      case "item/fileChange/outputDelta": return "fileChange";
+      default: return "";
+    }
+  }
+
   void updateFileChanges(JSONArray value) {
     changes=value;StringBuilder text=new StringBuilder();
     if(value!=null)for(int i=0;i<value.length();i++){

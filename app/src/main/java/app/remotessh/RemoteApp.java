@@ -1502,7 +1502,10 @@ public final class RemoteApp extends Application {
         || incomingMethod.equals("turn/completed") || incomingMethod.equals("thread/closed") || e.has("id")) statusRevision++;
     JSONObject params = Json.object(e, "params");
     String id = params.optString("threadId");
-    if (incomingMethod.equals("thread/name/updated")) threadDirectory.updateName(id, params.optString("name"));
+    if (incomingMethod.equals("thread/name/updated")) {
+      threadDirectory.onNameUpdated(params);
+      return;
+    }
     if (e.optString("method").equals("thread/status/changed")) {
       for (int i=0;i<threads.length();i++) {
         JSONObject listed=threads.optJSONObject(i);
@@ -1549,11 +1552,11 @@ public final class RemoteApp extends Application {
       changed();
       return;
     }
-    if (method.equals("thread/name/updated")) { threadTitle = p.optString("name"); changed(); return; }
     // Older hosts replay journal events without per-event metadata. The replay
     // barrier also covers journal tails from other conversations on this socket.
     boolean historical = replaying || !replayThread.isEmpty();
     String eventThread = p.optString("threadId");
+    String streamedType = ChatItem.streamedType(method);
     if (method.equals("thread/status/changed")) {
       for (int n = 0; n < threads.length(); n++) {
         JSONObject listed = threads.optJSONObject(n);
@@ -1703,24 +1706,18 @@ public final class RemoteApp extends Application {
     } else if (method.equals("item/reasoning/summaryPartAdded")) {
       ChatItem m = find(p.optString("itemId"));
       if (m != null && !m.detail.isEmpty() && !m.detail.endsWith("\n\n")) m.detail += "\n\n";
-    } else if (method.endsWith("/delta")
-        || method.endsWith("/outputDelta")
-        || method.endsWith("/summaryTextDelta")
-        || method.equals("item/reasoning/textDelta")) {
+    } else if (!streamedType.isEmpty()) {
       String id = p.optString("itemId");
+      if (id.isEmpty()) return;
       ChatItem m = find(id);
       if (m == null) {
-        String type =
-            method.contains("agentMessage")
-                ? "agentMessage"
-                : method.contains("plan")
-                    ? "plan"
-                    : method.contains("reasoning") ? "reasoning" : "commandExecution";
-        m = new ChatItem(id, type, type.equals("reasoning") ? "思考过程" : "");
+        m = new ChatItem(id, streamedType, streamedType.equals("reasoning") ? "思考过程"
+            : streamedType.equals("fileChange") ? "文件更改" : "");
         m.turnId=p.optString("turnId",turnId);
-        if (type.equals("reasoning")) m.status = "inProgress";
+        if (streamedType.equals("reasoning") || streamedType.equals("fileChange")) m.status = "inProgress";
         items.add(m);
       }
+      if (!streamedType.equals(m.type)) return;
       if (m.prose()) m.text += p.optString("delta");
       else m.detail += p.optString("delta");
     } else if (method.equals("turn/diff/updated")) {

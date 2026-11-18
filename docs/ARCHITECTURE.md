@@ -14,13 +14,13 @@
 | 应用协调 | `RemoteApp` 负责连接、初始化、恢复、事件路由，以及供现有 UI／通知读取的选中会话字段；发送、附件和独立窗口交给对应模块 |
 | 会话状态 | `ConversationStore` 唯一管理缓存与临时背景分发；`ConversationState.capture/apply` 对选中字段做显式快照；`QuestionUiState` 保存非秘密表单草稿 |
 | 轮次与附件 | `TurnController` 管理创建、发送、引导及每会话一条待发消息；`AttachmentController` 管理上传和有界媒体读取；`MediaFiles`／`FileAttachment` 定义格式、路径与限额 |
-| 目录与偏好 | `DirectoryController` 负责 SSH 目录 I/O；`ThreadDirectory` 负责标题搜索、分页、重命名和本机置顶；`ConversationPreferences` 负责既有权限／速度／问答存储键及快照 |
+| 目录与偏好 | `DirectoryController` 负责 SSH 目录 I/O；`ThreadDirectory` 负责标题搜索、分页、重命名、名称通知和本机置顶；`ConversationPreferences` 负责既有权限／速度／问答存储键及快照 |
 | 协议传输 | `SshTransport` 管理 SSH、SFTP、辅助通道及资产安装；`RpcClient` 负责 framing、请求匹配和事件分发，不操作 View |
 | 连接诊断 | `ConnectionPreflight` 生成有界无凭据探测、检查公开账户状态；`ConnectionFailure` 分类原始失败；`DiagnosticText` 保留客户端诊断的显示来源；`ConnectionSetupUi` 拥有关闭持久模式的确认窗口 |
 | 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
 | 独立窗口 | `ProfileEditor` 拥有连接草稿和私钥导入；`ModelPicker`／`PermissionPicker` 拥有各自窗口与监听器；`DialogUi` 提供统一窗口、点击反馈和有界说明区 |
 | 导航与上下文 | `RemoteBrowser`／`DirectoryPicker`／`RemoteScreens` 组合导航；`ConversationHub`、`CapabilityDirectoryDialog`、`McpServerDetail` 拥有详情与只读能力查询；`ContextUsage` 经会话快照隔离，`ContextCompactionController` 管理待发压缩，`ContextMenuPanel` 拥有确认窗口 |
-| 输入区与滚动 | `ConversationChromeController` 管理顶部／输入区目标状态；`ConversationHeaderMotion` 管理标题、状态气泡及运行结束后 3 秒淡出的窗口级计时与动画，切换对话和新运行取消旧计时；展开运行指示器复用 `LoadingSpinner`，随前后台停止或恢复；`ConversationHeaderOverlay` 将顶部控件覆盖在消息页之上，协调顶部留白、阅读位置与按钮玻璃表面；展开背景沿用页面纯色，收起时淡出；`ConversationGlass` 在深色主题为按钮和输入区仅采样本消息页，优先降采样软件模糊，无法软件捕获时尝试 GPU 模糊，复用带滚动余量的有界位图并按背景相对位移（包含消息内容动画位移）逐帧平移，降低更新频率带来的跳帧，后台不落盘，销毁时释放缓存；`ComposerButtonGlass` 模糊放大按钮后方的输入文字及玻璃，以图标中心对齐的径向透明渐变柔化边缘，缓存随视图释放；浅色主题直接使用不透明 `ComposerSurface`，不采样消息；深色输入区在聚焦和键盘显示时继续模糊消息背景；窗口绘制前跟踪输入区及消息视口的屏幕位置、尺寸和滚动偏移，几何改变时立即更新采样，允许缓存视口附近的同一消息页，但将最终显示裁剪在消息视口内；输入或键盘状态变化时请求整块输入背景重绘，编辑期间软件采样脏帧立即更新，其余场景保留节流；关闭窗口时移除监听；`ConversationFooterMotion` 协调动画空间和位移；`ConversationScrollView` 管理手势、惯性与跟随；`EmbeddedHorizontalScrollView` 统一代码／表格的方向交接与触摸焦点保护；`ConversationOverlayLayout` 固定接续按钮尺寸；`ComposerSurface` 在无法采样时提供输入区回退表面，`ComposerRenderCache` 跳过无变化的控件重建 |
+| 输入区与滚动 | `ConversationChromeController` 协调顶部与输入区目标。HeaderMotion／FooterMotion 负责动画与留白，HeaderOverlay／ConversationOverlayLayout 管理覆盖层及接续入口。ConversationGlass／ComposerButtonGlass 负责采样和模糊，ComposerSurface 提供回退。ConversationScrollView／EmbeddedHorizontalScrollView 协调跟随与手势，ComposerRenderCache 复用不变的控件。 |
 | 结构化问题 | `QuestionForm` 显示表单并过滤秘密快照；`QuestionBubbleController` 拥有窗口、作用域校验和输入框定位；`QuestionBubbleMotion` 拥有有界动画快照并释放 |
 | 正文、公式与表格 | `MessageBodyView` 拆分代码／正文；`Markdown`、`MathMarkup`、`TableMarkup` 解析；`MathRenderer` 在有界独立 worker 排版，`MathContentView` 管理异步 generation；`TableContentView` 复用单元格与整表横向滚动；`MathDrawable`／`MathGlyphs` 隔离引擎绘制与字体兼容 |
 | 图片 | `MessageImageTile` 管理可见加载、重试和作用域；`ThumbnailLoader`／`ThumbnailCache` 提供有界共享缩略图；`ImageDialog` 拥有冻结的画廊列表、任务和原图缓存；`ZoomImageView` 管理缩放／边缘翻页；`ImageSourceReader`／`ImageDiskCache` 提供精确作用域的缺失文件回退 |
@@ -58,7 +58,7 @@ SSH 和文件 I/O 在 worker；回到主线程后核对 generation，必要时�
 
 正文先拆出代码，再解析显式公式和表格；无公式正文沿用原路径。TeX 使用固定版本 `ru.noties:jlatexmath-android:0.2.0` 和本地 Canvas／字体，无 WebView 或外部资源。View 自有 generation 丢弃迟到排版；`MathDrawable` 隔离文字／线框 Paint，`MathGlyphs` 由生成器提取原字体 U+00AD 轮廓。正文代码块、展开工具代码和表格复用 `EmbeddedHorizontalScrollView`；父消息页在拦截前按屏幕坐标确定主方向，纵滑及时取消内层触摸与旧横向惯性。触摸期间抑制整块文字的焦点纵向位移，结束／取消／detach 释放；随后视口尺寸变化也不重新对齐正在阅读的已聚焦卡片，显式定位仍可用。表格单个容器滚动整表；行统一绘制边线，避免交点和共享边重复叠加。
 
-顶部／输入区按用户滚动时是否在最新位置同步收起或展开，手动点击可临时展开；`ConversationHeaderMotion` 只拥有当前窗口的呈现状态，切换对话重置，空闲不推测完成。顶部／输入区动画不能把布局补偿当作用户方向或惯性到底。玻璃按钮采样跟随消息滚动、输入区与接续按钮的移动，旧设备的软件路径限制采样频率；GPU／位图不支持捕获时保留半透明回退。顶部信息使用绘制变换收起，避免逐帧重排消息；顶部留白在动画与手势／惯性结束后调整并补偿阅读位置，接续按钮不依赖输入焦点或底部动画。FooterMotion 在开始时预留最大输入区高度，用位移跟随，结束恢复准确留白；ScrollView 用真实手势坐标处理方向、取消旧惯性和新触摸解锁。ComposerRenderCache 只在成功渲染后提交内容快照，不跨会话复用操作绑定。
+顶部和输入区收放基于用户滚动与当前位置。将布局补偿与手势／惯性区分，动画结束再校准留白和阅读位置。玻璃采样限于当前消息页，窗口持有计时、监听与缓存并在销毁时释放。缓存只有成功渲染后才提交，操作绑定随会话切换更新。
 
 图片来源规则由 MediaFiles 统一：显式结构化图片独立保留，正文链接先屏蔽代码／转义示例，工具摘要与思考不提取。画廊在主线程冻结当前会话已加载图片顺序和作用域；后台读取不依赖临时会话选择。原图缺失时只在同条目无部分输出且 SFTP 明确报告不存在后使用内嵌数据或私有副本；网络／权限失败不回退，重复路径不猜来源。缩略图为借用对象，不回收共享位图。缓存预算与重试次数见 R-15；任务取消、关闭和换作用域都释放窗口原图与临时文件。
 
@@ -72,4 +72,4 @@ DiagnosticText 随会话错误快照保存构造来源，最近错误来源随�
 
 许可证与第三方字体声明是分发必需资产，不能按未使用资源删除。图标／数学字形由生成器维护，生成检查属于完整验证。Python 开发检查不应向资产目录写入字节码缓存。
 
-常规 Verify 只用合成回环 SSH，与生产凭据、任务和手机隔离。显式发布由 `publish-release.yml`／`tools/publish_release.py` 校验制品、许可、正式标签和完整 CI，先上传草稿再公开；只重分发原签名 APK，不上传私钥。执行说明见 [开发手册](DEVELOPMENT.md)，剩余技术债见 [维护规则](MAINTENANCE.md)。
+常规 Verify 只用合成回环 SSH。构建、制品签名和显式发布见 [开发手册](DEVELOPMENT.md)。

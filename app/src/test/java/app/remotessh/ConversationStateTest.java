@@ -27,6 +27,38 @@ public class ConversationStateTest {
     event.invoke(app, Json.obj("method", method, "params", params));
   }
 
+  @Test public void remoteRenameUpdatesItsOwnTitleAndListWithoutErasingExistingNames() throws Exception {
+    app.threadTitle = "Selected";
+    app.threads.put(Json.obj("id", "other", "name", "Old"));
+    emit("thread/name/updated", Json.obj("threadId", "other", "threadName", "New"));
+    assertEquals("Selected", app.threadTitle);
+    assertEquals("New", app.threads.getJSONObject(0).getString("name"));
+    app.inConversation("other", () -> assertEquals("New", app.threadTitle));
+    emit("thread/name/updated", Json.obj("threadId", "other", "threadName", JSONObject.NULL));
+    emit("thread/name/updated", Json.obj("threadId", "other"));
+    assertEquals("New", app.threads.getJSONObject(0).getString("name"));
+    app.inConversation("other", () -> assertEquals("New", app.threadTitle));
+    emit("thread/name/updated", Json.obj("threadId", "active", "name", "Legacy"));
+    assertEquals("Legacy", app.threadTitle);
+  }
+
+  @Test public void streamDeltasOnlyCreateKnownItemsWithAnIdentity() throws Exception {
+    emit("process/outputDelta", Json.obj("delta", "process output"));
+    emit("thread/realtime/item/transcript/delta", Json.obj("threadId", "active",
+        "itemId", "voice", "delta", "voice text"));
+    emit("item/agentMessage/delta", Json.obj("threadId", "active", "delta", "missing id"));
+    assertTrue(app.items.isEmpty());
+
+    emit("item/fileChange/outputDelta", Json.obj("threadId", "active", "turnId", "run",
+        "itemId", "patch", "delta", "patch output"));
+    emit("item/commandExecution/outputDelta", Json.obj("threadId", "active",
+        "itemId", "patch", "delta", "wrong kind"));
+    assertEquals(1, app.items.size());
+    assertEquals("fileChange", app.items.get(0).type);
+    assertEquals("run", app.items.get(0).turnId);
+    assertEquals("patch output", app.items.get(0).detail);
+  }
+
   @Test public void replayDoesNotResubmitQueueOrAllowSteeringBeforeCatchup() throws Exception {
     app.profile = new Profile(); app.connected = true; app.busy = true; app.turnId = "run";
     assertTrue(app.queueMessage("保留到手动发送"));

@@ -264,12 +264,11 @@ class Host:
                         self.active.add(thread)
                     if method == 'turn/started':
                         self.active.add(thread)
-                    if method == 'turn/completed':
+                    if method in ('turn/completed', 'thread/closed'):
                         self.active.discard(thread)
                         self.approvals = {k: v for k, v in self.approvals.items()
                                           if v.get('params', {}).get('threadId') != thread}
                     if method == 'thread/closed':
-                        self.active.discard(thread)
                         self.baselines.pop(thread, None)
                     self.db.execute('INSERT INTO events(thread,body) VALUES (?,?)', (thread, json.dumps(value)))
                     self.db.commit()

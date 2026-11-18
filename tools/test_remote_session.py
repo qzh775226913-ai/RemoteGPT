@@ -161,6 +161,19 @@ class PersistentSessionTest(unittest.TestCase):
         c.request(4, 'thread/unsubscribe', threadId='thread-1')
         self.assertNotIn('thread-1', c.request(5, 'remote/session')['result']['threads'])
 
+    def test_closed_thread_releases_its_pending_approval(self):
+        c = self.client()
+        c.request(2, 'thread/start')
+        c.request(3, 'test/events', events=[
+            dict(id='closed-approval', method='item/commandExecution/requestApproval',
+                 params=dict(threadId='thread-1')),
+            dict(method='thread/closed', params=dict(threadId='thread-1')),
+        ])
+        self.assertNotIn('thread-1', c.request(4, 'remote/session')['result']['threads'])
+        c.send(dict(id='closed-approval', result={'decision': 'accept'}))
+        self.assertFalse((self.home / 'answers').exists())
+        self.assertTrue(c.request(5, 'remote/shutdownIfIdle')['result']['shutdown'])
+
     def test_successful_turn_overrides_update_reconnect_configuration(self):
         c = self.client()
         c.request(2, 'thread/start')

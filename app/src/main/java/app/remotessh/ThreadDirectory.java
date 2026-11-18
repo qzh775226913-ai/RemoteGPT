@@ -61,18 +61,22 @@ final class ThreadDirectory {
   void rename(String id, String name) {
     String clean = name.trim();
     if (id.isEmpty() || clean.isEmpty()) return;
-    app.request("thread/name/set", Json.obj("threadId", id, "name", clean), result -> {
-      updateName(id, clean);
-      app.inConversation(id, () -> { app.threadTitle = clean; app.changed(); });
-    });
+    app.request("thread/name/set", Json.obj("threadId", id, "name", clean),
+        result -> updateName(id, clean));
   }
 
-  void updateName(String id, String name) {
+  void onNameUpdated(JSONObject params) {
+    String field = params.has("threadName") ? "threadName" : "name";
+    if (!params.isNull(field)) updateName(params.optString("threadId"), params.optString(field));
+  }
+
+  private void updateName(String id, String name) {
+    if (id.isEmpty() || name.trim().isEmpty()) return;
     for (int i = 0; i < app.threads.length(); i++) {
       JSONObject row = app.threads.optJSONObject(i);
       if (row != null && id.equals(row.optString("id"))) try { row.put("name", name); } catch (JSONException ignored) {}
     }
-    app.changed();
+    app.inConversation(id, () -> { app.threadTitle = name; app.changed(); });
   }
 
   boolean pinned(String id) {
