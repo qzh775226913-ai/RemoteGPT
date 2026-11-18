@@ -1,6 +1,6 @@
 # First connection guide
 
-For the RemoteGPT 1.1.3 source. [中文说明](USAGE.md) · [Download APK](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v1.1.2/RemoteGPT-1.1.2-Android-universal-debug.apk)
+This guide follows the RemoteGPT 1.1.3 source. The download links to the published 1.1.2 APK. [中文说明](USAGE.md) · [Download APK](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v1.1.2/RemoteGPT-1.1.2-Android-universal-debug.apk)
 
 RemoteGPT provides an Android graphical interface for Codex running on a host you can access over SSH. Configure the Codex account and model service on that host first. The app does not perform remote Codex account login for you.
 
@@ -27,7 +27,7 @@ The app starts App Server automatically. Persistent mode writes its supervisor a
 Remote-system compatibility:
 
 - **Linux:** the primary and recommended remote environment.
-- **macOS:** compatible when SSH/SFTP, POSIX `sh`, the Codex requirements above, and a writable home directory are available; persistent mode also requires the Python environment. Automated testing has not covered a real macOS host yet.
+- **macOS:** may work with SSH/SFTP, POSIX `sh`, a working Codex installation and a writable home directory. Persistent mode also requires Python. A real macOS host still needs verification.
 - **Native Windows:** not currently supported because the app relies on POSIX shell behavior, permissions, `fcntl` and Unix sockets. WSL or a Linux VM can be used if it exposes SSH/SFTP separately and meets every requirement.
 - **NAS appliances and containers:** may work when they meet every requirement and provide a persistent, writable home directory, but are not individually validated.
 

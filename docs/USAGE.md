@@ -1,6 +1,6 @@
 # 使用说明
 
-适用源码版本：1.1.3。手机通过 SSH 操作远端 Codex，账户与模型服务在服务器上配置。
+本指南按 1.1.3 源码编写。下方链接提供已发布的 1.1.2 APK。手机通过 SSH 操作远端 Codex，账户与模型服务在服务器上配置。
 
 [English guide](USAGE.en.md) · [下载 APK](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v1.1.2/RemoteGPT-1.1.2-Android-universal-debug.apk)
 
@@ -43,7 +43,7 @@ python3 -c 'import sys, sqlite3, fcntl, socket; assert sys.version_info >= (3, 8
 远端系统的适用范围：
 
 - **Linux**：主要支持和推荐的远端环境。
-- **macOS**：具备 SSH/SFTP、POSIX `sh`、上述 Codex 环境并允许写入家目录时可用；开启持久模式时还需满足 Python 要求。当前自动化尚未覆盖真实 macOS 主机。
+- **macOS**：符合上述 SSH/SFTP、POSIX `sh`、Codex 和家目录条件时可尝试；持久模式还需满足 Python 要求。缺少真实 macOS 主机的验证记录。
 - **原生 Windows**：目前不支持。应用依赖 POSIX shell、权限语义、`fcntl` 和 Unix socket；可改用单独开放 SSH/SFTP 且满足全部要求的 WSL 或 Linux 虚拟机。
 - **NAS 或容器**：满足全部要求并提供持久、可写的家目录时可能可用，但项目未逐一验证这些平台。
 

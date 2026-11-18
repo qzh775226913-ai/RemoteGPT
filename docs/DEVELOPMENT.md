@@ -1,6 +1,6 @@
 # 开发与验证手册
 
-先读 [需求](REQUIREMENTS.md)、[架构](ARCHITECTURE.md) 和 [验收标准](ACCEPTANCE.md)。仓库有一个 Android app 模块，使用 Java 17、Gradle wrapper 8.9、AGP 8.7.3；保持当前依赖，不把重构与工具链升级混合。
+先读 [需求](REQUIREMENTS.md)、[架构](ARCHITECTURE.md) 和 [验收标准](ACCEPTANCE.md)。仓库有一个 Android app 模块，使用 Java 17、Gradle wrapper 8.9、AGP 8.7.3。调整 Codex 协议前，核对 [版本差异与验证方法](CODEX_COMPATIBILITY.md)。
 
 ## 环境
 
