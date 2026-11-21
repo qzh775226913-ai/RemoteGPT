@@ -7,6 +7,7 @@ import org.json.*;
 final class ThreadDirectory {
   private final RemoteApp app;
   private long listRevision;
+  String providerFilter; // null follows the server default; empty queries all providers.
   ThreadDirectory(RemoteApp app) { this.app = app; }
 
   void invalidate() {
@@ -16,11 +17,19 @@ final class ThreadDirectory {
     app.changed();
   }
 
+  void filterProvider(String provider) {
+    if (Objects.equals(providerFilter, provider)) return;
+    providerFilter = provider;
+    invalidate();
+    refresh(false);
+  }
+
   void refresh(boolean more) {
     JSONObject params = Json.obj("limit", 50, "sortKey", "updated_at");
     try {
       if (!app.historyProject.isEmpty()) params.put("cwd", app.historyProject);
       if (!app.historySearch.isEmpty()) params.put("searchTerm", app.historySearch);
+      if (providerFilter != null) params.put("modelProviders", providerFilter.isEmpty() ? new JSONArray() : new JSONArray().put(providerFilter));
       if (more && !app.nextCursor.isEmpty()) params.put("cursor", app.nextCursor);
     } catch (JSONException ignored) {}
     String project = app.historyProject, query = app.historySearch;

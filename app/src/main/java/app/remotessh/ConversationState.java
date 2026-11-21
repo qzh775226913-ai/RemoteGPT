@@ -16,6 +16,7 @@ final class ConversationState {
   InteractionHistory interactions = new InteractionHistory();
   QuestionUiState questionUi = new QuestionUiState();
   long savedInteractionRevision;
+  String modelProvider = "";
   String serviceTier = "", inheritedServiceTier = "", effectiveServiceTier = "", effectiveModel = "";
   boolean inheritedTierKnown, tierOverrideApplied;
   boolean busy, steering, readOnly, remoteRunning, replaying, stopping;
@@ -29,7 +30,7 @@ final class ConversationState {
     diagnostic = a.errorDiagnostic!=null && a.errorDiagnostic.raw==a.error ? a.errorDiagnostic : null;
     contextUsage = a.contextUsage;
     threadId=a.threadId; turnId=a.turnId; title=a.threadTitle; cwd=a.threadCwd; state=a.state; error=a.error;
-    model=a.model; effort=a.reasoningEffort; unsent=a.unsentText; draft=a.draftText;
+    modelProvider=a.modelProvider; model=a.model; effort=a.reasoningEffort; unsent=a.unsentText; draft=a.draftText;
     serviceTier=a.serviceTier; inheritedServiceTier=a.inheritedServiceTier; effectiveServiceTier=a.effectiveServiceTier;
     effectiveModel=a.effectiveModel; inheritedTierKnown=a.inheritedTierKnown; tierOverrideApplied=a.tierOverrideApplied;
     permission=a.permissionMode; busy=a.busy; steering=a.steering; readOnly=a.readOnly; remoteRunning=a.remoteRunning; replaying=a.replaying; stopping=a.stopping;
@@ -44,7 +45,7 @@ final class ConversationState {
     a.errorDiagnostic = diagnostic;
     a.contextUsage = contextUsage;
     a.threadId=threadId; a.turnId=turnId; a.threadTitle=title; a.threadCwd=cwd; a.state=state; a.error=error;
-    a.model=model; a.reasoningEffort=effort; a.unsentText=unsent; a.draftText=draft;
+    a.modelProvider=modelProvider; a.model=model; a.reasoningEffort=effort; a.unsentText=unsent; a.draftText=draft;
     a.serviceTier=serviceTier; a.inheritedServiceTier=inheritedServiceTier; a.effectiveServiceTier=effectiveServiceTier;
     a.effectiveModel=effectiveModel; a.inheritedTierKnown=inheritedTierKnown; a.tierOverrideApplied=tierOverrideApplied;
     a.permissionMode=permission; a.busy=busy; a.steering=steering; a.readOnly=readOnly; a.remoteRunning=remoteRunning; a.replaying=replaying; a.stopping=stopping;

@@ -16,11 +16,11 @@
 
 - **Goals 与服务端队列**。默认 Schema 提供 `thread/goal/*`，实验 Schema 增加 `thread/queue/*`。当前一条待发消息由手机管理，仅实时成功完成时发送。若接入服务器队列，先决定队列所有权、多个控制端的修改冲突和断线恢复，避免一次输入同时提交两套队列。
 - **项目与会话管理**。默认 Schema 提供 `threadSection/*`、归档和分叉，实验 Schema 增加 `project/*`、`thread/search`／`thread/searchOccurrences`。当前项目以 SSH 路径组织，置顶存在本机，搜索以 `thread/list.searchTerm` 查标题。需要先定义权限、分页及现有项目映射。
-- **插件、应用、实时语音与配对**。默认 Schema 包含插件与应用目录，实验 Schema 包含 `thread/realtime/*` 和 `remoteControl/*`。各自涉及额外交互和连接生命周期。当前支持范围见 [需求](REQUIREMENTS.md)。R-33 的 Provider 功能仍为已取消。
+- **插件、应用、实时语音与配对**。默认 Schema 包含插件与应用目录，实验 Schema 包含 `thread/realtime/*` 和 `remoteControl/*`。各自涉及额外交互和连接生命周期。当前支持范围见 [需求](REQUIREMENTS.md)。旧 Provider 集成按 R-33 取消，新版原生目录范围见 R-34。
 
 ## Provider 切换
 
-本轮只评估。R-33 仍为已取消，兼容性研究不改变已批准的功能范围。0.169.1 已提供原生 Provider RPC。按最小范围选择已配置的 Provider，可继续用同一条 SSH 和同一个 App Server。旧分支的独立服务池、远端配置文件写入通道及凭据迁移对这个范围没有必要。
+R-34 实现原生目录、新对话选择与历史筛选，配置管理与分叉为后续方案。旧集成按 R-33 取消。0.169.1 已提供原生 Provider RPC。按最小范围选择已配置的 Provider，可继续用同一条 SSH 和同一个 App Server。旧分支的独立服务池、远端配置文件写入通道及凭据迁移对这个范围没有必要。
 
 | 操作 | 0.169.1 的行为及客户端调整 |
 | --- | --- |
@@ -35,7 +35,7 @@
 
 | 交付范围 | 估计 |
 | --- | --- |
-| 已配置 Provider 的目录、仅新对话选择及按 Provider 浏览历史 | 3–5 个工作日。主要是 Android 目录、快照、历史过滤与模型 UI，预计可以复用现有托管协议。 |
+| 已配置 Provider 的目录、仅新对话选择及按 Provider 浏览历史 | 已实现。复用现有托管协议和模型面板。 |
 | 从现有历史跨 Provider 分叉、接续和重连 | 追加 2–4 个工作日。涉及线程身份、快照和 Python 托管基线，需验证双会话并行与失败恢复。 |
 | 编辑配置、设默认、认证引导和空闲重启 | 追加 1–2 周。取决于支持自定义网关、OpenAI、Bedrock 或 Vertex AI 的范围。原生摘要与字段级写入缩小实现范围，账户服务验收仍需按类型完成。 |
 

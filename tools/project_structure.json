@@ -39,6 +39,7 @@
       "RemoteDirectory",
       "RemoteVersion",
       "ModelCatalog",
+      "ProviderCatalog",
       "ModelOptions",
       "ModelSettings",
       "ServiceTierOptions",

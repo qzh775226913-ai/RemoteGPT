@@ -570,4 +570,6 @@
     <string name="ui_restore_question">"Restore question"</string>
 <string name="diagnostic_invalid_rpc">"The remote JSON-RPC response is invalid"</string>
 <string name="diagnostic_output_withheld">"\n\nRemote diagnostic output was hidden because it may contain credentials."</string>
+    <string name="ui_model_provider">Provider</string>
+    <string name="ui_all_providers">All providers</string>
 </resources>

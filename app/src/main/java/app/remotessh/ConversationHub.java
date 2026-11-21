@@ -33,7 +33,7 @@ final class ConversationHub {
         + UiText.get(R.string.ui_status)
         + (!app.connected ? UiText.get(R.string.ui_not_connected) : app.readOnly ? UiText.get(R.string.ui_read_only_try_resuming)
             : app.busy ? UiText.get(R.string.ui_processing) : UiText.get(R.string.ui_ready_to_continue))
-        + "\n" + UiText.get(R.string.ui_detail_model, ModelOptions.displayName(app.models, app.model))
+        + "\n" + UiText.get(R.string.ui_detail_model, ModelOptions.displayName(app.modelsFor(app.modelProvider), app.model))
         + "\n" + UiText.get(R.string.ui_detail_effort, app.reasoningEffort.isEmpty() ? UiText.get(R.string.ui_default) : ModelOptions.label(app.reasoningEffort))
         + "\n" + UiText.get(R.string.ui_detail_permission, UiPresentation.permission(app.displayedPermission()))
         + "\n" + UiText.get(R.string.ui_detail_speed, app.serviceTierSummary().isEmpty() ? UiText.get(R.string.ui_default) : app.serviceTierSummary())

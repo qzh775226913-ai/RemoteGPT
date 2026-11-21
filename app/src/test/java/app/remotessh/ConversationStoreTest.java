@@ -25,21 +25,26 @@ public class ConversationStoreTest {
   }
 
   @Test public void nestedBackgroundFailureRestoresSelectionBeforeNotifying() {
+    app.modelProvider = "selected-provider";
     int[] notifications = {0};
     app.observer = () -> {
       notifications[0]++;
       assertEquals("selected", app.threadId);
       assertEquals("selected draft", app.draftText);
+      assertEquals("selected-provider", app.modelProvider);
       assertEquals("/selected", app.profile.cwd);
     };
     RuntimeException expected = new RuntimeException("synthetic failure");
     try {
       app.inConversation("background", () -> {
         app.draftText = "background draft";
+        app.modelProvider = "background-provider";
         app.profile.cwd = "/temporary";
         app.changed();
         app.inConversation("third", () -> {
           app.draftText = "third draft";
+          app.modelProvider = "third-provider";
+          app.replaying = true;
           app.changed();
           throw expected;
         });
@@ -50,6 +55,9 @@ public class ConversationStoreTest {
     assertEquals("selected", app.profile.lastThread);
     assertEquals("background draft", app.conversationStore.get("background").draft);
     assertEquals("third draft", app.conversationStore.get("third").draft);
+    assertEquals("background-provider", app.conversationStore.get("background").modelProvider);
+    assertEquals("third-provider", app.conversationStore.get("third").modelProvider);
+    assertTrue(app.conversationStore.get("third").replaying);
     // Later updates still publish; no scope may be left open after an exception.
     app.changed();
     assertEquals(2, notifications[0]);

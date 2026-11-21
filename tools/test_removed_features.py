@@ -9,10 +9,9 @@ HOST = ROOT / "app/src/main/assets/remote_session.py"
 
 class RemovedFeatureTest(unittest.TestCase):
     def test_provider_management_code_and_write_channel_are_absent(self):
-        self.assertEqual([], sorted(JAVA.glob("Provider*.java")))
         for path in [*JAVA.glob("*.java"), HOST]:
             text = path.read_text(encoding="utf-8")
-            for marker in ("model_providers", "config/value/write", "config/batchWrite", "secureConfigReplies"):
+            for marker in ("model_providers", "config/value/write", "config/batchWrite", "secureConfigReplies", "modelProvider/config/write"):
                 with self.subTest(path=path.name, marker=marker):
                     self.assertNotIn(marker, text)
 

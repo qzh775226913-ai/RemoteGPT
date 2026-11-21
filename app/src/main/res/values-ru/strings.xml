@@ -572,4 +572,6 @@
     <string name="ui_restore_question">"Открыть вопрос"</string>
 <string name="diagnostic_invalid_rpc">"Некорректный ответ JSON-RPC удалённого сервера"</string>
 <string name="diagnostic_output_withheld">"\n\nУдалённый диагностический вывод скрыт, поскольку он может содержать учётные данные."</string>
+    <string name="ui_model_provider">Провайдер</string>
+    <string name="ui_all_providers">Все провайдеры</string>
 </resources>

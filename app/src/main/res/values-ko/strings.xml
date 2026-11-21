@@ -554,4 +554,6 @@
     <string name="ui_restore_question">"질문 다시 열기"</string>
 <string name="diagnostic_invalid_rpc">"원격 JSON-RPC 응답이 올바르지 않습니다"</string>
 <string name="diagnostic_output_withheld">"\n\n인증 정보가 포함될 수 있어 원격 진단 출력을 숨겼습니다."</string>
+    <string name="ui_model_provider">제공업체</string>
+    <string name="ui_all_providers">모든 제공업체</string>
 </resources>

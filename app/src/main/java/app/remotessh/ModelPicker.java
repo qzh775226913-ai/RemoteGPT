@@ -16,7 +16,7 @@ final class ModelPicker {
   private final RemoteApp app;
   private final DialogUi ui;
   private final boolean wide;
-  private Dialog dialog;
+  private Dialog dialog, providerDialog;
   private Runnable catalogListener;
 
   ModelPicker(Activity activity, RemoteApp app, DialogUi ui, boolean wide) {
@@ -32,19 +32,25 @@ final class ModelPicker {
 
   void dismiss() {
     releaseListener();
+    if (providerDialog != null) providerDialog.dismiss();
     if (dialog != null) dialog.dismiss();
   }
 
   void show() {
     if (!app.connected) { ui.toast(UiText.get(R.string.ui_connect_to_select_a_remote_model)); return; }
-    final String[] selected = {app.model, app.reasoningEffort, app.serviceTier};
+    final String[] selected = {app.model, app.reasoningEffort, app.serviceTier, app.modelProvider};
     final Profile modelProfile = app.profile;
     final String modelThread = app.threadId;
+    final int generation = app.connectionGeneration();
     LinearLayout panelView = ui.column();
     panelView.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(8));
     TextView subtitle = ui.text(UiText.get(R.string.ui_send_a_message_to_update_the_model), 12, ui.muted);
     subtitle.setPadding(ui.dp(4), 0, 0, ui.dp(16));
     panelView.addView(subtitle);
+    TextView providerRow = ui.text("", 14, ui.fg);
+    providerRow.setMinHeight(ui.dp(44));
+    providerRow.setGravity(Gravity.CENTER_VERTICAL);
+    panelView.addView(providerRow);
     TextView catalogStatus = ui.text("", 12, ui.muted);
     panelView.addView(catalogStatus);
     ScrollView modelScroll = new ModelListScrollView(activity);
@@ -99,20 +105,29 @@ final class ModelPicker {
     speedHint.setPadding(ui.dp(4), ui.dp(10), ui.dp(4), ui.dp(12)); panelView.addView(speedHint);
     Dialog[] holder = new Dialog[1];
     Runnable[] redraw = new Runnable[1];
-    Runnable renderCatalogStatus = () -> catalogStatus.setText(app.modelsStatus.isEmpty() ? UiText.get(R.string.ui_models_are_provided_by_the_server_if_a_new_model_is_missing_check) : UiPresentation.modelStatus(app.modelsStatus));
+    Runnable renderCatalogStatus = () -> {
+      String status = selected[3].isEmpty() || !app.providers.supported
+          ? app.modelsStatus : app.providers.models(selected[3]).status;
+      catalogStatus.setText(status.isEmpty() ? UiText.get(R.string.ui_models_are_provided_by_the_server_if_a_new_model_is_missing_check) : UiPresentation.modelStatus(status));
+      providerRow.setText(UiText.get(R.string.ui_model_provider) + " · "
+          + (selected[3].isEmpty() ? UiText.get(modelThread.isEmpty() ? R.string.ui_remote_default : R.string.ui_unknown)
+              : app.providers.name(selected[3])));
+    };
     redraw[0] = () -> {
       renderCatalogStatus.run();
-      modelScroll.getLayoutParams().height = ui.dp(Math.min(240, (app.models.length() + 1) * 52 + 8));
+      providerRow.setVisibility(app.providers.supported ? View.VISIBLE : View.GONE);
+      JSONArray catalog = app.modelsFor(selected[3]);
+      modelScroll.getLayoutParams().height = ui.dp(Math.min(240, (catalog.length() + 1) * 52 + 8));
       modelScroll.requestLayout();
       modelList.removeAllViews();
-      for (int i = -1; i < app.models.length(); i++) {
-        JSONObject model = i < 0 ? null : app.models.optJSONObject(i);
+      for (int i = -1; i < catalog.length(); i++) {
+        JSONObject model = i < 0 ? null : catalog.optJSONObject(i);
         if (i >= 0 && model == null) continue;
         String id = model == null ? "" : ModelOptions.id(model);
         boolean checked = selected[0].equals(id);
         LinearLayout option = ui.row(); option.setPadding(ui.dp(14), 0, ui.dp(10), 0);
         option.setBackground(ui.rounded(checked ? ui.panel : modelListBackground, 14));
-        TextView label = ui.text(model == null ? UiText.get(R.string.ui_remote_default) : ModelOptions.displayName(app.models, id), 15, ui.fg);
+        TextView label = ui.text(model == null ? UiText.get(R.string.ui_remote_default) : ModelOptions.displayName(catalog, id), 15, ui.fg);
         label.setMaxLines(1); label.setEllipsize(TextUtils.TruncateAt.END); label.setGravity(Gravity.CENTER_VERTICAL);
         option.addView(label, new LinearLayout.LayoutParams(0, ui.dp(52), 1));
         if (checked) option.addView(new IconView(activity, "check", ui.fg), new LinearLayout.LayoutParams(ui.dp(26), ui.dp(26)));
@@ -124,15 +139,15 @@ final class ModelPicker {
         });
         modelList.addView(option);
       }
-      JSONObject resolved = app.selectedModel(selected[0]);
+      JSONObject resolved = app.selectedModel(selected[0], selected[3]);
       JSONObject chosen = resolved;
       speedChoices.removeAllViews();
       String supported = ServiceTierOptions.supportedId(resolved, selected[2]);
-      boolean revoked = !selected[2].isEmpty() && (!app.supportsServiceTier()
+      boolean revoked = !selected[2].isEmpty() && (!app.supportsServiceTier(selected[3])
           || !selected[2].equals(ServiceTierOptions.STANDARD) && (!app.speedSelectionEnabled() || supported.isEmpty()));
       if (revoked) selected[2] = "";
       else if (!selected[2].isEmpty()) selected[2] = supported;
-      List<JSONObject> speeds = ServiceTierOptions.choices(resolved, app.supportsServiceTier(), app.speedSelectionEnabled());
+      List<JSONObject> speeds = ServiceTierOptions.choices(resolved, app.supportsServiceTier(selected[3]), app.speedSelectionEnabled());
       // Each option stays readable when a future server offers more than Fast.
       LinearLayout speedRows = ui.column();
       speedChoices.addView(speedRows, new LinearLayout.LayoutParams(-1, -2));
@@ -152,7 +167,7 @@ final class ModelPicker {
         ui.clickable(option, () -> { selected[2] = tier; redraw[0].run(); });
       }
       String speedDetail = "";
-      if (selected[2].isEmpty()) speedDetail = app.inheritedTierKnown || app.modelSettings.configKnown
+      if (selected[2].isEmpty()) speedDetail = selected[3].isEmpty() && (app.inheritedTierKnown || app.modelSettings.configKnown)
           ? UiText.get(R.string.ui_use_remote_default) + ServiceTierOptions.label(app.defaultServiceTier(resolved), resolved) : UiText.get(R.string.ui_use_remote_defaults_without_overriding_the_remote_configuration);
       else if (selected[2].equals(ServiceTierOptions.STANDARD)) {
         speedDetail = ServiceTierOptions.description(selected[2], resolved);
@@ -161,7 +176,7 @@ final class ModelPicker {
       else speedDetail = ServiceTierOptions.description(selected[2], resolved);
       if (!selected[2].isEmpty() && !selected[2].equals(ServiceTierOptions.STANDARD) && speedDetail.isEmpty())
         speedDetail = UiText.get(R.string.ui_remote_tier) + selected[2] + UiText.get(R.string.ui_applies_next_turn);
-      if (!app.supportsServiceTier()) speedDetail = UiText.get(R.string.ui_no_speed_options_were_provided_you_can_use_the_remote_default);
+      if (!app.supportsServiceTier(selected[3])) speedDetail = UiText.get(R.string.ui_no_speed_options_were_provided_you_can_use_the_remote_default);
       else if (!app.speedSelectionEnabled()) speedDetail += UiText.get(R.string.ui_speed_selection_is_disabled_on_the_server);
       else if (resolved == null) speedDetail += app.modelSettingsLoading ? UiText.get(R.string.ui_checking_the_remote_default_model) : UiText.get(R.string.ui_select_a_model_or_wait_for_automatic_synchronization_to_confirm_s);
       else if (ServiceTierOptions.tiers(resolved).isEmpty()) speedDetail += UiText.get(R.string.ui_this_model_offers_no_additional_speed_tiers);
@@ -204,10 +219,36 @@ final class ModelPicker {
         }
       });
     };
+    if (modelThread.isEmpty()) ui.clickable(providerRow, () -> {
+      List<String> ids = new ArrayList<>(app.providers.names.keySet());
+      ids.add(0, "");
+      String[] labels = ids.stream().map(id -> id.isEmpty() ? UiText.get(R.string.ui_remote_default)
+          : app.providers.name(id)).toArray(String[]::new);
+      providerDialog = new AlertDialog.Builder(activity).setTitle(UiText.get(R.string.ui_model_provider))
+          .setSingleChoiceItems(labels, ids.indexOf(selected[3]), (choice, which) -> {
+            choice.dismiss();
+            if (generation != app.connectionGeneration() || !dialog.isShowing()) return;
+            String provider = ids.get(which);
+            if (!provider.equals(selected[3])) {
+              selected[3] = provider;
+              selected[0] = selected[1] = selected[2] = "";
+            }
+            app.providers.refresh(provider);
+            redraw[0].run();
+          }).show();
+    });
     redraw[0].run();
     TextView apply = ui.action(UiText.get(R.string.ui_done), () -> {
-      if (!app.connected || app.profile != modelProfile || !app.threadId.equals(modelThread)) {
+      if (!app.connected || generation != app.connectionGeneration() || app.profile != modelProfile || !app.threadId.equals(modelThread)
+          || modelThread.isEmpty() && app.busy) {
         dismiss(); return;
+      }
+      if (modelThread.isEmpty() && !app.modelProvider.equals(selected[3])) {
+        app.modelProvider = selected[3];
+        app.inheritedServiceTier = "";
+        app.inheritedTierKnown = false;
+        app.effectiveServiceTier = "";
+        app.tierOverrideApplied = false;
       }
       app.model = selected[0]; app.reasoningEffort = selected[1];
       app.chooseServiceTier(selected[2]); dismiss();
@@ -223,24 +264,37 @@ final class ModelPicker {
     pickerFooter.addView(apply); pickerContainer.addView(pickerFooter);
     holder[0] = ui.sheet(UiText.get(R.string.ui_model), pickerContainer, wide);
     dialog = holder[0];
-    final JSONArray[] rendered = {app.models};
+    final JSONArray[] rendered = {app.modelsFor(selected[3])};
     final ModelSettings[] renderedSettings = {app.modelSettings};
     final boolean[] settingsLoading = {app.modelSettingsLoading};
+    final boolean[] providerSupport = {app.providers.supported};
     Runnable updateModels = () -> {
       if (!dialog.isShowing()) return;
-      if (!app.connected || app.profile != modelProfile || !app.threadId.equals(modelThread)) {
+      if (!app.connected || generation != app.connectionGeneration() || app.profile != modelProfile || !app.threadId.equals(modelThread)
+          || modelThread.isEmpty() && app.busy
+          || !modelThread.isEmpty() && !selected[3].equals(app.modelProvider)) {
         dismiss(); return;
       }
       renderCatalogStatus.run();
-      if (rendered[0] != app.models || renderedSettings[0] != app.modelSettings || settingsLoading[0] != app.modelSettingsLoading) {
-        rendered[0] = app.models;
+      boolean discovered = !providerSupport[0] && app.providers.supported;
+      JSONArray current = app.modelsFor(selected[3]);
+      if (rendered[0] != current || renderedSettings[0] != app.modelSettings || settingsLoading[0] != app.modelSettingsLoading || discovered) {
+        rendered[0] = current;
         renderedSettings[0] = app.modelSettings; settingsLoading[0] = app.modelSettingsLoading;
+        providerSupport[0] = app.providers.supported;
         redraw[0].run();
+        if (discovered) app.providers.ensure(selected[3]);
       }
     };
     catalogListener = updateModels;
     app.stateListeners.add(updateModels);
-    holder[0].setOnDismissListener(d -> releaseListener());
+    holder[0].setOnDismissListener(d -> {
+      releaseListener();
+      if (providerDialog != null) providerDialog.dismiss();
+    });
+    app.providers.discover();
+    app.providers.refresh(selected[3]);
+    renderCatalogStatus.run();
     app.refreshModels();
     app.refreshModelSettings();
   }

@@ -566,4 +566,6 @@
     <string name="ui_restore_question">"Restaurar pregunta"</string>
 <string name="diagnostic_invalid_rpc">"La respuesta JSON-RPC remota no es válida"</string>
 <string name="diagnostic_output_withheld">"\n\nSe ocultó la salida de diagnóstico remota porque puede contener credenciales."</string>
+    <string name="ui_model_provider">Proveedor</string>
+    <string name="ui_all_providers">Todos los proveedores</string>
 </resources>

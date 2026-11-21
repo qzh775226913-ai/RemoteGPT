@@ -31,6 +31,7 @@ final class RemoteBrowser {
   private final RemoteScreens ui;
   private final Actions actions;
   private final Dialog dialog;
+  private Dialog providerDialog;
   private final LinearLayout list, hosts;
   private final TextView heading, subtitle, primary;
   private final EditText search;
@@ -49,6 +50,9 @@ final class RemoteBrowser {
     LinearLayout root = ui.column();
     root.setContentDescription(UiText.get(R.string.ui_remote_project_list));
     dialog = ui.window(root);
+    dialog.setOnDismissListener(ignored -> {
+      if (providerDialog != null) providerDialog.dismiss();
+    });
     LinearLayout header = ui.row();
     header.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(16));
     header.addView(
@@ -175,6 +179,7 @@ final class RemoteBrowser {
     }
     filter = app.profile == null ? (app.vault.profiles.isEmpty() ? "" : app.vault.profiles.get(0).id) : app.profile.id;
     refresh();
+    app.providers.discover();
   }
 
   boolean isShowing() {
@@ -183,6 +188,7 @@ final class RemoteBrowser {
 
   void dismiss() {
     search.removeCallbacks(remoteSearch);
+    if (providerDialog != null) providerDialog.dismiss();
     dialog.dismiss();
   }
 
@@ -249,6 +255,7 @@ final class RemoteBrowser {
     StringBuilder value = new StringBuilder(filter).append('|').append(project).append('|')
         .append(app.connected).append('|').append(app.connecting).append('|')
         .append(app.profile == null ? "" : app.profile.id).append('|')
+        .append(app.providers.supported).append(app.providers.names).append(app.threadDirectory.providerFilter)
         .append(app.remoteVersion.label()).append('|').append(app.nextCursor).append('|').append(app.canSwitchConversation());
     for (Profile p : app.vault.profiles)
       value.append("|p:").append(p.id).append(':').append(p.name).append(':').append(p.cwd)
@@ -282,6 +289,12 @@ final class RemoteBrowser {
       for (int i=0;i<app.threads.length();i++) {
         JSONObject thread=app.threads.optJSONObject(i);
         if(thread!=null)visible.add(thread);
+      }
+      if (app.providers.supported) {
+        String selected = app.threadDirectory.providerFilter;
+        String label = selected == null ? UiText.get(R.string.ui_remote_default)
+            : selected.isEmpty() ? UiText.get(R.string.ui_all_providers) : app.providers.name(selected);
+        list.addView(ui.button(UiText.get(R.string.ui_model_provider) + " · " + label, false, this::showProviderFilter));
       }
       visible.sort((a,b)->Boolean.compare(app.threadDirectory.pinned(b.optString("id")),
           app.threadDirectory.pinned(a.optString("id"))));
@@ -333,6 +346,20 @@ final class RemoteBrowser {
       list.addView(ui.button(UiText.get(R.string.ui_load_more),false,()->app.refreshThreads(true)));
     if(!app.connected && app.vault.profiles.isEmpty())
       list.addView(ui.button(UiText.get(R.string.ui_add_ssh_connection_211),true,actions::add));
+  }
+
+  private void showProviderFilter() {
+    List<String> ids = new ArrayList<>(app.providers.names.keySet());
+    ids.add(0, "");
+    ids.add(0, null);
+    String[] labels = ids.stream().map(id -> id == null ? UiText.get(R.string.ui_remote_default)
+        : id.isEmpty() ? UiText.get(R.string.ui_all_providers) : app.providers.name(id)).toArray(String[]::new);
+    int generation = app.connectionGeneration();
+    providerDialog = new AlertDialog.Builder(ui.activity).setTitle(UiText.get(R.string.ui_model_provider))
+        .setSingleChoiceItems(labels, ids.indexOf(app.threadDirectory.providerFilter), (dialog, which) -> {
+          dialog.dismiss();
+          if (isShowing() && generation == app.connectionGeneration()) app.threadDirectory.filterProvider(ids.get(which));
+        }).show();
   }
 
   private String threadName(JSONObject thread) {

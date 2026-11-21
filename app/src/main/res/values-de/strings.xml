@@ -560,4 +560,6 @@
     <string name="ui_restore_question">"Frage wiederherstellen"</string>
 <string name="diagnostic_invalid_rpc">"Die JSON-RPC-Antwort des Servers ist ungültig"</string>
 <string name="diagnostic_output_withheld">"\n\nDie Remote-Diagnoseausgabe wurde ausgeblendet, da sie Zugangsdaten enthalten kann."</string>
+    <string name="ui_model_provider">Anbieter</string>
+    <string name="ui_all_providers">Alle Anbieter</string>
 </resources>

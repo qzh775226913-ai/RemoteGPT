@@ -33,8 +33,9 @@ final class TurnController {
       try {
         if (!app.profile.cwd.isEmpty()) p.put("cwd", app.profile.cwd);
         if (!app.model.isEmpty()) p.put("model", app.model);
+        if (!app.modelProvider.isEmpty()) p.put("modelProvider", app.modelProvider);
         if (app.shouldSendServiceTier()) {
-          if (app.modelSettings.configKnown && !app.inheritedTierKnown) {
+          if (app.modelProvider.isEmpty() && app.modelSettings.configKnown && !app.inheritedTierKnown) {
             app.inheritedServiceTier = app.defaultServiceTier(app.selectedModel(app.model)); app.inheritedTierKnown = true;
           }
           p.put("serviceTier", app.requestedServiceTier());
@@ -52,6 +53,8 @@ final class TurnController {
               app.changed();
               return;
             }
+            String provider = ProviderCatalog.threadProvider(r);
+            if (!provider.isEmpty()) app.modelProvider = provider;
             app.threadCwd = Json.object(r, "thread").optString("cwd", r.optString("cwd", app.profile.cwd));
             app.journalPath=Json.object(r,"thread").optString("path");app.journal=new ConversationJournal();app.savePermission();
             PermissionMode remotePermission=PermissionMode.fromRemote(r.opt("approvalPolicy"),r.optJSONObject("sandbox"),r.optString("approvalsReviewer"));

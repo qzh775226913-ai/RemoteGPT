@@ -33,8 +33,10 @@ final class ConversationStore {
     ConversationState state = new ConversationState();
     state.threadId = id;
     if (inheritSelection) {
-      state.model = app.model;
-      state.effort = app.reasoningEffort;
+      if (app.modelProvider.isEmpty() || !app.providers.supported) {
+        state.model = app.model;
+        state.effort = app.reasoningEffort;
+      }
       state.permission = app.permissionMode;
     }
     app.restoreServiceTier(state, id);

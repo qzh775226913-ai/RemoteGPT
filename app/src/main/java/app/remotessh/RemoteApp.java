@@ -22,6 +22,8 @@ public final class RemoteApp extends Application {
   boolean inheritedTierKnown, tierOverrideApplied;
   public ModelSettings modelSettings = new ModelSettings();
   public boolean modelSettingsLoading;
+  String modelProvider = "";
+  final ProviderCatalog providers = new ProviderCatalog(this);
   private int settingsRevision;
   private boolean serviceTierProtocol;
   public PermissionMode permissionMode = PermissionMode.INHERIT;
@@ -78,6 +80,7 @@ public final class RemoteApp extends Application {
   private RpcClient rpc;
   private volatile int generation;
   int connectionGeneration() { return generation; }
+  boolean rpcAvailable() { return connected && rpc != null; }
   public LiveStatusNotifications liveStatus;
   private final Map<JSONObject, String> approvalTokens = new IdentityHashMap<>();
   private final Set<JSONObject> answering = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -687,6 +690,7 @@ public final class RemoteApp extends Application {
                     });
                   } else if (!resumeId.isEmpty()) viewConversation(resumeId);
                   refreshModels();
+                  providers.discover();
                   refreshModelSettings();
                   modelRefresh.start();
                   checkRemoteVersion(true);
@@ -776,7 +780,7 @@ public final class RemoteApp extends Application {
           Profile target = profile;
           String previousThread = threadId.isEmpty() ? target.lastThread : threadId;
           String draft = unsentText;
-          String savedDraft = draftText, savedModel = model, savedEffort = reasoningEffort;
+          String savedDraft = draftText, savedModel = model, savedEffort = reasoningEffort, savedProvider = modelProvider;
           List<String> savedImages = new ArrayList<>(draftImages);
           List<FileAttachment> savedFiles = new ArrayList<>(draftFiles);
           Map<String, android.graphics.Bitmap> savedPreviews = new HashMap<>(draftImagePreviews);
@@ -787,7 +791,7 @@ public final class RemoteApp extends Application {
             if (generation != disconnectedGeneration || connected || connecting) return;
             connect(target); reconnectThread = previousThread; unsentText = draft;
             resumeDraftThread = previousThread;
-            draftText = savedDraft; model = savedModel; reasoningEffort = savedEffort;
+            draftText = savedDraft; model = savedModel; reasoningEffort = savedEffort; modelProvider = savedProvider;
             draftImages.addAll(savedImages); draftImagePreviews.putAll(savedPreviews); draftFiles.addAll(savedFiles);
           }, persistent ? 1200 : 0);
         });
@@ -803,32 +807,34 @@ public final class RemoteApp extends Application {
 
   public void refreshModels() {
     if (!connected || rpc == null || modelsLoading) return;
-    final RpcClient client = rpc;
-    final int g = generation;
     modelsLoading = true;
     modelsStatus = "正在刷新模型…";
     changed();
+    loadModelCatalog("", (refreshed, failure) -> {
+      modelsLoading = false;
+      if (failure == null) {
+        models = refreshed;
+        serviceTierProtocol |= ServiceTierOptions.hasProtocolMetadata(refreshed);
+        modelsStatus = models.length() == 0 ? "远端未返回可选模型，可使用远端默认" : "已同步远端模型";
+      } else modelsStatus = "刷新失败，保留上次列表：" + message(failure);
+      changed();
+    });
+  }
+
+  void loadModelCatalog(String provider, java.util.function.BiConsumer<JSONArray, Throwable> complete) {
+    final RpcClient client = rpc;
+    final int g = generation;
+    if (client == null) { complete.accept(null, new java.io.IOException("SSH 未连接")); return; }
     worker.execute(() -> {
       try {
         JSONArray refreshed = ModelCatalog.load(params -> {
-          if (client != rpc || g != generation) throw new java.io.IOException("连接已切换");
+          if (g != generation) throw new java.io.IOException("连接已切换");
+          if (!provider.isEmpty()) params.put("modelProvider", provider);
           return client.request("model/list", params).get(35, TimeUnit.SECONDS);
         });
-        main.post(() -> {
-          if (g != generation || client != rpc) return;
-          models = refreshed;
-          serviceTierProtocol |= ServiceTierOptions.hasProtocolMetadata(refreshed);
-          modelsLoading = false;
-          modelsStatus = models.length() == 0 ? "远端未返回可选模型，可使用远端默认" : "已同步远端模型";
-          changed();
-        });
+        main.post(() -> { if (g == generation && client == rpc) complete.accept(refreshed, null); });
       } catch (Exception e) {
-        main.post(() -> {
-          if (g != generation || client != rpc) return;
-          modelsLoading = false;
-          modelsStatus = "刷新失败，保留上次列表：" + message(e);
-          changed();
-        });
+        main.post(() -> { if (g == generation && client == rpc) complete.accept(null, e); });
       }
     });
   }
@@ -872,8 +878,17 @@ public final class RemoteApp extends Application {
   void saveServiceTier() { preferences.saveServiceTier(); }
   void restoreServiceTier(ConversationState state, String id) { preferences.restoreServiceTier(state, id); }
 
-  JSONObject selectedModel(String selection) {
+  JSONArray modelsFor(String provider) { return provider.isEmpty() || !providers.supported ? models : providers.models(provider).data; }
+
+  JSONObject selectedModel(String selection) { return selectedModel(selection, modelProvider); }
+
+  JSONObject selectedModel(String selection, String provider) {
+    JSONArray models = modelsFor(provider);
     String id = selection;
+    if (providers.supported && !provider.isEmpty() && id.isEmpty()) {
+      if (!threadId.isEmpty() && provider.equals(modelProvider)) id = effectiveModel;
+      return ServiceTierOptions.model(models, id);
+    }
     if (id.isEmpty()) {
       if (!threadId.isEmpty() && !effectiveModel.isEmpty()) id = effectiveModel;
       else if (modelSettings.configKnown && modelSettings.cwd.equals(currentProject())) {
@@ -887,7 +902,11 @@ public final class RemoteApp extends Application {
     return ServiceTierOptions.model(models, id);
   }
 
-  boolean supportsServiceTier() { return serviceTierProtocol || ServiceTierOptions.hasProtocolMetadata(models); }
+  boolean supportsServiceTier() { return supportsServiceTier(modelProvider); }
+
+  boolean supportsServiceTier(String provider) {
+    return ((provider.isEmpty() || !providers.supported) && serviceTierProtocol) || ServiceTierOptions.hasProtocolMetadata(modelsFor(provider));
+  }
 
   boolean speedSelectionEnabled() {
     return modelSettings.cwd.equals(currentProject()) ? modelSettings.fastEnabled : modelSettings.globalFastEnabled;
@@ -895,7 +914,7 @@ public final class RemoteApp extends Application {
 
   String defaultServiceTier(JSONObject selected) {
     String tier = inheritedTierKnown ? inheritedServiceTier : "";
-    if (!inheritedTierKnown && modelSettings.configKnown && modelSettings.cwd.equals(currentProject())) tier = modelSettings.tier;
+    if (!inheritedTierKnown && (modelProvider.isEmpty() || !providers.supported) && modelSettings.configKnown && modelSettings.cwd.equals(currentProject())) tier = modelSettings.tier;
     if (!inheritedTierKnown && tier.isEmpty() && selected != null && !selected.isNull("defaultServiceTier"))
       tier = selected.optString("defaultServiceTier");
     if (tier.isEmpty() || tier.equals(ServiceTierOptions.STANDARD)) return ServiceTierOptions.STANDARD;
@@ -964,6 +983,9 @@ public final class RemoteApp extends Application {
 
   public void disconnect() {
     modelRefresh.stop();
+    providers.clear();
+    threadDirectory.providerFilter = null;
+    modelProvider = "";
     questionUi = new QuestionUiState();
     forcedApprovalState = new ForcedApprovalController.State();
     journalPolling.clear();
@@ -1068,6 +1090,7 @@ public final class RemoteApp extends Application {
                               Runnable completion = () -> {
                               if (e != null) {
                                 if(failure!=null)failure.accept(e);
+                                if (method.equals("modelProvider/list")) return;
                                 if (method.equals("account/rateLimits/read")) {
                                   usage.loading = false;
                                   usage.status = "用量暂不可用：" + message(e);
@@ -1151,6 +1174,11 @@ public final class RemoteApp extends Application {
   public void newChat() {
     if (!canSwitchConversation()) return;
     select("");
+    if (!modelProvider.isEmpty()) {
+      modelProvider = "";
+      model = reasoningEffort = serviceTier = inheritedServiceTier = effectiveServiceTier = effectiveModel = "";
+      inheritedTierKnown = tierOverrideApplied = false;
+    }
     busy=false; stopping=false; steering=false; replaying=false;
     approvals.clear();
     draftImages.clear();
@@ -1248,6 +1276,8 @@ public final class RemoteApp extends Application {
     }
     resumeDraftThread = "";
     if (!id.equals(threadId)) select(id);
+    String provider = ProviderCatalog.threadProvider(r);
+    if (!provider.isEmpty()) modelProvider = provider;
     if (!readonly && r.has("model") && !r.isNull("model")) model = r.optString("model");
     if (!readonly && r.has("model") && !r.isNull("model")) effectiveModel = r.optString("model");
     if (!readonly && r.has("serviceTier")) {
@@ -1303,6 +1333,7 @@ public final class RemoteApp extends Application {
         }
       }
     saveInteractions();
+    providers.ensure(modelProvider);
     restoreTitleFromMessages();
     if (!readonly && Json.object(thread, "status").optString("type").equals("active")) busy = true;
     main.post(this::pollConversationJournals);

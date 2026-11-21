@@ -41,6 +41,83 @@ public class ModelRefreshTest {
     Method receive = RpcClient.class.getDeclaredMethod("receive", JSONObject.class); receive.setAccessible(true);
     receive.invoke(rpc, Json.obj("id", request.get("id"), type, value));
   }
+  @Test public void providerCatalogKeepsSameModelIdSeparateAndPagesWithinProvider() throws Exception {
+    app.providers.discover();
+    JSONObject discovery = request(0);
+    assertEquals("modelProvider/list", discovery.getString("method"));
+    reply(discovery, "result", Json.obj("data", new JSONArray()
+        .put(Json.obj("id", "alpha", "name", "Alpha"))
+        .put(Json.obj("id", "beta", "name", "Beta"))));
+    waitFor(() -> app.providers.supported);
+    app.providers.refresh("alpha");
+    JSONObject alpha = request(1);
+    assertEquals("alpha", alpha.getJSONObject("params").getString("modelProvider"));
+    reply(alpha, "result", Json.obj("data", new JSONArray().put(Json.obj("model", "same", "displayName", "Alpha Model")),
+        "nextCursor", "more-alpha"));
+    JSONObject next = request(2);
+    assertEquals("alpha", next.getJSONObject("params").getString("modelProvider"));
+    assertEquals("more-alpha", next.getJSONObject("params").getString("cursor"));
+    app.providers.refresh("beta");
+    JSONObject beta = request(3);
+    assertEquals("beta", beta.getJSONObject("params").getString("modelProvider"));
+    reply(beta, "result", Json.obj("data", new JSONArray().put(Json.obj("model", "same", "displayName", "Beta Model"))));
+    reply(next, "result", Json.obj("data", new JSONArray().put(Json.obj("model", "extra"))));
+    waitFor(() -> app.modelsFor("alpha").length() == 2 && app.modelsFor("beta").length() == 1);
+    assertEquals("Alpha Model", app.selectedModel("same", "alpha").getString("displayName"));
+    assertEquals("Beta Model", app.selectedModel("same", "beta").getString("displayName"));
+    assertEquals("old", ModelOptions.id(app.models.getJSONObject(0)));
+  }
+
+  @Test public void unsupportedDirectoryLeavesLegacyCatalogUsable() throws Exception {
+    app.providers.discover();
+    reply(request(0), "error", Json.obj("code", -32601, "message", "unknown method"));
+    Shadows.shadowOf(Looper.getMainLooper()).idle();
+    assertFalse(app.providers.supported);
+    assertTrue(app.error.isEmpty());
+    assertSame(app.models, app.modelsFor("legacy-thread-provider"));
+    app.providers.discover();
+    app.refreshModels();
+    assertEquals("model/list", request(1).getString("method"));
+  }
+
+  @Test public void historyFilterUsesRemoteCursorAndDropsPreviousSelection() throws Exception {
+    app.threadDirectory.filterProvider("");
+    JSONObject all = request(0);
+    assertEquals(0, all.getJSONObject("params").getJSONArray("modelProviders").length());
+    app.threadDirectory.filterProvider("beta");
+    JSONObject beta = request(1);
+    reply(all, "result", Json.obj("data", new JSONArray().put(Json.obj("id", "discard")), "nextCursor", "wrong"));
+    reply(beta, "result", Json.obj("data", new JSONArray().put(Json.obj("id", "keep")), "nextCursor", "beta-cursor"));
+    waitFor(() -> app.nextCursor.equals("beta-cursor"));
+    assertEquals(1, app.threads.length());
+    assertEquals("keep", app.threads.getJSONObject(0).getString("id"));
+    app.refreshThreads(true);
+    JSONObject page = request(2).getJSONObject("params");
+    assertEquals("beta", page.getJSONArray("modelProviders").getString(0));
+    assertEquals("beta-cursor", page.getString("cursor"));
+  }
+
+  @Test public void newThreadUsesChosenProviderAndTurnUsesServerConfirmedThread() throws Exception {
+    app.profile = new Profile();
+    app.modelProvider = "alpha";
+    app.model = "same";
+    app.send("hello");
+    JSONObject create = request(0);
+    assertEquals("thread/start", create.getString("method"));
+    assertEquals("alpha", create.getJSONObject("params").getString("modelProvider"));
+    assertEquals("same", create.getJSONObject("params").getString("model"));
+    reply(create, "result", Json.obj("thread", Json.obj("id", "thread", "modelProvider", "confirmed")));
+    JSONObject turn = request(1);
+    assertEquals("turn/start", turn.getString("method"));
+    assertFalse(turn.getJSONObject("params").has("modelProvider"));
+    app.inConversation("other", () -> {
+      assertEquals("", app.modelProvider);
+      app.modelProvider = "beta";
+    });
+    assertEquals("confirmed", app.modelProvider);
+    app.inConversation("other", () -> assertEquals("beta", app.modelProvider));
+  }
+
   @Test public void automaticRefreshRunsEveryThirtySecondsWithoutPickerOrDuplicateTimers() throws Exception {
     app.modelRefresh.start(); app.modelRefresh.start();
     Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(29));

@@ -19,6 +19,7 @@ final class ModelRefreshScheduler {
       @Override public void run() {
         if (!active()) return;
         app.refreshModels();
+        app.providers.refresh(app.modelProvider);
         app.refreshModelSettings();
         if (active()) app.main.postDelayed(this, INTERVAL_MS);
       }

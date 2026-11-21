@@ -554,4 +554,6 @@
     <string name="ui_restore_question">"恢復提問"</string>
 <string name="diagnostic_invalid_rpc">"遠端 JSON-RPC 格式無效"</string>
 <string name="diagnostic_output_withheld">"\n\n為保護驗證資訊，已隱藏可能包含敏感內容的遠端診斷輸出。"</string>
+    <string name="ui_model_provider">服務商</string>
+    <string name="ui_all_providers">所有服務商</string>
 </resources>

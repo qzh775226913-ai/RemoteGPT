@@ -55,6 +55,50 @@ public class CatalogPresentationTest {
       assertTrue(allText(shell).contains("Server normal"));
     } finally {picker.dismiss();owner.pause().stop().destroy();}
   }
+  @Test public void newDraftCanSwitchProviderButExistingThreadOnlyDisplaysItsProvider() {
+    RemoteApp app = (RemoteApp) org.robolectric.RuntimeEnvironment.getApplication();
+    app.profile = new Profile();
+    app.connected = true;
+    app.providers.supported = true;
+    app.providers.names.put("alpha", "Alpha");
+    app.providers.models("alpha").data = new JSONArray().put(Json.obj("model", "alpha-only"));
+    app.models = new JSONArray().put(Json.obj("model", "default-only"));
+    var owner = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
+    ModelPicker picker = new ModelPicker(owner.get(), app,
+        new DialogUi(owner.get(), -1, 0xff000000, 0xff777777, 0xffdddddd, 0xffcccccc), false);
+    try {
+      picker.show();
+      android.view.View shell = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+      assertTrue(findText(shell, "Provider · Remote default").performClick());
+      android.widget.ListView choices = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().getListView();
+      assertTrue(choices.performItemClick(null, 1, choices.getItemIdAtPosition(1)));
+      assertNotNull(find(shell, "Select model: alpha-only"));
+      assertNull(find(shell, "Select model: default-only"));
+      assertEquals("", app.modelProvider);
+      assertTrue(find(shell, "Select model: alpha-only").performClick());
+      assertTrue(findText(shell, UiText.get(R.string.ui_done)).performClick());
+      assertEquals("alpha", app.modelProvider);
+      assertEquals("alpha-only", app.model);
+      app.threadId = "existing";
+      picker.show();
+      shell = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+      assertFalse(findText(shell, "Provider · Alpha").isClickable());
+    } finally { picker.dismiss(); owner.pause().stop().destroy(); }
+  }
+
+  private android.view.View findText(android.view.View view, String text) {
+    if (view instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) view).getText()))
+      return view;
+    if (view instanceof android.view.ViewGroup) {
+      android.view.ViewGroup group = (android.view.ViewGroup) view;
+      for (int i = 0; i < group.getChildCount(); i++) {
+        android.view.View found = findText(group.getChildAt(i), text);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
   private void collect(android.view.View view,String prefix,List<String> output) {
     CharSequence value=view.getContentDescription();
     if(value!=null && value.toString().startsWith(prefix))output.add(value.toString().substring(prefix.length()));
