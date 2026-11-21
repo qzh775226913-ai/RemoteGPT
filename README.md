@@ -8,7 +8,7 @@ A native Android app to remotely control OpenAI Codex over SSH. Manage coding se
 
 Stable release: **1.1.2 / versionCode 92**. Android 8+.
 
-Current source: **1.1.3 / versionCode 94**.
+Current source: **1.1.3 / versionCode 95**.
 
 
 ## Screens
