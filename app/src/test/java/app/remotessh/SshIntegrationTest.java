@@ -56,7 +56,7 @@ public class SshIntegrationTest {
   }
 
   @Test
-  public void persistentHostInstallsOverSftpAndSurvivesSshDisconnect() throws Exception {
+  public void persistentHostReplaysAfterSwitchingSshAddressAndAuthentication() throws Exception {
     profile.persistent = true;
     profile.command = "python3 \"$HOME/fake_server.py\"";
     byte[] script = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("src/main/assets/remote_session.py"));
@@ -65,19 +65,29 @@ public class SshIntegrationTest {
     rpc.request("initialize", Json.obj()).get(10, TimeUnit.SECONDS);
     rpc.notify("initialized", Json.obj());
     rpc.request("thread/start", Json.obj()).get(10, TimeUnit.SECONDS);
+    String sessionFolder = rpc.request("remote/session", Json.obj()).get(10, TimeUnit.SECONDS).getString("sessionFolder");
     rpc.request("turn/start", Json.obj()).get(10, TimeUnit.SECONDS);
     rpc.close(); transport.close();
+    Profile tailnet = new Profile();
+    tailnet.host = "localhost";
+    tailnet.port = profile.port;
+    tailnet.user = "tailnet-fixture";
+    tailnet.tailscaleSsh = true;
+    tailnet.command = profile.command;
     transport = new SshTransport(); transport.setPersistentScript(script);
     java.util.concurrent.BlockingQueue<JSONObject> events = new java.util.concurrent.LinkedBlockingQueue<>();
-    rpc = transport.connect(profile, store, (host, fingerprint) -> true, new RpcClient.Events() {
+    rpc = transport.connect(tailnet, store, (host, fingerprint) -> true, new RpcClient.Events() {
       public void onEvent(JSONObject event) { events.add(event); }
       public void onClosed(Exception error) {}
     });
     rpc.start();
     rpc.request("initialize", Json.obj()).get(10, TimeUnit.SECONDS);
     rpc.notify("initialized", Json.obj());
-    assertEquals("thread-1", rpc.request("remote/session", Json.obj()).get(10, TimeUnit.SECONDS).getString("lastThread"));
-    rpc.request("thread/resume", Json.obj("threadId", "thread-1")).get(10, TimeUnit.SECONDS);
+    JSONObject session = rpc.request("remote/session", Json.obj()).get(10, TimeUnit.SECONDS);
+    assertEquals("thread-1", session.getString("lastThread"));
+    assertEquals(sessionFolder, session.getString("sessionFolder"));
+    JSONObject resumed = rpc.request("thread/resume", Json.obj("threadId", "thread-1")).get(10, TimeUnit.SECONDS);
+    assertTrue(resumed.getBoolean("remoteReplay"));
     rpc.notify("remote/replay", Json.obj("threadId", "thread-1"));
     int deltas = 0; boolean replayed = false, approval = false;
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
