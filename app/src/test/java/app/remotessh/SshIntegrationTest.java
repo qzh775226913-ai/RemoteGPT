@@ -180,7 +180,8 @@ public class SshIntegrationTest {
     profile.privateKey =
         new String(
             java.nio.file.Files.readAllBytes(
-                java.nio.file.Paths.get("/tmp/remote-ssh-fixture-key.pem")),
+                java.nio.file.Paths.get(System.getenv().getOrDefault(
+                    "REMOTEGPT_FIXTURE_KEY", "/tmp/remote-ssh-fixture-key.pem"))),
             java.nio.charset.StandardCharsets.UTF_8);
     profile.passphrase = "fixture-passphrase";
     rpc = connect((h, f) -> true);

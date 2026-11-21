@@ -17,7 +17,7 @@ export ANDROID_HOME="/path/to/android-sdk"
 .venv/bin/python tools/verify.py
 ```
 
-完整入口管理独立回环 SSH 夹具，端口 22228 被占用时终止验证。结束或 Ctrl+C 时清理自己的夹具和假托管进程。合成测试密钥暂存 `/tmp/remote-ssh-fixture-key.pem`，只服务于这一夹具；结束后不再对应运行主机。
+完整入口管理独立回环 SSH 夹具，端口 22228 被占用时终止验证。结束或 Ctrl+C 时清理自己的夹具和假托管进程。每次完整验证使用独立的临时目录传递合成测试密钥，避免并行工作树覆盖密钥。结束时删除该目录。
 
 ## 分层验证
 

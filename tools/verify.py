@@ -13,17 +13,18 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(command):
+def run(command, fixture_env=None):
     print("\nRunning: " + " ".join(map(str, command)), flush=True)
     # Tests import shipped scripts; never leave development bytecode in Android assets.
     subprocess.run(list(map(str, command)), cwd=ROOT, check=True,
-                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **(fixture_env or {})))
 
 
 def check_fixture_port(port=22228):
@@ -37,11 +38,11 @@ def check_fixture_port(port=22228):
             raise RuntimeError(f"Port {port} is occupied. Stop your test fixture before full verification.") from error
 
 
-def start_fixture(log):
+def start_fixture(log, fixture_env):
     check_fixture_port()
     process = subprocess.Popen(
         [sys.executable, "-u", "tools/ssh_fixture.py"], cwd=ROOT,
-        stdout=log, stderr=log, start_new_session=True,
+        stdout=log, stderr=log, start_new_session=True, env=dict(os.environ, **fixture_env),
     )
     try:
         deadline = time.monotonic() + 15
@@ -123,20 +124,26 @@ def main():
         summary.write_text(json.dumps({"scope": "python-only", "full_acceptance": False}, indent=2) + "\n")
         return
     fixture = None
+    key_dir = None
+    fixture_env = {}
     try:
         with (output / "ssh-fixture.log").open("w") as log:
             if full:
-                fixture = start_fixture(log)
+                key_dir = tempfile.TemporaryDirectory(prefix="remotegpt-ssh-fixture-")
+                fixture_env["REMOTEGPT_FIXTURE_KEY"] = str(Path(key_dir.name) / "key.pem")
+                fixture = start_fixture(log, fixture_env)
             command = ["./gradlew", ":app:testDebugUnitTest", ":app:assembleDebug", ":app:lintDebug", "--console=plain"]
             # Test properties alone are not guaranteed to invalidate Gradle's cached test task.
             command += ["-PsshFixture"] if full else []
             command += ["--offline"] if args.offline else []
             command += ["--rerun-tasks"]
-            run(command)
+            run(command, fixture_env)
             report = android_report(full)
             report.update(scope="full" if full else "unit", full_acceptance=full)
     finally:
         stop_fixture(fixture)
+        if key_dir is not None:
+            key_dir.cleanup()
     summary.write_text(json.dumps(report, indent=2) + "\n")
     print("\nVerification: " + json.dumps(report), flush=True)
 

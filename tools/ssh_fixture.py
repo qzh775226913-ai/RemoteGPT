@@ -220,11 +220,12 @@ def serve(sock):
 if __name__ == "__main__":
     # Only synthetic keys for this loopback test server, never production credentials.
     os.umask(0o077)
-    CLIENT_KEY.write_private_key_file("/tmp/remote-ssh-fixture-key.pem", password="fixture-passphrase")
+    key_path = os.environ.get("REMOTEGPT_FIXTURE_KEY", "/tmp/remote-ssh-fixture-key.pem")
     with socket.socket() as listener:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind(("127.0.0.1", 22228))
         listener.listen(8)
+        CLIENT_KEY.write_private_key_file(key_path, password="fixture-passphrase")
         print("SSH test fixture ready on 127.0.0.1:22228", flush=True)
         while True:
             client, _ = listener.accept()
