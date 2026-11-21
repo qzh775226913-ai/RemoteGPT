@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Private, SSH-only app-server host. Detaching a client never closes server stdin.
 
-One connection owns a profile at a time. Reattachment replaces that connection,
-remaps request IDs, and replays a thread's baseline and ordered event journal.
-Only the daemon lifetime is durable; machine/daemon failure still ends the task.
+Reattachment replaces the previous connection and replays its conversation events.
+Machine or daemon failure ends the task.
 """
 import fcntl
 import hashlib
 import json
 import os
+import re
+import shlex
+import shutil
 import signal
 import socket
 import sqlite3
@@ -390,35 +392,50 @@ def live_daemon(folder):
         return False
 
 
+def launch_identity(command):
+    """Identify plain Codex launches while keeping custom shell commands exact."""
+    match = re.fullmatch(r"""[ \t]*(codex|/[\w./+-]+|'[^'\r\n]+'|"[^"\\$`\r\n]+")[ \t]+app-server[ \t]*""", command)
+    if not match:
+        return '', [command]
+    program = match[1]
+    if program.startswith(("'", '"')):
+        program = program[1:-1]
+    if program != 'codex' and not (program.startswith('/') and Path(program).name == 'codex'):
+        return '', [command]
+    executable = shutil.which(program)
+    if not executable:
+        return '', [command]
+    resolved = os.path.realpath(executable)
+    aliases = [command]
+    on_path = shutil.which('codex')
+    if on_path and os.path.realpath(on_path) == resolved:
+        aliases.insert(0, 'codex app-server')
+        aliases.append(shlex.quote(os.path.abspath(on_path)) + ' app-server')
+    if Path(resolved).name == 'codex':
+        aliases.append(shlex.quote(resolved) + ' app-server')
+    return resolved, list(dict.fromkeys(aliases))
+
+
 def session_folder(identity_argument, command):
-    """Share one app-server across network aliases of the same remote account."""
     root = Path.home() / '.remote-gpt'
+    def folder(key, launch):
+        return root / hashlib.sha256((key + '\0' + launch).encode()).hexdigest()[:24]
+
     try:
-        decoded = json.loads(identity_argument)
-        identities = decoded if isinstance(decoded, list) else [identity_argument]
+        identities = json.loads(identity_argument)
     except (json.JSONDecodeError, TypeError):
+        identities = None
+    if not isinstance(identities, list):
         identities = [identity_argument]
-
-    # The home directory already scopes this to one remote OS account. The
-    # command remains part of the key so intentionally different app-server
-    # launches stay isolated, while Wi-Fi/Tailscale host aliases converge.
-    shared_key = hashlib.sha256(('shared-v2\0' + command).encode()).hexdigest()[:24]
-    shared = root / shared_key
-
-    # Before 1.0.23 the profile UUID was part of the key. Reuse a live legacy
-    # daemon before the shared one. A first failed post-upgrade connection may
-    # already have created the shared daemon while the old Wi-Fi daemon still
-    # owns an in-flight thread; preferring shared here would preserve the writer
-    # conflict forever.
-    for identity in identities:
-        if not isinstance(identity, str) or not identity:
-            continue
-        legacy_key = hashlib.sha256((identity + '\0' + command).encode()).hexdigest()[:24]
-        legacy = root / legacy_key
-        if live_daemon(legacy):
-            return legacy
-    if live_daemon(shared):
-        return shared
+    executable, aliases = launch_identity(command)
+    shared = folder('shared-v3', executable) if executable else folder('shared-v2', command)
+    # Retain live profile-keyed hosts and older exact-command hosts during upgrades.
+    keys = [key for key in identities if isinstance(key, str) and key] + ['shared-v2']
+    for key in keys:
+        for alias in aliases:
+            candidate = folder(key, alias)
+            if live_daemon(candidate):
+                return candidate
     return shared
 
 

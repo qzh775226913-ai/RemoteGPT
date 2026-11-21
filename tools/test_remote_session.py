@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 HOST = Path(__file__).resolve().parents[1] / 'app/src/main/assets/remote_session.py'
 FAKE = r'''
@@ -114,8 +115,8 @@ class PersistentSessionTest(unittest.TestCase):
         self.command = shlex.quote(sys.executable) + ' -u ' + shlex.quote(str(fake))
         self.clients = []
 
-    def client(self, identities='profile-1'):
-        c = Client(self.env, self.command, identities)
+    def client(self, identities='profile-1', command=None):
+        c = Client(self.env, command or self.command, identities)
         self.clients.append(c)
         c.request(1, 'initialize')
         c.send(dict(method='initialized', params={}))
@@ -201,34 +202,60 @@ class PersistentSessionTest(unittest.TestCase):
         resumed = tailscale.request(3, 'thread/resume', threadId='same-thread')
         self.assertTrue(resumed['result']['remoteReplay'])
 
+    def codex_launcher(self, folder):
+        executable = folder / 'codex'
+        folder.mkdir()
+        executable.write_text('#!/bin/sh\nexec ' + self.command + '\n')
+        executable.chmod(0o700)
+        return executable
+
+    def test_absolute_codex_path_and_path_lookup_recover_same_writer(self):
+        codex = self.codex_launcher(self.home / 'bin')
+        self.env['PATH'] = str(codex.parent) + os.pathsep + self.env['PATH']
+        wifi = self.client('wifi-profile', 'codex app-server')
+        wifi.request(2, 'thread/start', threadId='wifi-thread')
+        session = wifi.request(3, 'remote/session')['result']
+        wifi.kill()
+
+        # The second SSH server's non-interactive PATH can omit the Codex directory.
+        self.env['PATH'] = str(self.home / 'no-bin')
+        tailscale = self.client('tailnet-profile', f'{codex} app-server')
+        self.assertEqual(session, tailscale.request(2, 'remote/session')['result'])
+        resumed = tailscale.request(3, 'thread/resume', threadId='wifi-thread')
+        self.assertTrue(resumed['result']['remoteReplay'])
+
+    def test_distinct_codex_executables_and_launch_options_stay_isolated(self):
+        codex = self.codex_launcher(self.home / 'bin')
+        other_codex = self.codex_launcher(self.home / 'other-bin')
+        self.env['PATH'] = str(codex.parent) + os.pathsep + self.env['PATH']
+        wifi = self.client('wifi-profile', 'codex app-server')
+        wifi.request(2, 'thread/start', threadId='wifi-thread')
+        for command in (f'{other_codex} app-server', f'{codex} app-server --fixture-option'):
+            with self.subTest(command=command):
+                isolated = self.client('other-profile', command)
+                self.assertEqual([], isolated.request(2, 'remote/session')['result']['threads'])
+        self.assertIsNone(wifi.proc.poll())
+
     def test_live_legacy_daemon_wins_over_failed_shared_migration(self):
         spec = importlib.util.spec_from_file_location('remote_session_under_test', HOST)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+        codex = self.codex_launcher(self.home / 'bin')
+        path = str(codex.parent) + os.pathsep + self.env['PATH']
+        launch = 'codex app-server'
         identity = 'old-wifi-profile'
-        legacy_key = hashlib.sha256((identity + '\0' + self.command).encode()).hexdigest()[:24]
-        shared_key = hashlib.sha256(('shared-v2\0' + self.command).encode()).hexdigest()[:24]
-        root = self.home / '.remote-gpt'
+        legacy_key = hashlib.sha256((identity + '\0' + launch).encode()).hexdigest()[:24]
+        shared_key = hashlib.sha256(('shared-v2\0' + launch).encode()).hexdigest()[:24]
+        legacy_home = self.home / 'legacy-home'
+        root = legacy_home / '.remote-gpt'
         for key in (legacy_key, shared_key):
             folder = root / key
             folder.mkdir(parents=True)
             (folder / 'daemon.pid').write_text(str(os.getpid()))
             (folder / 'socket').touch()
-        old_home = os.environ.get('HOME')
-        os.environ['HOME'] = str(self.home)
-        try:
-            selected = module.session_folder(json.dumps([identity]), self.command)
-        finally:
-            if old_home is None:
-                os.environ.pop('HOME', None)
-            else:
-                os.environ['HOME'] = old_home
-            for key in (legacy_key, shared_key):
-                folder = root / key
-                for child in folder.iterdir():
-                    child.unlink()
-                folder.rmdir()
-        self.assertEqual(root / legacy_key, selected)
+        with patch.dict(os.environ, HOME=str(legacy_home), PATH=path):
+            self.assertEqual(root / legacy_key, module.session_folder(json.dumps([identity]), f'{codex} app-server'))
+            self.assertEqual(root / shared_key, module.session_folder(json.dumps(['new-profile']), f'{codex} app-server'))
 
     def test_rejected_unsubscribe_keeps_writer_recoverable_after_reconnect(self):
         c = self.client()
