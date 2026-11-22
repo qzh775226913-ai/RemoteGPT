@@ -86,7 +86,7 @@ final class ConversationChromeController {
     enlarge.setContentDescription(UiText.get(R.string.ui_expand_composer));
     enlarge.setOnClickListener(v->{large=!large;enlarge.icon=large?"collapse":"expand";
       enlarge.setContentDescription(UiText.get(large?R.string.ui_collapse_composer:R.string.ui_expand_composer));
-      enlarge.invalidate();resizeInput.run();});
+      composerGlass.refreshAfterResize();enlarge.invalidate();resizeInput.run();});
     FrameLayout.LayoutParams expandParams=new FrameLayout.LayoutParams(dp(40),dp(36),Gravity.TOP|Gravity.END);
     expandParams.topMargin=dp(2);expandParams.rightMargin=dp(2);
     inputLayer.addView(enlarge,expandParams);

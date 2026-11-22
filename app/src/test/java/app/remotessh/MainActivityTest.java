@@ -617,11 +617,12 @@ public class MainActivityTest {
     expand.performClick();layoutContent();assertEquals("expand",((IconView)expand).icon);
     android.graphics.drawable.Drawable background=host.getBackground();assertTrue(background instanceof ConversationGlass);
     android.graphics.drawable.Drawable.Callback originalCallback=background.getCallback();int[] refreshes={0};
-    background.setCallback(new android.graphics.drawable.Drawable.Callback(){
+    android.graphics.drawable.Drawable.Callback observer=new android.graphics.drawable.Drawable.Callback(){
       @Override public void invalidateDrawable(android.graphics.drawable.Drawable drawable){refreshes[0]++;originalCallback.invalidateDrawable(drawable);}
       @Override public void scheduleDrawable(android.graphics.drawable.Drawable drawable,Runnable task,long when){originalCallback.scheduleDrawable(drawable,task,when);}
       @Override public void unscheduleDrawable(android.graphics.drawable.Drawable drawable,Runnable task){originalCallback.unscheduleDrawable(drawable,task);}
-    });
+    };
+    background.setCallback(observer);
     for(String text:new String[]{"A","A longer line","first\nsecond\nthird\nfourth"}){
       int before=refreshes[0];input.setText(text);
       assertTrue("each text change invalidates the full glass background",refreshes[0]>before);
@@ -638,6 +639,7 @@ public class MainActivityTest {
     size.invoke(activity,true);assertEquals("keyboard keeps its four-line limit",4,input.getMaxLines());
     captureLaidOutView(content(),"composer-editing-glass-dark");
     background.setCallback(originalCallback);
+    java.lang.ref.Reference.reachabilityFence(observer);
     input.clearFocus();layoutContent();assertEquals("the normal unfocused surface returns",View.VISIBLE,haze.getVisibility());
   }
 

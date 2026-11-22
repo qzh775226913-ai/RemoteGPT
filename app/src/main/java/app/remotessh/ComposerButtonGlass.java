@@ -22,6 +22,7 @@ final class ComposerButtonGlass extends View {
 
   ComposerButtonGlass(Context context,View host,View input,ConversationGlass backdrop){
     super(context);this.host=host;this.input=input;this.backdrop=backdrop;setWillNotDraw(false);
+    backdrop.bindButtonGlass(this);
   }
   @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
     area.set(0,0,w,h);release();
@@ -40,14 +41,18 @@ final class ComposerButtonGlass extends View {
     if(image==null)allocate(w,h);
     int captureSave=capture.save();capture.drawColor(Color.BLACK);capture.scale(1f/DOWNSAMPLE,1f/DOWNSAMPLE);
     getLocationOnScreen(position);host.getLocationOnScreen(hostPosition);input.getLocationOnScreen(inputPosition);
-    int save=capture.save();capture.translate(hostPosition[0]-position[0],hostPosition[1]-position[1]);backdrop.draw(capture);capture.restoreToCount(save);
-    save=capture.save();capture.translate(inputPosition[0]-position[0]-input.getScrollX(),inputPosition[1]-position[1]-input.getScrollY());
+    int save=capture.save();capture.translate(hostPosition[0]-position[0],hostPosition[1]-position[1]);
+    boolean hasBackdrop=backdrop.drawCommitted(capture);capture.restoreToCount(save);
+    if(!hasBackdrop){capture.restoreToCount(captureSave);return;}
+    float inputX=inputPosition[0]-position[0],inputY=inputPosition[1]-position[1];
+    if(input.getParent()==getParent()){inputX=input.getX()-getX();inputY=input.getY()-getY();}
+    save=capture.save();capture.translate(inputX-input.getScrollX(),inputY-input.getScrollY());
     try{input.draw(capture);}catch(IllegalArgumentException | IllegalStateException unsupported){/* Keep the blurred backdrop. */}
     finally{capture.restoreToCount(save);}
     capture.restoreToCount(captureSave);
     image.getPixels(pixels,0,w,0,0,w,h);ConversationGlass.boxBlur(pixels,work,w,h,2);
     for(int i=0;i<pixels.length;i++)pixels[i]=pixels[i]&0x00ffffff | coverage[i]<<24;
-    image.setPixels(pixels,0,w,0,0,w,h);paint.setColor(Color.WHITE);canvas.drawBitmap(image,null,area,paint);
+    canvas.drawBitmap(Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888),null,area,paint);
   }
   void release(){capture=null;if(image!=null){image.recycle();image=null;}pixels=null;work=null;coverage=null;}
   @Override protected void onDetachedFromWindow(){release();super.onDetachedFromWindow();}

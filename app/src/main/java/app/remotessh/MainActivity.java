@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
   private ConversationScrollView scroll;
   private ConversationFooterMotion footerMotion;
   private String renderedThread = "";
+  private int glassGeneration = -1;
   private TextView status, title, error, busyLabel, modelButton, projectLabel, usageLabel;
   private EditText input;
   private DialogUi ui;
@@ -569,6 +570,10 @@ public final class MainActivity extends Activity {
 
   private void render() {
     if(imageDialog!=null && !imageDialog.isCurrent())imageDialog.dismiss();
+    if (glassGeneration != app.connectionGeneration() || !renderedThread.equals(app.threadId)) {
+      glassGeneration = app.connectionGeneration();
+      headerOverlay.clearGlassSamples();
+    }
     if (!renderedThread.equals(app.threadId)) {
       if(imageDialog!=null)imageDialog.dismiss();
       renderedThread = app.threadId;

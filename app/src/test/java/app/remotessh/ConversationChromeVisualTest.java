@@ -219,6 +219,7 @@ public class ConversationChromeVisualTest {
       host.addView(button,new android.widget.FrameLayout.LayoutParams(120,80));activity.setContentView(root);
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,160);button.layout(100,40,220,120);glass.setBounds(0,0,320,160);
+      glass.draw(new Canvas(Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888)));
       Bitmap result=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888);button.draw(new Canvas(result));
       int left=Color.red(result.getPixel(30,40)),edge=Color.red(result.getPixel(60,40)),right=Color.red(result.getPixel(90,40));
       assertTrue("the button blurs the actual input pixels",left<edge && edge<right);
@@ -229,6 +230,123 @@ public class ConversationChromeVisualTest {
       assertEquals("the fade is centered on the icon",outerAlpha,Color.alpha(result.getPixel(60,7)),12);
       button.release();glass.dispose();
     } finally {owner.pause().stop().destroy();}
+  }
+
+  @Test @Config(sdk={26,35}) public void resizingTheGlassKeepsTheSameBlurredPixelsAtTheSameScreenPosition() {
+    var owner = Robolectric.buildActivity(Activity.class).setup();
+    try {
+      Activity activity = owner.get();
+      View strokes = new View(activity) {
+        @Override protected void onDraw(Canvas canvas) {
+          Paint ink = new Paint();
+          ink.setColor(Color.WHITE);
+          for (int y = 0; y < 270; y += 7) canvas.drawRect(0, y, 300, y + 2, ink);
+        }
+      };
+      View host = new View(activity);
+      attachLayers(activity, strokes, host);
+      strokes.layout(0, 0, 300, 270);
+      host.layout(0, 30, 300, 126);
+      ConversationGlass glass = new ConversationGlass(host, strokes, true, 26, null);
+      try {
+        glass.setBounds(0, 0, 300, 96);
+        Bitmap original = renderGlass(glass, 300, 96);
+        for (int top : new int[] {31, 32, 33, 34, 35, 30}) {
+          int height = top == 30 ? 96 : 142 + top;
+          glass.refreshAfterResize();
+          host.layout(0, top, 300, top + height);
+          glass.setBounds(0, 0, 300, height);
+          Bitmap resized = renderGlass(glass, 300, height);
+          for (int y = 65; y < 100; y++)
+            assertEquals("the capture grid stays attached to screen content on resize",
+                original.getPixel(150, y - 30), resized.getPixel(150, y - top));
+        }
+      } finally { glass.dispose(); }
+    } finally { owner.pause().stop().destroy(); }
+  }
+
+  @Test @Config(sdk={26,35}) public void buttonUsesTheDisplayedBackdropWhileTheNextCaptureIsDirty() {
+    var owner = Robolectric.buildActivity(Activity.class).setup();
+    try {
+      Activity activity = owner.get();
+      int[] sampled = {0};
+      View source = new View(activity) {
+        @Override protected void onDraw(Canvas canvas) {
+          canvas.drawColor(++sampled[0] % 2 == 1 ? Color.WHITE : Color.BLACK);
+        }
+      };
+      android.widget.FrameLayout host = new android.widget.FrameLayout(activity);
+      View input = new View(activity);
+      ConversationGlass glass = new ConversationGlass(host, source, true, 26, null);
+      ComposerButtonGlass button = new ComposerButtonGlass(activity, host, input, glass);
+      attachLayers(activity, source, host);
+      source.layout(0, 0, 320, 160);
+      host.layout(0, 0, 320, 160);
+      host.addView(input); input.layout(0, 0, 320, 160);
+      host.addView(button); button.layout(100, 40, 220, 120);
+      glass.setBounds(0, 0, 320, 160);
+      glass.setLiveGeometry(true);
+      try {
+        Bitmap background = renderGlass(glass, 320, 160);
+        glass.contentChanged();
+        Bitmap overlay = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888);
+        button.draw(new Canvas(overlay));
+        assertEquals("drawing the control cannot resample the timeline", 1, sampled[0]);
+        assertEquals(background.getPixel(160, 80), overlay.getPixel(60, 40));
+        renderGlass(glass, 320, 160);
+        assertEquals(2, sampled[0]);
+      } finally { button.release(); glass.dispose(); }
+    } finally { owner.pause().stop().destroy(); }
+  }
+
+  @Test @Config(sdk={26,35}) public void failedCaptureKeepsTheLastFrameUntilTheConversationChanges() {
+    var owner = Robolectric.buildActivity(Activity.class).setup();
+    try {
+      Activity activity = owner.get();
+      boolean[] blocked = {false};
+      View source = new View(activity) {
+        @Override protected void onDraw(Canvas canvas) {
+          canvas.drawColor(blocked[0] ? Color.MAGENTA : Color.WHITE);
+          if (blocked[0]) throw new IllegalArgumentException("unsupported hardware content");
+        }
+      };
+      View host = new View(activity);
+      attachLayers(activity, source, host);
+      source.layout(0, 0, 320, 260); host.layout(0, 0, 320, 80);
+      ConversationGlass glass = new ConversationGlass(host, source, true, 26, ComposerSurface.create(activity, 0xff303030));
+      glass.setBounds(0, 0, 320, 80);
+      try {
+        Bitmap original = renderGlass(glass, 320, 80);
+        blocked[0] = true;
+        host.layout(0, 0, 320, 230); glass.setBounds(0, 0, 320, 230);
+        Bitmap resized = renderGlass(glass, 320, 230);
+        assertEquals(original.getPixel(160, 40), resized.getPixel(160, 40));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(100));
+        assertNotEquals("persistent failure uses the original surface fallback",
+            original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
+        blocked[0] = false;
+        assertEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
+        blocked[0] = true;
+        glass.clearSample();
+        assertNotEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
+        blocked[0] = false;
+        assertEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
+      } finally { glass.dispose(); }
+    } finally { owner.pause().stop().destroy(); }
+  }
+
+  private static void attachLayers(Activity activity, View source, View glass) {
+    android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+    root.addView(source); root.addView(glass);
+    activity.setContentView(root);
+    root.layout(0, 0, 320, 320);
+  }
+
+  private static Bitmap renderGlass(ConversationGlass glass, int width, int height) {
+    Bitmap result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+    glass.draw(new Canvas(result));
+    return result;
   }
 
   @Test @Config(sdk=35) public void hardwareTargetUsesStableFullBitmapBackdrop() {

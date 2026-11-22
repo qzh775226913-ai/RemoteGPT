@@ -43,6 +43,7 @@ final class ConversationHeaderOverlay implements View.OnLayoutChangeListener {
     jump.setBackground(glassSurface(jump));
   }
   void contentChanged(){for(ConversationGlass glass:glassSurfaces)glass.contentChanged();}
+  void clearGlassSamples(){for(ConversationGlass glass:glassSurfaces)glass.clearSample();}
   int sideSurfaceAlpha(){return 255;}
   void setCompactFraction(float fraction){surface.setAlpha(Math.round(255*(1-fraction)));header.invalidate();}
   void beginMotion(){animating=true;header.removeCallbacks(settle);}
