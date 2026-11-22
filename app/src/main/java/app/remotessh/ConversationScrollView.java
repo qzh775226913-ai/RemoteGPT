@@ -158,11 +158,18 @@ public final class ConversationScrollView extends ScrollView {
     try{super.onSizeChanged(w,h,oldw,oldh);}finally{resizingContent=false;}
   }
   @Override protected void onDetachedFromWindow(){touchActive=false;screenTopKnown=false;super.onDetachedFromWindow();}
-  private int latestLimit(){
-    return getChildCount()==0?0:Math.max(0,getChildAt(0).getHeight()+getPaddingTop()+getPaddingBottom()-getHeight());
+  private int latestLimit(){return latestLimit(getPaddingBottom());}
+  private int latestLimit(int bottomPadding){
+    return getChildCount()==0?0:Math.max(0,getChildAt(0).getHeight()+getPaddingTop()+bottomPadding-getHeight());
   }
+  private float latestTolerance(){return 2*getResources().getDisplayMetrics().density;}
   public boolean nearBottom() {
-    return getChildCount()==0 || latestLimit()-getScrollY()<=2*getResources().getDisplayMetrics().density;
+    return getChildCount()==0 || latestLimit()-getScrollY()<=latestTolerance();
+  }
+  boolean canTrimBottomPadding(int padding){
+    // Keep both the reading position and room to scroll toward the latest message.
+    return following || padding>=getPaddingBottom() || getScrollY()==0 ||
+        latestLimit(padding)-getScrollY()>latestTolerance();
   }
   void preserveVisualOffset(int amount){
     boolean previous=pinning;pinning=true;
@@ -189,7 +196,7 @@ public final class ConversationScrollView extends ScrollView {
     boolean atLatest=nearBottom();
     // Temporary layout and visual-offset corrections are not fling progress.
     if(flinging && !layingOut && !pinning && flingDirection>0 && (atLatest ||
-        y>=flingLatestLimit-2*getResources().getDisplayMetrics().density))flingReachedLatest=true;
+        y>=flingLatestLimit-latestTolerance()))flingReachedLatest=true;
     if (!layingOut && !pinning) following = atLatest || (flinging && flingDirection>0 && flingReachedLatest);
     boolean previous=userScrollCallback;
     int direction=flinging?flingDirection:touchDirection;

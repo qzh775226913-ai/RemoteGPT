@@ -2070,6 +2070,41 @@ public class MainActivityTest {
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
     assertEquals(View.VISIBLE,details.getVisibility());
   }
+  @Test @Config(sdk={26,35}) public void shortReadingSwipeKeepsMessagesAnchoredWhenComposerSettles() throws Exception {
+    RemoteApp app=(RemoteApp)activity.getApplication();
+    app.profile=new Profile();app.connected=true;app.threadId="short-swipe";
+    for(int i=0;i<24;i++)app.items.add(new ChatItem("line-"+i,"agentMessage",
+        "Message "+i+"\nA longer line of content to make the conversation scroll."));
+    app.changed();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(150));layoutContent();
+    ConversationScrollView scroll=(ConversationScrollView)find(content(),"对话消息");
+    View timeline=scroll.getChildAt(0);
+    LinearLayout footer=org.robolectric.util.ReflectionHelpers.getField(activity,"footer");
+    int expandedHeight=footer.getHeight(),initialPadding=scroll.getPaddingBottom(),latestY=scroll.getScrollY();
+    int slop=ViewConfiguration.get(activity).getScaledTouchSlop();
+    long now=android.os.SystemClock.uptimeMillis();
+    dispatchTouch(scroll,now,now,MotionEvent.ACTION_DOWN,20,120);
+    dispatchTouch(scroll,now,now+40,MotionEvent.ACTION_MOVE,20,120+2*slop);
+    dispatchTouch(scroll,now,now+80,MotionEvent.ACTION_MOVE,20,120+3*slop);
+    dispatchTouch(scroll,now,now+100,MotionEvent.ACTION_CANCEL,20,120+3*slop);
+    layoutContent();
+    int readingY=scroll.getScrollY();
+    assertTrue("the short swipe must move into history",readingY<latestY && !scroll.isFollowing());
+    int anchoredTop=timeline.getTop()-readingY;
+    for(int i=0;i<35;i++){
+      shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(16));layoutContent();
+      assertEquals("stationary messages must remain anchored after the swipe at frame "+i,
+          anchoredTop,timeline.getTop()-scroll.getScrollY());
+    }
+    assertTrue(expandedHeight-footer.getHeight()>latestY-readingY);
+    assertEquals("retain the scroll space while it anchors this reading position",initialPadding,scroll.getPaddingBottom());
+    assertFalse(scroll.isFollowing());
+    scroll.scrollTo(0,scroll.getScrollY()-4*expandedHeight);
+    int nextAnchor=timeline.getTop()-scroll.getScrollY();
+    shadowOf(android.os.Looper.getMainLooper()).idle();layoutContent();
+    assertEquals(nextAnchor,timeline.getTop()-scroll.getScrollY());
+    assertEquals(footer.getHeight()+Math.round(8*activity.getResources().getDisplayMetrics().density),scroll.getPaddingBottom());
+  }
+
   @Test public void flingBounceAndLayoutDoNotCountAsReverseReading() {
     ConversationScrollView scroll=new ConversationScrollView(activity);
     java.util.List<Boolean> observed=new java.util.ArrayList<>();

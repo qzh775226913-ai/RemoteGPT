@@ -9,7 +9,7 @@ final class ConversationFooterMotion implements View.OnLayoutChangeListener {
   private final LinearLayout footer;
   private final ConversationScrollView scroll;
   private final View jump;
-  private boolean animating;
+  private boolean animating, paddingDeferred;
   private int reservedHeight;
   private final Runnable settle;
 
@@ -24,8 +24,10 @@ final class ConversationFooterMotion implements View.OnLayoutChangeListener {
     reservedHeight=Math.max(scroll.getPaddingBottom()-dp(8),footer.getHeight()+Math.max(0,heightChange));
     reserve(reservedHeight);updateTranslation(footer.getHeight());
   }
-  void end(){animating=false;footer.removeCallbacks(settle);footer.post(settle);}
+  void end(){animating=false;scheduleSettle();}
   void dispose(){footer.removeCallbacks(settle);footer.removeOnLayoutChangeListener(this);clearTranslation();}
+
+  private void scheduleSettle(){footer.removeCallbacks(settle);footer.post(settle);}
 
   @Override public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int oright,int ob){
     int height=b-t;if(height==ob-ot)return;
@@ -37,7 +39,10 @@ final class ConversationFooterMotion implements View.OnLayoutChangeListener {
     } else apply(height);
   }
 
-  void scrollChanged(){if(animating)updateTranslation(footer.getHeight());}
+  void scrollChanged(){
+    if(animating)updateTranslation(footer.getHeight());
+    else if(paddingDeferred && scroll.canTrimBottomPadding(footer.getHeight()+dp(8)))scheduleSettle();
+  }
 
   private void reserve(int height){
     int padding=height+dp(8);
@@ -59,7 +64,9 @@ final class ConversationFooterMotion implements View.OnLayoutChangeListener {
   private void clearTranslation(){if(scroll.getChildCount()>0)scroll.getChildAt(0).setTranslationY(0);}
 
   private void apply(int height){
-    reserve(height);clearTranslation();
+    paddingDeferred=!scroll.canTrimBottomPadding(height+dp(8));
+    if(!paddingDeferred)reserve(height);
+    clearTranslation();
     FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)jump.getLayoutParams();
     int margin=height+dp(12);
     if(params.bottomMargin!=margin){params.bottomMargin=margin;jump.setLayoutParams(params);}
