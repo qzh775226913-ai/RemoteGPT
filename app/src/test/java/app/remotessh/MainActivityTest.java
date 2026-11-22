@@ -1419,6 +1419,8 @@ public class MainActivityTest {
     assertArrayEquals(new String[]{"添加连接","编辑当前连接","刷新项目与对话","设置"},browser.menuLabels());
     browser.openProject("/work/project");
     assertArrayEquals(new String[]{"添加连接","编辑当前连接","刷新项目与对话","设置"},browser.menuLabels());
+    app.connected = true;
+    assertArrayEquals(new String[]{"添加连接","编辑当前连接","刷新项目与对话","设置","远端服务商"},browser.menuLabels());
   }
 
   @Test public void readOnlyHistoryAcceptsDraftAndAttachmentSelectionWithoutSending() throws Exception {

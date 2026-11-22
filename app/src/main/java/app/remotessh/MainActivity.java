@@ -619,7 +619,7 @@ public final class MainActivity extends Activity {
     permissionButton.setContentDescription(UiText.get(R.string.ui_permissions_1_s, forced ? UiText.get(R.string.ui_force_allow) : UiPresentation.permission(displayedPermission)));
     permissionButton.setTooltipText(forced ? UiText.get(R.string.ui_force_allow_automatically_approve_until_new_permissions_take_effe) : UiPresentation.permission(displayedPermission) + (app.permissionMode==PermissionMode.INHERIT && displayedPermission!=PermissionMode.INHERIT ? UiText.get(R.string.ui_current_remote_status) : ""));
     permissionButton.invalidate();
-    ComposerRenderCache.text(modelButton,ModelOptions.composerName(app.modelsFor(app.modelProvider), app.model)
+    ComposerRenderCache.text(modelButton,ModelPicker.composerModel(app)
         + (app.reasoningEffort.isEmpty() ? "" : " · " + ModelOptions.label(app.reasoningEffort))
         + (app.serviceTierSummary().isEmpty() ? "" : " · " + app.serviceTierSummary()));
     modelButton.setTooltipText(modelButton.getText());
@@ -908,6 +908,9 @@ public final class MainActivity extends Activity {
     if (!app.connected) {
       showDrawer();
       return;
+    }
+    if (app.threadId.isEmpty() && app.providers.requiresRestart(app.modelProvider)) {
+      toast(UiText.get(R.string.ui_provider_restart_to_apply)); return;
     }
     String s = input.getText().toString().trim();
     if (s.isEmpty() && app.draftImages.isEmpty() && app.draftFiles.isEmpty()) return;
@@ -1577,8 +1580,14 @@ public final class MainActivity extends Activity {
 
   private void chooseModel() {
     if (modelPicker != null) modelPicker.dismiss();
-    modelPicker = new ModelPicker(this, app, ui, wide);
+    modelPicker = new ModelPicker(this, app, ui, wide, this::chooseProviderForNewChat);
     modelPicker.show();
+  }
+
+  private void chooseProviderForNewChat() {
+    modelPicker.dismiss();
+    startNewChat();
+    if (app.connected && app.threadId.isEmpty()) chooseModel();
   }
 
   private void showRemoteVersion() {

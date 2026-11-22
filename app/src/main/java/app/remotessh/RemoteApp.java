@@ -1090,7 +1090,7 @@ public final class RemoteApp extends Application {
                               Runnable completion = () -> {
                               if (e != null) {
                                 if(failure!=null)failure.accept(e);
-                                if (method.equals("modelProvider/list")) return;
+                                if (method.startsWith("modelProvider/") && failure != null) return;
                                 if (method.equals("account/rateLimits/read")) {
                                   usage.loading = false;
                                   usage.status = "用量暂不可用：" + message(e);
@@ -1122,10 +1122,10 @@ public final class RemoteApp extends Application {
                               } else success.accept(r);
                               };
                               if (threadRequest) inConversation(requestThread, completion); else completion.run();
-                              if (e != null && requestThread.equals(loadingThread) && !isWriterConflict(e)) {
+                              if (threadRequest && e != null && requestThread.equals(loadingThread) && !isWriterConflict(e)) {
                                 loadingThread="";loadingResuming=false; main.post(this::restoreNext);
                               }
-                              if (e != null && requestThread.equals(restoringThread) && !isWriterConflict(e)) {
+                              if (threadRequest && e != null && requestThread.equals(restoringThread) && !isWriterConflict(e)) {
                                 restoringThread=""; main.post(this::restoreNext);
                               }
                               } finally {preparedThread=previous;}

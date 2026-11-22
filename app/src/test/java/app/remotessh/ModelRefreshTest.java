@@ -80,6 +80,92 @@ public class ModelRefreshTest {
     assertEquals("model/list", request(1).getString("method"));
   }
 
+  @Test public void providerSaveUsesNativePatchAndStaleDiscoveryCannotHideTheSavedProvider() throws Exception {
+    app.providers.discover();
+    reply(request(0), "result", Json.obj("defaultProviderId", "openai", "data", new JSONArray()));
+    waitFor(() -> app.providers.supported);
+    app.providers.discover();
+    JSONObject stale = request(1);
+    JSONObject patch = Json.obj("type", "customGateway", "name", "Team", "baseUrl", "https://gateway.invalid/v1",
+        "envKey", "GATEWAY_API_KEY");
+    app.providers.save(patch, () -> {}, error -> fail(error));
+    JSONObject write = request(2);
+    assertEquals("modelProvider/config/write", write.getString("method"));
+    assertEquals(patch.toString(), write.getJSONObject("params").getJSONObject("settings").toString());
+    assertFalse(write.getJSONObject("params").getJSONObject("settings").has("providerId"));
+    reply(write, "result", Json.obj("provider", Json.obj("id", "team", "name", "Team", "canEdit", true,
+        "settings", Json.obj("type", "customGateway"))));
+    JSONObject models = request(3);
+    assertEquals("team", models.getJSONObject("params").getString("modelProvider"));
+    reply(stale, "result", Json.obj("defaultProviderId", "stale", "data", new JSONArray()));
+    reply(models, "error", Json.obj("code", -32600, "message", "Provider is not loaded",
+        "data", Json.obj("type", "modelProviderNotConfigured", "modelProvider", "team")));
+    waitFor(() -> app.providers.requiresRestart("team"));
+    assertEquals("openai", app.providers.defaultId);
+    assertEquals("Team", app.providers.name("team"));
+    assertTrue(app.providers.models("team").saved);
+    assertFalse(app.providers.models("team").ready);
+  }
+
+  @Test public void providerWriteFailureStaysInTheFormScopeDuringThreadLoading() throws Exception {
+    app.providers.discover();
+    reply(request(0), "result", Json.obj("data", new JSONArray()));
+    waitFor(() -> app.providers.supported);
+    app.threadId = app.loadingThread = "recovering";
+    String[] message = {""};
+    app.providers.save(Json.obj("type", "customGateway"), () -> fail(), error -> message[0] = error);
+    reply(request(1), "error", Json.obj("code", -32601, "message", "Unsupported"));
+    waitFor(() -> app.providers.writeUnsupported);
+    assertEquals("RpcException: Unsupported", message[0]);
+    assertEquals("recovering", app.loadingThread);
+    assertTrue(app.error.isEmpty());
+  }
+
+  @Test public void editingProviderSendsOnlyChangedFieldsAndPreservesServerManagedAuthentication() throws Exception {
+    var owner = Robolectric.buildActivity(android.app.Activity.class).setup();
+    ProviderSettingsDialog manager = new ProviderSettingsDialog(app, new RemoteScreens(owner.get(), false));
+    try {
+      manager.show();
+      JSONObject provider = Json.obj("id", "team", "name", "Team", "canEdit", true, "baseUrl", JSONObject.NULL,
+          "settings", Json.obj("type", "customGateway", "auth", Json.obj("mode", "externallyConfigured")));
+      reply(request(0), "result", Json.obj("defaultProviderId", "team", "data", new JSONArray().put(provider)));
+      waitFor(() -> app.providers.supported);
+      android.view.View directory = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+      assertNotNull(findControl(directory, UiText.get(R.string.ui_server_default_provider, "Team"), false));
+      assertTrue(findControl(directory, UiText.get(R.string.ui_edit_provider), false).performClick());
+      android.app.AlertDialog form = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+      android.view.View content = form.getWindow().getDecorView();
+      assertNull(findControl(content, UiText.get(R.string.ui_provider_env_key), true));
+      android.widget.EditText name = (android.widget.EditText)
+          findControl(content, UiText.get(R.string.ui_provider_name), true);
+      name.setText("Team renamed");
+      form.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+      JSONObject patch = request(1).getJSONObject("params").getJSONObject("settings");
+      assertEquals(3, patch.length());
+      assertEquals("customGateway", patch.getString("type"));
+      assertEquals("team", patch.getString("providerId"));
+      assertEquals("Team renamed", patch.getString("name"));
+    } finally {
+      manager.dismiss();
+      owner.pause().stop().destroy();
+    }
+  }
+
+  private static android.view.View findControl(android.view.View view, String label, boolean description) {
+    if (description && label.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription()))
+      return view;
+    if (!description && view instanceof android.widget.TextView
+        && label.contentEquals(((android.widget.TextView) view).getText())) return view;
+    if (view instanceof android.view.ViewGroup) {
+      android.view.ViewGroup group = (android.view.ViewGroup) view;
+      for (int i = 0; i < group.getChildCount(); i++) {
+        android.view.View found = findControl(group.getChildAt(i), label, description);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
   @Test public void historyFilterUsesRemoteCursorAndDropsPreviousSelection() throws Exception {
     app.threadDirectory.filterProvider("");
     JSONObject all = request(0);

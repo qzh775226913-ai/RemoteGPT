@@ -43,7 +43,7 @@ public class CatalogPresentationTest {
         .put(Json.obj("id","economy","name","Server economy"))))
         .put(Json.obj("model","a")).put(Json.obj("model","remote-default","isDefault",true));
     var owner=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
-    ModelPicker picker=new ModelPicker(owner.get(),app,new DialogUi(owner.get(),-1,0xff000000,0xff777777,0xffdddddd,0xffcccccc),false);
+    ModelPicker picker=new ModelPicker(owner.get(),app,new DialogUi(owner.get(),-1,0xff000000,0xff777777,0xffdddddd,0xffcccccc),false,app::newChat);
     try {
       picker.show();android.view.View shell=org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
       List<String> models=new ArrayList<>(),speeds=new ArrayList<>();
@@ -60,16 +60,16 @@ public class CatalogPresentationTest {
     app.profile = new Profile();
     app.connected = true;
     app.providers.supported = true;
-    app.providers.names.put("alpha", "Alpha");
+    app.providers.entries.put("alpha", new ProviderCatalog.Entry(Json.obj("id", "alpha", "name", "Alpha")));
     app.providers.models("alpha").data = new JSONArray().put(Json.obj("model", "alpha-only"));
     app.models = new JSONArray().put(Json.obj("model", "default-only"));
     var owner = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
     ModelPicker picker = new ModelPicker(owner.get(), app,
-        new DialogUi(owner.get(), -1, 0xff000000, 0xff777777, 0xffdddddd, 0xffcccccc), false);
+        new DialogUi(owner.get(), -1, 0xff000000, 0xff777777, 0xffdddddd, 0xffcccccc), false, app::newChat);
     try {
       picker.show();
       android.view.View shell = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
-      assertTrue(findText(shell, "Provider · Remote default").performClick());
+      assertTrue(findText(shell, "Choose provider · Remote default").performClick());
       android.widget.ListView choices = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().getListView();
       assertTrue(choices.performItemClick(null, 1, choices.getItemIdAtPosition(1)));
       assertNotNull(find(shell, "Select model: alpha-only"));
@@ -82,7 +82,10 @@ public class CatalogPresentationTest {
       app.threadId = "existing";
       picker.show();
       shell = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
-      assertFalse(findText(shell, "Provider · Alpha").isClickable());
+      assertFalse(findText(shell, "Provider for this chat · Alpha").isClickable());
+      assertTrue(findText(shell, "New chat with another provider").performClick());
+      assertEquals("", app.threadId);
+      assertEquals("alpha", app.conversationStore.get("existing").modelProvider);
     } finally { picker.dismiss(); owner.pause().stop().destroy(); }
   }
 

@@ -90,7 +90,7 @@ public class ModelDisplayTest {
     for(int i=1;i<AppLanguage.TAGS.length;i++) {
       app.language.select(AppLanguage.TAGS[i]);app.modelsStatus="";
       var owner=Robolectric.buildActivity(Activity.class).setup();
-      ModelPicker picker=new ModelPicker(owner.get(),app,new DialogUi(owner.get(),0xffffffff,0xff000000,0xff777777,0xffeeeeee,0xffdddddd),false);
+      ModelPicker picker=new ModelPicker(owner.get(),app,new DialogUi(owner.get(),0xffffffff,0xff000000,0xff777777,0xffeeeeee,0xffdddddd),false,app::newChat);
       try {
         picker.show();
         View shell=org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();

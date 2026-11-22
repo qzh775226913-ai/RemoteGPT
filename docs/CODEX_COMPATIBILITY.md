@@ -20,7 +20,7 @@
 
 ## Provider 切换
 
-R-34 实现原生目录、新对话选择与历史筛选，配置管理与分叉为后续方案。旧集成按 R-33 取消。0.169.1 已提供原生 Provider RPC。按最小范围选择已配置的 Provider，可继续用同一条 SSH 和同一个 App Server。旧分支的独立服务池、远端配置文件写入通道及凭据迁移对这个范围没有必要。
+R-34 实现原生目录、配置管理、新对话选择与历史筛选。分叉仍为后续方案。旧集成按 R-33 取消。0.169.1 已提供原生 Provider RPC。按最小范围选择已配置的 Provider，可继续用同一条 SSH 和同一个 App Server。旧分支的独立服务池、远端配置文件写入通道及凭据迁移对这个范围没有必要。
 
 | 操作 | 0.169.1 的行为及客户端调整 |
 | --- | --- |
@@ -29,15 +29,15 @@ R-34 实现原生目录、新对话选择与历史筛选，配置管理与分叉
 | 已有对话换模型 | 同一个 Provider 内可继续用 `turn/start.model`。已保存的 Provider 随会话固定，`turn/start` 没有切换 Provider 的字段。显式指定不同 Provider 的 `thread/resume` 也无法改写现有会话。 |
 | 从旧对话跨 Provider 继续 | `thread/fork` 接受 `modelProvider` 和 `model`，上游实现将它们传入新会话配置。由用户明确选择分叉，产生新 ID。确认前说明从源会话复制的历史会由目标 Provider 处理。旧会话继续使用旧 Provider。客户端需为 `thread/fork` 接入快照、加载订阅与托管重放基线，保留源会话的待发消息、审批和通知身份。目标权限或认证失败后仍可浏览原历史。 |
 | 多 Provider 历史 | 普通 `thread/list` 省略 `modelProviders` 时仅查启动默认 Provider。需要跨 Provider 浏览时传空数组，或显式筛选目标 ID。重连读取 `thread.modelProvider`，还原目录与偏好。用上游的 `modelProviderNotConfigured`／`modelProviderPolicyConflict` 说明无法发送的原因，允许只读。应保留继承、未知和服务端确认三类状态。 |
-| 新建或编辑 Provider | 原生 `modelProvider/config/write` 按类型局部保存，未填写的字段沿用旧值，允许的空值移除覆盖。该调用不选默认、不登录，也不验证上游可用性。显式目录读取使用启动时加载的 Provider 定义，新定义或部分编辑可能需在空闲后重启生效。编辑、改默认、OAuth 与认证失败分别设计。避免读取或保存凭据值及从全配置拉取认证信息。 |
+| 新建或编辑 Provider | 原生 `modelProvider/config/write` 按类型局部保存，未填写的字段沿用旧值，允许的空值移除覆盖。该调用不选默认、不登录，也不验证上游可用性。显式目录读取使用启动时加载的 Provider 定义，新定义或部分编辑可能需在空闲后重启生效。管理页按 `canEdit` 展示支持的字段，保存后用模型目录判断当前进程是否可用。改远端默认和 OAuth 属于独立操作。避免读取或保存凭据值及从全配置拉取认证信息。 |
 
 **工程量预估**。一位熟悉项目的维护者，含合成协议回归，实机与真实账户验收另计。
 
 | 交付范围 | 估计 |
 | --- | --- |
-| 已配置 Provider 的目录、仅新对话选择及按 Provider 浏览历史 | 已实现。复用现有托管协议和模型面板。 |
+| Provider 目录、新增／编辑、选用及历史筛选 | 已实现。配置写入交给同一 App Server 的原生接口。 |
 | 从现有历史跨 Provider 分叉、接续和重连 | 追加 2–4 个工作日。涉及线程身份、快照和 Python 托管基线，需验证双会话并行与失败恢复。 |
-| 编辑配置、设默认、认证引导和空闲重启 | 追加 1–2 周。取决于支持自定义网关、OpenAI、Bedrock 或 Vertex AI 的范围。原生摘要与字段级写入缩小实现范围，账户服务验收仍需按类型完成。 |
+| 设默认与认证引导 | 需单独核对各原生设置和登录接口，以及对应账户的实际服务。 |
 
 验收矩阵至少覆盖重名模型、A/B 会话不同 Provider、目录迟到响应、配置删除／政策拒绝、旧版方法不支持和分叉后断线恢复。上游依据见 [目录查询](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/app-server/README.md#model-catalog-provider-requirements)、[已有会话的 Provider 约束](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/app-server/README.md#model-provider-admission)、[配置 RPC](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/app-server/README.md#model-provider-configuration) 和 [会话分叉、列表实现](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/app-server/src/request_processors/thread_processor.rs)。
 

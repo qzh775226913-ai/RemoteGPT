@@ -1,4 +1,4 @@
-"""Guard removal of the abandoned remote provider management feature."""
+"""Keep provider settings on the native App Server interface."""
 from pathlib import Path
 import unittest
 
@@ -8,10 +8,10 @@ HOST = ROOT / "app/src/main/assets/remote_session.py"
 
 
 class RemovedFeatureTest(unittest.TestCase):
-    def test_provider_management_code_and_write_channel_are_absent(self):
+    def test_direct_config_file_and_generic_write_channels_are_absent(self):
         for path in [*JAVA.glob("*.java"), HOST]:
             text = path.read_text(encoding="utf-8")
-            for marker in ("model_providers", "config/value/write", "config/batchWrite", "secureConfigReplies", "modelProvider/config/write"):
+            for marker in ("model_providers", "config/value/write", "config/batchWrite", "secureConfigReplies"):
                 with self.subTest(path=path.name, marker=marker):
                     self.assertNotIn(marker, text)
 

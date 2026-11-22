@@ -17,7 +17,7 @@
 | 目录与偏好 | `DirectoryController` 负责 SSH 目录 I/O；`ThreadDirectory` 负责标题搜索、分页、重命名、名称通知和本机置顶；`ConversationPreferences` 负责既有权限／速度／问答存储键及快照 |
 | 协议传输 | `SshTransport` 管理 SSH、SFTP、辅助通道及资产安装；`RpcClient` 负责 framing、请求匹配和事件分发，不操作 View |
 | 连接诊断 | `ConnectionPreflight` 生成有界无凭据探测、检查公开账户状态；`ConnectionFailure` 分类原始失败；`DiagnosticText` 保留客户端诊断的显示来源；`ConnectionSetupUi` 拥有关闭持久模式的确认窗口 |
-| 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ProviderCatalog` 管理原生只读服务商及分目录；`ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
+| 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ProviderCatalog` 持有原生服务商摘要、局部写入和分目录。 `ProviderSettingsDialog` 按远端能力编辑字段并拥有窗口与监听器；`ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
 | 独立窗口 | `ProfileEditor` 拥有连接草稿和私钥导入；`ModelPicker`／`PermissionPicker` 拥有各自窗口与监听器；`DialogUi` 提供统一窗口、点击反馈和有界说明区 |
 | 导航与上下文 | `RemoteBrowser`／`DirectoryPicker`／`RemoteScreens` 组合导航；`ConversationHub`、`CapabilityDirectoryDialog`、`McpServerDetail` 拥有详情与只读能力查询；`ContextUsage` 经会话快照隔离，`ContextCompactionController` 管理待发压缩，`ContextMenuPanel` 拥有确认窗口 |
 | 输入区与滚动 | `ConversationChromeController` 协调顶部与输入区目标。HeaderMotion／FooterMotion 负责动画与留白，HeaderOverlay／ConversationOverlayLayout 管理覆盖层及接续入口。ConversationGlass／ComposerButtonGlass 负责采样和模糊，ComposerSurface 提供回退。ConversationScrollView／EmbeddedHorizontalScrollView 协调跟随与手势，ComposerRenderCache 复用不变的控件。 |

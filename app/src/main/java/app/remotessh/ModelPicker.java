@@ -16,11 +16,27 @@ final class ModelPicker {
   private final RemoteApp app;
   private final DialogUi ui;
   private final boolean wide;
+  private final Runnable newChat;
   private Dialog dialog, providerDialog;
   private Runnable catalogListener;
 
-  ModelPicker(Activity activity, RemoteApp app, DialogUi ui, boolean wide) {
+  ModelPicker(Activity activity, RemoteApp app, DialogUi ui, boolean wide, Runnable newChat) {
     this.activity = activity; this.app = app; this.ui = ui; this.wide = wide;
+    this.newChat = newChat;
+  }
+
+  static String providerLabel(RemoteApp app, String id) {
+    if (!id.isEmpty()) return app.providers.name(id);
+    String defaultId = app.providers.defaultId;
+    return defaultId.isEmpty() ? UiText.get(R.string.ui_remote_default)
+        : UiText.get(R.string.ui_server_default_provider, app.providers.name(defaultId));
+  }
+
+  static String composerModel(RemoteApp app) {
+    String model = ModelOptions.composerName(app.modelsFor(app.modelProvider), app.model);
+    String provider = app.modelProvider.isEmpty() && app.threadId.isEmpty() ? app.providers.defaultId : app.modelProvider;
+    return !app.providers.supported || provider.isEmpty() ? model
+        : UiText.get(R.string.ui_provider_model, app.providers.name(provider), model);
   }
 
   private void releaseListener() {
@@ -50,7 +66,15 @@ final class ModelPicker {
     TextView providerRow = ui.text("", 14, ui.fg);
     providerRow.setMinHeight(ui.dp(44));
     providerRow.setGravity(Gravity.CENTER_VERTICAL);
+    if (modelThread.isEmpty()) {
+      providerRow.setBackground(ui.rounded(ui.panel, 12));
+      providerRow.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+    }
     panelView.addView(providerRow);
+    TextView switchProvider = ui.action(UiText.get(R.string.ui_change_provider_new_chat), () -> {
+      if (generation == app.connectionGeneration() && modelThread.equals(app.threadId)) newChat.run();
+    });
+    panelView.addView(switchProvider);
     TextView catalogStatus = ui.text("", 12, ui.muted);
     panelView.addView(catalogStatus);
     ScrollView modelScroll = new ModelListScrollView(activity);
@@ -109,13 +133,13 @@ final class ModelPicker {
       String status = selected[3].isEmpty() || !app.providers.supported
           ? app.modelsStatus : app.providers.models(selected[3]).status;
       catalogStatus.setText(status.isEmpty() ? UiText.get(R.string.ui_models_are_provided_by_the_server_if_a_new_model_is_missing_check) : UiPresentation.modelStatus(status));
-      providerRow.setText(UiText.get(R.string.ui_model_provider) + " · "
-          + (selected[3].isEmpty() ? UiText.get(modelThread.isEmpty() ? R.string.ui_remote_default : R.string.ui_unknown)
-              : app.providers.name(selected[3])));
+      providerRow.setText(UiText.get(modelThread.isEmpty() ? R.string.ui_choose_provider_value : R.string.ui_thread_provider_value,
+          !modelThread.isEmpty() && selected[3].isEmpty() ? UiText.get(R.string.ui_unknown) : providerLabel(app, selected[3])));
     };
     redraw[0] = () -> {
       renderCatalogStatus.run();
       providerRow.setVisibility(app.providers.supported ? View.VISIBLE : View.GONE);
+      switchProvider.setVisibility(app.providers.supported && !modelThread.isEmpty() ? View.VISIBLE : View.GONE);
       JSONArray catalog = app.modelsFor(selected[3]);
       modelScroll.getLayoutParams().height = ui.dp(Math.min(240, (catalog.length() + 1) * 52 + 8));
       modelScroll.requestLayout();
@@ -220,11 +244,10 @@ final class ModelPicker {
       });
     };
     if (modelThread.isEmpty()) ui.clickable(providerRow, () -> {
-      List<String> ids = new ArrayList<>(app.providers.names.keySet());
+      List<String> ids = new ArrayList<>(app.providers.entries.keySet());
       ids.add(0, "");
-      String[] labels = ids.stream().map(id -> id.isEmpty() ? UiText.get(R.string.ui_remote_default)
-          : app.providers.name(id)).toArray(String[]::new);
-      providerDialog = new AlertDialog.Builder(activity).setTitle(UiText.get(R.string.ui_model_provider))
+      String[] labels = ids.stream().map(id -> providerLabel(app, id)).toArray(String[]::new);
+      providerDialog = new AlertDialog.Builder(activity).setTitle(UiText.get(R.string.ui_choose_provider))
           .setSingleChoiceItems(labels, ids.indexOf(selected[3]), (choice, which) -> {
             choice.dismiss();
             if (generation != app.connectionGeneration() || !dialog.isShowing()) return;
@@ -242,6 +265,10 @@ final class ModelPicker {
       if (!app.connected || generation != app.connectionGeneration() || app.profile != modelProfile || !app.threadId.equals(modelThread)
           || modelThread.isEmpty() && app.busy) {
         dismiss(); return;
+      }
+      if (modelThread.isEmpty() && app.providers.requiresRestart(selected[3])) {
+        ui.toast(UiText.get(R.string.ui_provider_restart_to_apply));
+        return;
       }
       if (modelThread.isEmpty() && !app.modelProvider.equals(selected[3])) {
         app.modelProvider = selected[3];

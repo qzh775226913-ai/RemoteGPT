@@ -29,6 +29,7 @@ final class RemoteBrowser {
 
   private final RemoteApp app;
   private final RemoteScreens ui;
+  private final ProviderSettingsDialog providerSettings;
   private final Actions actions;
   private final Dialog dialog;
   private Dialog providerDialog;
@@ -46,11 +47,13 @@ final class RemoteBrowser {
     this.app = app;
     remoteSearch = () -> { if (app.connected && isShowing()) app.refreshThreads(false); };
     this.ui = new RemoteScreens(activity, dark);
+    providerSettings = new ProviderSettingsDialog(app, ui);
     this.actions = actions;
     LinearLayout root = ui.column();
     root.setContentDescription(UiText.get(R.string.ui_remote_project_list));
     dialog = ui.window(root);
     dialog.setOnDismissListener(ignored -> {
+      providerSettings.dismiss();
       if (providerDialog != null) providerDialog.dismiss();
     });
     LinearLayout header = ui.row();
@@ -141,9 +144,13 @@ final class RemoteBrowser {
   }
 
   String[] menuLabels() {
-    return project.isEmpty()
+    String[] labels = project.isEmpty()
         ? new String[] {UiText.get(R.string.ui_add_connection), UiText.get(R.string.ui_edit_current_connection), UiText.get(R.string.ui_refresh_projects_and_conversations), UiText.get(R.string.ui_settings)}
         : new String[] {UiText.get(R.string.ui_new_conversation_in_this_project), UiText.get(R.string.ui_refresh_project_conversations), UiText.get(R.string.ui_copy_project_path)};
+    if (!project.isEmpty() || !app.connected) return labels;
+    labels = Arrays.copyOf(labels, labels.length + 1);
+    labels[labels.length - 1] = UiText.get(R.string.ui_remote_providers);
+    return labels;
   }
 
   private void showMenu() {
@@ -163,6 +170,7 @@ final class RemoteBrowser {
             if (w == 0) actions.add();
             else if (w == 1) actions.edit();
             else if (w == 2) app.refreshThreads(false);
+            else if (w == 4) providerSettings.show();
             else actions.settings();
           }
         }).show();
@@ -255,7 +263,7 @@ final class RemoteBrowser {
     StringBuilder value = new StringBuilder(filter).append('|').append(project).append('|')
         .append(app.connected).append('|').append(app.connecting).append('|')
         .append(app.profile == null ? "" : app.profile.id).append('|')
-        .append(app.providers.supported).append(app.providers.names).append(app.threadDirectory.providerFilter)
+        .append(app.providers.supported).append(app.providers.name(app.threadDirectory.providerFilter)).append(app.threadDirectory.providerFilter)
         .append(app.remoteVersion.label()).append('|').append(app.nextCursor).append('|').append(app.canSwitchConversation());
     for (Profile p : app.vault.profiles)
       value.append("|p:").append(p.id).append(':').append(p.name).append(':').append(p.cwd)
@@ -294,7 +302,7 @@ final class RemoteBrowser {
         String selected = app.threadDirectory.providerFilter;
         String label = selected == null ? UiText.get(R.string.ui_remote_default)
             : selected.isEmpty() ? UiText.get(R.string.ui_all_providers) : app.providers.name(selected);
-        list.addView(ui.button(UiText.get(R.string.ui_model_provider) + " · " + label, false, this::showProviderFilter));
+        list.addView(ui.button(UiText.get(R.string.ui_provider_history_filter_value, label), false, this::showProviderFilter));
       }
       visible.sort((a,b)->Boolean.compare(app.threadDirectory.pinned(b.optString("id")),
           app.threadDirectory.pinned(a.optString("id"))));
@@ -349,13 +357,13 @@ final class RemoteBrowser {
   }
 
   private void showProviderFilter() {
-    List<String> ids = new ArrayList<>(app.providers.names.keySet());
+    List<String> ids = new ArrayList<>(app.providers.entries.keySet());
     ids.add(0, "");
     ids.add(0, null);
     String[] labels = ids.stream().map(id -> id == null ? UiText.get(R.string.ui_remote_default)
         : id.isEmpty() ? UiText.get(R.string.ui_all_providers) : app.providers.name(id)).toArray(String[]::new);
     int generation = app.connectionGeneration();
-    providerDialog = new AlertDialog.Builder(ui.activity).setTitle(UiText.get(R.string.ui_model_provider))
+    providerDialog = new AlertDialog.Builder(ui.activity).setTitle(UiText.get(R.string.ui_provider_history_filter))
         .setSingleChoiceItems(labels, ids.indexOf(app.threadDirectory.providerFilter), (dialog, which) -> {
           dialog.dismiss();
           if (isShowing() && generation == app.connectionGeneration()) app.threadDirectory.filterProvider(ids.get(which));
