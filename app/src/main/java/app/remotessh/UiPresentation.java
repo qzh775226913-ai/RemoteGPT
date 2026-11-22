@@ -68,10 +68,16 @@ final class UiPresentation {
     }
   }
   static String modelStatus(String value) {
+    return modelStatus(value, "");
+  }
+  static String modelStatus(String value, String provider) {
     switch (value) {
       case "正在刷新模型…": return UiText.get(R.string.ui_refreshing_models);
       case "远端未返回可选模型，可使用远端默认": return UiText.get(R.string.ui_no_model_options_were_returned_you_can_use_the_remote_default);
-      case "已同步远端模型": return UiText.get(R.string.ui_remote_models_synchronized);
+      case "已同步远端模型":
+        String synchronizedStatus = UiText.get(R.string.ui_remote_models_synchronized);
+        return provider.isEmpty() ? synchronizedStatus
+            : UiText.get(R.string.ui_model_status_with_provider, synchronizedStatus, provider);
       default: return prefix(value, "刷新失败，保留上次列表：", R.string.ui_refresh_failed_keeping_the_previous_list);
     }
   }

@@ -55,38 +55,73 @@ public class CatalogPresentationTest {
       assertTrue(allText(shell).contains("Server normal"));
     } finally {picker.dismiss();owner.pause().stop().destroy();}
   }
-  @Test public void newDraftCanSwitchProviderButExistingThreadOnlyDisplaysItsProvider() {
+  @Test public void otherModelsPageKeepsTheOriginalLayoutAndConfirmsCrossProviderChats() {
     RemoteApp app = (RemoteApp) org.robolectric.RuntimeEnvironment.getApplication();
     app.profile = new Profile();
     app.connected = true;
     app.providers.supported = true;
-    app.providers.entries.put("alpha", new ProviderCatalog.Entry(Json.obj("id", "alpha", "name", "Alpha")));
-    app.providers.models("alpha").data = new JSONArray().put(Json.obj("model", "alpha-only"));
-    app.models = new JSONArray().put(Json.obj("model", "default-only"));
+    app.providers.defaultId = "openai";
+    addProvider(app, "openai", "OpenAI");
+    app.models = app.providers.models("openai").data;
+    app.modelsStatus = "已同步远端模型";
     var owner = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
     ModelPicker picker = new ModelPicker(owner.get(), app,
         new DialogUi(owner.get(), -1, 0xff000000, 0xff777777, 0xffdddddd, 0xffcccccc), false, app::newChat);
     try {
       picker.show();
       android.view.View shell = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
-      assertTrue(findText(shell, "Choose provider · Remote default").performClick());
+      String synchronizedStatus = UiText.get(R.string.ui_remote_models_synchronized);
+      assertNotNull(findText(shell, synchronizedStatus + " · OpenAI"));
+      assertFalse(allText(shell).contains("Choose provider ·"));
+      assertNotNull(find(shell, "Select model: openai-model"));
+      assertFalse(findText(shell, "Other models").isEnabled());
+      addProvider(app, "alpha", "alpha");
+      addProvider(app, "beta", "beta");
+      app.changed();
+      assertTrue(findText(shell, "Other models").isEnabled());
+      assertTrue(findText(shell, "Other models").performClick());
+      assertNotNull(findText(shell, synchronizedStatus + " · alpha"));
+      assertNull(find(shell, "Select model: openai-model"));
+      assertNotNull(find(shell, "Select model: alpha-model"));
+      assertTrue(findText(shell, "Choose provider · alpha").performClick());
       android.widget.ListView choices = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().getListView();
+      assertEquals(2, choices.getCount());
       assertTrue(choices.performItemClick(null, 1, choices.getItemIdAtPosition(1)));
-      assertNotNull(find(shell, "Select model: alpha-only"));
-      assertNull(find(shell, "Select model: default-only"));
+      assertNotNull(find(shell, "Select model: beta-model"));
+      assertTrue(findText(shell, UiText.get(R.string.ui_back)).performClick());
+      assertNotNull(find(shell, "Select model: openai-model"));
       assertEquals("", app.modelProvider);
-      assertTrue(find(shell, "Select model: alpha-only").performClick());
+      assertTrue(findText(shell, "Other models").performClick());
+      assertTrue(find(shell, "Select model: beta-model").performClick());
       assertTrue(findText(shell, UiText.get(R.string.ui_done)).performClick());
-      assertEquals("alpha", app.modelProvider);
-      assertEquals("alpha-only", app.model);
+      assertEquals("beta", app.modelProvider);
+      assertEquals("beta-model", app.model);
+
       app.threadId = "existing";
+      app.modelProvider = "openai";
+      app.model = "openai-model";
       picker.show();
       shell = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
-      assertFalse(findText(shell, "Provider for this chat · Alpha").isClickable());
-      assertTrue(findText(shell, "New chat with another provider").performClick());
+      assertNotNull(findText(shell, synchronizedStatus + " · OpenAI"));
+      assertNull(findText(shell, UiText.get(R.string.ui_change_provider_new_chat)));
+      assertTrue(findText(shell, "Other models").performClick());
+      assertTrue(find(shell, "Select model: alpha-model").performClick());
+      assertTrue(findText(shell, UiText.get(R.string.ui_done)).performClick());
+      assertEquals("existing", app.threadId);
+      android.app.AlertDialog confirmation = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+      assertTrue(confirmation.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick());
+      org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
       assertEquals("", app.threadId);
-      assertEquals("alpha", app.conversationStore.get("existing").modelProvider);
+      assertEquals("alpha", app.modelProvider);
+      assertEquals("alpha-model", app.model);
+      assertEquals("openai", app.conversationStore.get("existing").modelProvider);
     } finally { picker.dismiss(); owner.pause().stop().destroy(); }
+  }
+
+  private void addProvider(RemoteApp app, String id, String name) {
+    app.providers.entries.put(id, new ProviderCatalog.Entry(Json.obj("id", id, "name", name)));
+    app.providers.models(id).data = new JSONArray().put(Json.obj("model", id + "-model"));
+    app.providers.models(id).status = "已同步远端模型";
   }
 
   private android.view.View findText(android.view.View view, String text) {

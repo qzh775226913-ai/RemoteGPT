@@ -566,7 +566,7 @@
     <string name="ui_restore_question">"Restaurar pregunta"</string>
 <string name="diagnostic_invalid_rpc">"La respuesta JSON-RPC remota no es válida"</string>
 <string name="diagnostic_output_withheld">"\n\nSe ocultó la salida de diagnóstico remota porque puede contener credenciales."</string>
-    <string name="ui_all_providers">Todos los proveedores</string>
+    <string name="ui_all_providers">Todos</string>
     <string name="ui_remote_providers">Proveedores remotos</string>
     <string name="ui_provider_management_unsupported">Este servidor no admite la configuración de proveedores.</string>
     <string name="ui_server_default_provider">Predeterminado del servidor · %1$s</string>
@@ -588,11 +588,12 @@
     <string name="ui_provider_required_field">Obligatorio</string>
     <string name="ui_provider_save_failed">El servidor no confirmó el guardado.</string>
     <string name="ui_provider_list_invalid">El servidor devolvió una lista de proveedores no válida.</string>
-    <string name="ui_choose_provider">Elegir el proveedor del nuevo chat</string>
+    <string name="ui_choose_provider">Elegir proveedor</string>
     <string name="ui_choose_provider_value">Elegir proveedor · %1$s</string>
-    <string name="ui_thread_provider_value">Proveedor de este chat · %1$s</string>
     <string name="ui_change_provider_new_chat">Nuevo chat con otro proveedor</string>
-    <string name="ui_provider_history_filter">Filtrar historial por proveedor</string>
-    <string name="ui_provider_history_filter_value">Filtro del historial · %1$s</string>
-    <string name="ui_provider_model">%1$s · %2$s</string>
+    <string name="ui_provider_history_filter">Filtrar</string>
+    <string name="ui_provider_history_filter_value">Filtrar · %1$s</string>
+    <string name="ui_model_status_with_provider">%1$s · %2$s</string>
+    <string name="ui_other_models">Otros modelos</string>
+    <string name="ui_edit_remote_providers">Editar proveedores</string>
 </resources>

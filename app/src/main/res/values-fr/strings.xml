@@ -566,7 +566,7 @@
     <string name="ui_restore_question">"Rouvrir la question"</string>
 <string name="diagnostic_invalid_rpc">"La réponse JSON-RPC distante est invalide"</string>
 <string name="diagnostic_output_withheld">"\n\nLa sortie de diagnostic distante est masquée car elle peut contenir des identifiants."</string>
-    <string name="ui_all_providers">Tous les fournisseurs</string>
+    <string name="ui_all_providers">Tous</string>
     <string name="ui_remote_providers">Fournisseurs distants</string>
     <string name="ui_provider_management_unsupported">Ce serveur ne permet pas de configurer les fournisseurs.</string>
     <string name="ui_server_default_provider">Par défaut sur le serveur · %1$s</string>
@@ -588,11 +588,12 @@
     <string name="ui_provider_required_field">Obligatoire</string>
     <string name="ui_provider_save_failed">Le serveur n’a pas confirmé l’enregistrement.</string>
     <string name="ui_provider_list_invalid">Le serveur a renvoyé une liste de fournisseurs non valide.</string>
-    <string name="ui_choose_provider">Choisir le fournisseur de la nouvelle conversation</string>
+    <string name="ui_choose_provider">Choisir un fournisseur</string>
     <string name="ui_choose_provider_value">Choisir un fournisseur · %1$s</string>
-    <string name="ui_thread_provider_value">Fournisseur de cette conversation · %1$s</string>
     <string name="ui_change_provider_new_chat">Nouvelle conversation avec un autre fournisseur</string>
-    <string name="ui_provider_history_filter">Filtrer l’historique par fournisseur</string>
-    <string name="ui_provider_history_filter_value">Filtre de l’historique · %1$s</string>
-    <string name="ui_provider_model">%1$s · %2$s</string>
+    <string name="ui_provider_history_filter">Filtrer</string>
+    <string name="ui_provider_history_filter_value">Filtrer · %1$s</string>
+    <string name="ui_model_status_with_provider">%1$s · %2$s</string>
+    <string name="ui_other_models">Autres modèles</string>
+    <string name="ui_edit_remote_providers">Modifier les fournisseurs</string>
 </resources>

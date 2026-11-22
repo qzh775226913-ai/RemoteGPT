@@ -560,7 +560,7 @@
     <string name="ui_restore_question">"Frage wiederherstellen"</string>
 <string name="diagnostic_invalid_rpc">"Die JSON-RPC-Antwort des Servers ist ungültig"</string>
 <string name="diagnostic_output_withheld">"\n\nDie Remote-Diagnoseausgabe wurde ausgeblendet, da sie Zugangsdaten enthalten kann."</string>
-    <string name="ui_all_providers">Alle Anbieter</string>
+    <string name="ui_all_providers">Alle</string>
     <string name="ui_remote_providers">Remote-Anbieter</string>
     <string name="ui_provider_management_unsupported">Dieser Server unterstützt keine Anbieterkonfiguration.</string>
     <string name="ui_server_default_provider">Serverstandard · %1$s</string>
@@ -582,11 +582,12 @@
     <string name="ui_provider_required_field">Erforderlich</string>
     <string name="ui_provider_save_failed">Der Server hat das Speichern nicht bestätigt.</string>
     <string name="ui_provider_list_invalid">Der Server hat eine ungültige Anbieterliste zurückgegeben.</string>
-    <string name="ui_choose_provider">Anbieter für den neuen Chat auswählen</string>
+    <string name="ui_choose_provider">Anbieter wählen</string>
     <string name="ui_choose_provider_value">Anbieter wählen · %1$s</string>
-    <string name="ui_thread_provider_value">Anbieter dieses Chats · %1$s</string>
     <string name="ui_change_provider_new_chat">Neuer Chat mit anderem Anbieter</string>
-    <string name="ui_provider_history_filter">Verlauf nach Anbieter filtern</string>
-    <string name="ui_provider_history_filter_value">Verlaufsfilter · %1$s</string>
-    <string name="ui_provider_model">%1$s · %2$s</string>
+    <string name="ui_provider_history_filter">Filter</string>
+    <string name="ui_provider_history_filter_value">Filter · %1$s</string>
+    <string name="ui_model_status_with_provider">%1$s · %2$s</string>
+    <string name="ui_other_models">Andere Modelle</string>
+    <string name="ui_edit_remote_providers">Anbieter bearbeiten</string>
 </resources>

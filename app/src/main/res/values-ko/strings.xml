@@ -554,7 +554,7 @@
     <string name="ui_restore_question">"질문 다시 열기"</string>
 <string name="diagnostic_invalid_rpc">"원격 JSON-RPC 응답이 올바르지 않습니다"</string>
 <string name="diagnostic_output_withheld">"\n\n인증 정보가 포함될 수 있어 원격 진단 출력을 숨겼습니다."</string>
-    <string name="ui_all_providers">모든 제공업체</string>
+    <string name="ui_all_providers">전체</string>
     <string name="ui_remote_providers">원격 제공업체</string>
     <string name="ui_provider_management_unsupported">이 서버는 제공업체 설정을 지원하지 않습니다.</string>
     <string name="ui_server_default_provider">서버 기본값 · %1$s</string>
@@ -576,11 +576,12 @@
     <string name="ui_provider_required_field">필수</string>
     <string name="ui_provider_save_failed">서버가 저장 결과를 확인하지 않았습니다.</string>
     <string name="ui_provider_list_invalid">서버가 잘못된 제공업체 목록을 반환했습니다.</string>
-    <string name="ui_choose_provider">새 대화 제공업체 선택</string>
+    <string name="ui_choose_provider">제공업체 선택</string>
     <string name="ui_choose_provider_value">제공업체 선택 · %1$s</string>
-    <string name="ui_thread_provider_value">이 대화의 제공업체 · %1$s</string>
     <string name="ui_change_provider_new_chat">다른 제공업체로 새 대화 시작</string>
-    <string name="ui_provider_history_filter">제공업체별 대화 기록 필터</string>
-    <string name="ui_provider_history_filter_value">대화 기록 필터 · %1$s</string>
-    <string name="ui_provider_model">%1$s · %2$s</string>
+    <string name="ui_provider_history_filter">필터</string>
+    <string name="ui_provider_history_filter_value">필터 · %1$s</string>
+    <string name="ui_model_status_with_provider">%1$s · %2$s</string>
+    <string name="ui_other_models">다른 모델</string>
+    <string name="ui_edit_remote_providers">제공업체 편집</string>
 </resources>

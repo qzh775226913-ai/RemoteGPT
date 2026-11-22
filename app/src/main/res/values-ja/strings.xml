@@ -554,7 +554,7 @@
     <string name="ui_restore_question">"質問を再表示"</string>
 <string name="diagnostic_invalid_rpc">"リモートの JSON-RPC 応答が無効です"</string>
 <string name="diagnostic_output_withheld">"\n\n認証情報が含まれる可能性があるため、リモート診断出力を非表示にしました。"</string>
-    <string name="ui_all_providers">すべてのプロバイダー</string>
+    <string name="ui_all_providers">すべて</string>
     <string name="ui_remote_providers">リモートプロバイダー</string>
     <string name="ui_provider_management_unsupported">このサーバーはプロバイダー設定に対応していません。</string>
     <string name="ui_server_default_provider">サーバー既定 · %1$s</string>
@@ -576,11 +576,12 @@
     <string name="ui_provider_required_field">必須</string>
     <string name="ui_provider_save_failed">サーバーから保存の確認がありませんでした。</string>
     <string name="ui_provider_list_invalid">サーバーから無効なプロバイダー一覧が返されました。</string>
-    <string name="ui_choose_provider">新規チャットのプロバイダーを選択</string>
+    <string name="ui_choose_provider">プロバイダーを選択</string>
     <string name="ui_choose_provider_value">プロバイダーを選択 · %1$s</string>
-    <string name="ui_thread_provider_value">このチャットのプロバイダー · %1$s</string>
     <string name="ui_change_provider_new_chat">別のプロバイダーで新規チャット</string>
-    <string name="ui_provider_history_filter">プロバイダーで履歴を絞り込む</string>
-    <string name="ui_provider_history_filter_value">履歴の絞り込み · %1$s</string>
-    <string name="ui_provider_model">%1$s · %2$s</string>
+    <string name="ui_provider_history_filter">絞り込み</string>
+    <string name="ui_provider_history_filter_value">絞り込み · %1$s</string>
+    <string name="ui_model_status_with_provider">%1$s · %2$s</string>
+    <string name="ui_other_models">その他のモデル</string>
+    <string name="ui_edit_remote_providers">プロバイダーを編集</string>
 </resources>

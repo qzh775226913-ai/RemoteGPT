@@ -1,6 +1,8 @@
 package app.remotessh;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.json.JSONArray;
@@ -91,6 +93,25 @@ final class ProviderCatalog {
   String name(String id) {
     Entry entry = entries.get(id);
     return entry == null ? id : entry.name;
+  }
+
+  String effectiveId(String id) { return id.isEmpty() ? defaultId : id; }
+
+  boolean isOpenAi(String id) {
+    Entry entry = entries.get(id);
+    return "openai".equals(id) || entry != null && "openai".equals(entry.type);
+  }
+
+  String openAiId() {
+    if (isOpenAi(defaultId)) return defaultId;
+    for (String id : entries.keySet()) if (isOpenAi(id)) return id;
+    return "";
+  }
+
+  List<String> otherIds() {
+    List<String> ids = new ArrayList<>();
+    for (String id : entries.keySet()) if (!isOpenAi(id)) ids.add(id);
+    return ids;
   }
 
   Models models(String id) { return catalogs.computeIfAbsent(id, key -> new Models()); }

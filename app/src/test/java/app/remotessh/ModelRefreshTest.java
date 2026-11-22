@@ -167,7 +167,9 @@ public class ModelRefreshTest {
   }
 
   @Test public void historyFilterUsesRemoteCursorAndDropsPreviousSelection() throws Exception {
-    app.threadDirectory.filterProvider("");
+    app.providers.supported = true;
+    app.threadDirectory.showProviderFilters();
+    app.threadDirectory.showProviderFilters();
     JSONObject all = request(0);
     assertEquals(0, all.getJSONObject("params").getJSONArray("modelProviders").length());
     app.threadDirectory.filterProvider("beta");

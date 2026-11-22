@@ -554,7 +554,7 @@
     <string name="ui_restore_question">"恢復提問"</string>
 <string name="diagnostic_invalid_rpc">"遠端 JSON-RPC 格式無效"</string>
 <string name="diagnostic_output_withheld">"\n\n為保護驗證資訊，已隱藏可能包含敏感內容的遠端診斷輸出。"</string>
-    <string name="ui_all_providers">所有服務商</string>
+    <string name="ui_all_providers">全部</string>
     <string name="ui_remote_providers">遠端服務商</string>
     <string name="ui_provider_management_unsupported">目前的伺服器不支援服務商設定。</string>
     <string name="ui_server_default_provider">伺服器預設 · %1$s</string>
@@ -576,11 +576,12 @@
     <string name="ui_provider_required_field">必填</string>
     <string name="ui_provider_save_failed">伺服器未確認儲存結果。</string>
     <string name="ui_provider_list_invalid">伺服器傳回的服務商清單格式有誤。</string>
-    <string name="ui_choose_provider">選擇新對話服務商</string>
+    <string name="ui_choose_provider">選擇服務商</string>
     <string name="ui_choose_provider_value">選擇服務商 · %1$s</string>
-    <string name="ui_thread_provider_value">此對話的服務商 · %1$s</string>
     <string name="ui_change_provider_new_chat">更換服務商並建立新對話</string>
-    <string name="ui_provider_history_filter">依服務商篩選歷史</string>
-    <string name="ui_provider_history_filter_value">歷史服務商篩選 · %1$s</string>
-    <string name="ui_provider_model">%1$s · %2$s</string>
+    <string name="ui_provider_history_filter">篩選</string>
+    <string name="ui_provider_history_filter_value">篩選 · %1$s</string>
+    <string name="ui_model_status_with_provider">%1$s · %2$s</string>
+    <string name="ui_other_models">其他模型</string>
+    <string name="ui_edit_remote_providers">編輯服務商</string>
 </resources>

@@ -144,6 +144,10 @@ final class DialogUi {
   }
 
   Dialog sheet(String heading, View content, boolean wide) {
+    return sheet(heading, content, wide, null);
+  }
+
+  Dialog sheet(String heading, View content, boolean wide, View headerAction) {
     Dialog dialog = new Dialog(activity);
     LinearLayout shell = column();
     shell.setBackground(rounded(bg, 24));
@@ -153,6 +157,7 @@ final class DialogUi {
     h.setTypeface(null, Typeface.BOLD);
     h.setPadding(dp(16), dp(14), dp(8), dp(14));
     top.addView(h, new LinearLayout.LayoutParams(0, -2, 1));
+    if (headerAction != null) top.addView(headerAction, new LinearLayout.LayoutParams(-2, -2));
     top.addView(
         icon("close", UiText.get(R.string.ui_close), dialog::dismiss), new LinearLayout.LayoutParams(dp(48), dp(48)));
     shell.addView(top);

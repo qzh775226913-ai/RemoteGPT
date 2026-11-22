@@ -10,6 +10,11 @@ final class ThreadDirectory {
   String providerFilter; // null follows the server default; empty queries all providers.
   ThreadDirectory(RemoteApp app) { this.app = app; }
 
+  void showProviderFilters() {
+    if (app.providers.supported && (providerFilter == null
+        || (!providerFilter.isEmpty() && !app.providers.entries.containsKey(providerFilter)))) filterProvider("");
+  }
+
   void invalidate() {
     listRevision++;
     app.nextCursor = "";
