@@ -30,9 +30,9 @@ final class RemoteBrowser {
   private final RemoteApp app;
   private final RemoteScreens ui;
   private final ProviderSettingsDialog providerSettings;
+  private final ProviderHistoryFilter providerFilter;
   private final Actions actions;
   private final Dialog dialog;
-  private Dialog providerDialog;
   private final LinearLayout list, hosts;
   private final TextView heading, subtitle, primary;
   private final EditText search;
@@ -48,13 +48,14 @@ final class RemoteBrowser {
     remoteSearch = () -> { if (app.connected && isShowing()) app.refreshThreads(false); };
     this.ui = new RemoteScreens(activity, dark);
     providerSettings = new ProviderSettingsDialog(app, ui);
+    providerFilter = new ProviderHistoryFilter(app, ui, this::isShowing);
     this.actions = actions;
     LinearLayout root = ui.column();
     root.setContentDescription(UiText.get(R.string.ui_remote_project_list));
     dialog = ui.window(root);
     dialog.setOnDismissListener(ignored -> {
       providerSettings.dismiss();
-      if (providerDialog != null) providerDialog.dismiss();
+      providerFilter.dismiss();
     });
     LinearLayout header = ui.row();
     header.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(16));
@@ -196,7 +197,7 @@ final class RemoteBrowser {
 
   void dismiss() {
     search.removeCallbacks(remoteSearch);
-    if (providerDialog != null) providerDialog.dismiss();
+    providerFilter.dismiss();
     dialog.dismiss();
   }
 
@@ -285,30 +286,28 @@ final class RemoteBrowser {
         .contains(search.getText().toString().trim().toLowerCase(Locale.ROOT));
   }
 
-  private void section(String title) {
+  private void section(String title, boolean showFilter) {
     TextView label = ui.text(title, 21);
-    label.setPadding(0, ui.dp(12), 0, ui.dp(16));
-    list.addView(label);
+    label.setPadding(0, ui.dp(12), 0, ui.dp(12));
+    LinearLayout row = ui.row();
+    row.addView(label);
+    if (showFilter) providerFilter.appendTo(row);
+    list.addView(row);
   }
 
   private void refreshList() {
     list.removeAllViews();
     List<JSONObject> visible = new ArrayList<>();
-    if (app.connected && app.profile != null && filter.equals(app.profile.id)) {
+    boolean activeProfile = app.connected && app.profile != null && filter.equals(app.profile.id);
+    if (activeProfile) {
       for (int i=0;i<app.threads.length();i++) {
         JSONObject thread=app.threads.optJSONObject(i);
         if(thread!=null)visible.add(thread);
       }
-      if (app.providers.supported) {
-        String selected = app.threadDirectory.providerFilter;
-        String label = selected == null || selected.isEmpty() ? UiText.get(R.string.ui_all_providers)
-            : app.providers.name(selected);
-        list.addView(ui.button(UiText.get(R.string.ui_provider_history_filter_value, label), false, this::showProviderFilter));
-      }
       visible.sort((a,b)->Boolean.compare(app.threadDirectory.pinned(b.optString("id")),
           app.threadDirectory.pinned(a.optString("id"))));
     }
-    section(UiText.get(R.string.ui_project_273));
+    section(UiText.get(R.string.ui_project_273), activeProfile && app.providers.supported);
     int projectCount=0;
     for(Profile profile:app.vault.profiles) {
       if(!filter.equals(profile.id))continue;
@@ -343,7 +342,7 @@ final class RemoteBrowser {
       note.setTextColor(ui.muted);note.setPadding(0,0,0,ui.dp(12));list.addView(note);
       list.addView(ui.button(UiText.get(R.string.ui_choose_path_new_project),false,actions::directories));
     }
-    section(UiText.get(R.string.ui_recent));
+    section(UiText.get(R.string.ui_recent), false);
     int recent=0;
     for(JSONObject thread:visible)if(matches(threadName(thread))) {addThreadRow(thread,false);recent++;}
     if(recent==0) {
@@ -355,19 +354,6 @@ final class RemoteBrowser {
       list.addView(ui.button(UiText.get(R.string.ui_load_more),false,()->app.refreshThreads(true)));
     if(!app.connected && app.vault.profiles.isEmpty())
       list.addView(ui.button(UiText.get(R.string.ui_add_ssh_connection_211),true,actions::add));
-  }
-
-  private void showProviderFilter() {
-    List<String> ids = new ArrayList<>(app.providers.entries.keySet());
-    ids.add(0, "");
-    String[] labels = ids.stream().map(id -> id.isEmpty() ? UiText.get(R.string.ui_all_providers)
-        : app.providers.name(id)).toArray(String[]::new);
-    int generation = app.connectionGeneration();
-    providerDialog = new AlertDialog.Builder(ui.activity).setTitle(UiText.get(R.string.ui_provider_history_filter))
-        .setSingleChoiceItems(labels, ids.indexOf(app.threadDirectory.providerFilter), (dialog, which) -> {
-          dialog.dismiss();
-          if (isShowing() && generation == app.connectionGeneration()) app.threadDirectory.filterProvider(ids.get(which));
-        }).show();
   }
 
   private String threadName(JSONObject thread) {

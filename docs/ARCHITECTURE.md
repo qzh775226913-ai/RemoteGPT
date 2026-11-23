@@ -19,7 +19,7 @@
 | 连接诊断 | `ConnectionPreflight` 生成有界无凭据探测、检查公开账户状态；`ConnectionFailure` 分类原始失败；`DiagnosticText` 保留客户端诊断的显示来源；`ConnectionSetupUi` 拥有关闭持久模式的确认窗口 |
 | 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ProviderCatalog` 持有原生服务商摘要、局部写入和分目录。 `ProviderSettingsDialog` 按远端能力编辑字段并拥有窗口与监听器；`ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
 | 独立窗口 | `ProfileEditor` 拥有连接草稿和私钥导入；`ModelPicker`／`PermissionPicker` 拥有各自窗口与监听器；`DialogUi` 提供统一窗口、点击反馈和有界说明区 |
-| 导航与上下文 | `RemoteBrowser`／`DirectoryPicker`／`RemoteScreens` 组合导航；`ConversationHub`、`CapabilityDirectoryDialog`、`McpServerDetail` 拥有详情与只读能力查询；`ContextUsage` 经会话快照隔离，`ContextCompactionController` 管理待发压缩，`ContextMenuPanel` 拥有确认窗口 |
+| 导航与上下文 | `RemoteBrowser`／`DirectoryPicker`／`RemoteScreens` 组合导航。`ProviderHistoryFilter` 负责项目标题行上的筛选状态和选项窗口。`ConversationHub`、`CapabilityDirectoryDialog`、`McpServerDetail` 拥有详情与只读能力查询。`ContextUsage` 经会话快照隔离，`ContextCompactionController` 管理待发压缩，`ContextMenuPanel` 拥有确认窗口 |
 | 输入区与滚动 | `ConversationChromeController` 协调顶部与输入区目标。HeaderMotion／FooterMotion 负责动画与留白，HeaderOverlay／ConversationOverlayLayout 管理覆盖层及接续入口。ConversationGlass／ComposerButtonGlass 负责采样和模糊，ComposerSurface 提供回退。ConversationScrollView／EmbeddedHorizontalScrollView 协调跟随与手势，ComposerRenderCache 复用不变的控件。 |
 | 结构化问题 | `QuestionForm` 显示表单并过滤秘密快照；`QuestionBubbleController` 拥有窗口、作用域校验和输入框定位；`QuestionBubbleMotion` 拥有有界动画快照并释放 |
 | 正文、公式与表格 | `MessageBodyView` 拆分代码／正文；`Markdown`、`MathMarkup`、`TableMarkup` 解析；`MathRenderer` 在有界独立 worker 排版，`MathContentView` 管理异步 generation；`TableContentView` 复用单元格与整表横向滚动；`MathDrawable`／`MathGlyphs` 隔离引擎绘制与字体兼容 |

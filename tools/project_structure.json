@@ -85,6 +85,7 @@
       "ToolInlineDetailView",
       "CompactSummaryTextView",
       "RemoteBrowser",
+      "ProviderHistoryFilter",
       "DirectoryPicker",
       "RemoteScreens",
       "QuestionForm",
