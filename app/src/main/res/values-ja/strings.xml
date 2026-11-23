@@ -454,7 +454,8 @@
     <string name="ui_invalid_project_name">"プロジェクト名は空にできません。/ を含む名前や .、.. は使用できません"</string>
     <string name="ui_connect_before_attachment">"先にサーバーに接続してください"</string>
     <string name="ui_wait_before_attachment">"会話の再開またはメッセージの送信中です。添付ファイルの追加はしばらくお待ちください"</string>
-    <string name="diagnostic_open_history">"会話履歴を開く"</string>
+    <string name="diagnostic_resume_conversation">"会話を再開"</string>
+    <string name="diagnostic_writer_conflict">"会話は書き込みロック中 · "</string>
     <string name="diagnostic_read_history">"会話履歴を読み取る"</string>
     <string name="diagnostic_load_conversations">"会話をロードする"</string>
     <string name="diagnostic_create_conversation">"会話を作成する"</string>
@@ -471,7 +472,7 @@
     <string name="diagnostic_thread">"\nスレッド: "</string>
     <string name="diagnostic_path">"\nパス: "</string>
     <string name="diagnostic_server_details">"\nサーバーの詳細: "</string>
-    <string name="diagnostic_writer_guidance">"\n\nサーバーは、別のクライアントがまだこの会話への書き込みアクセスを保持していることを報告します。これは、必ずしもタスクが実行中であることを意味するわけではありません。読み取り専用の履歴が試行されます。 Codex または tmux プロセスは、SSH ターミナルが閉じられた後も残る場合があります。元の Codex セッションを終了してからここで再開するか、再接続して再開してこのアプリの接続を更新します。それでも失敗する場合は、診断をコピーしてリモート ライターを調査します。"</string>
+    <string name="diagnostic_writer_guidance">"\n\nアプリは履歴を読み取り専用で表示しようとします。会話が待機中でも、元の Codex プロセスが書き込み権限を保持することがあります。元のセッションでタスクの完了を確認し、Codex を終了してから「再開」をタップしてください。SSH ウィンドウを閉じても tmux セッションは動作し続ける場合があります。"</string>
     <string name="diagnostic_resume_guidance">"\n\nこの会話は保存されています。リストを更新して再試行するか、同じプロジェクトで新しい会話を開始してください。"</string>
     <string name="diagnostic_main_thread">"接続の初期化に失敗しました: ネットワーク操作がメインスレッドで実行されました (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"接続に失敗しました・ "</string>

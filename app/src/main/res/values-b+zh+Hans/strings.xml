@@ -454,7 +454,8 @@
     <string name="ui_invalid_project_name">"项目名称不能为空，且不能包含 / 或使用 .、.."</string>
     <string name="ui_connect_before_attachment">"请先连接服务器"</string>
     <string name="ui_wait_before_attachment">"正在接续或提交消息，请稍候再添加附件"</string>
-    <string name="diagnostic_open_history">"打开历史对话"</string>
+    <string name="diagnostic_resume_conversation">"接续对话"</string>
+    <string name="diagnostic_writer_conflict">"对话写入被占用 · "</string>
     <string name="diagnostic_read_history">"读取对话历史"</string>
     <string name="diagnostic_load_conversations">"加载对话列表"</string>
     <string name="diagnostic_create_conversation">"创建对话"</string>
@@ -471,7 +472,7 @@
     <string name="diagnostic_thread">"\n线程："</string>
     <string name="diagnostic_path">"\n路径："</string>
     <string name="diagnostic_server_details">"\n服务器详情："</string>
-    <string name="diagnostic_writer_guidance">"\n\n服务器报告此线程仍有写入占用，这不等于正在生成。将尝试只读查看历史。关闭 SSH 终端后，远端 Codex / tmux 进程仍可能保留；退出原 Codex 会话后点击接续，或重连并接续以刷新本 App 连接。若仍失败，请复制诊断排查远端占用。"</string>
+    <string name="diagnostic_writer_guidance">"\n\nApp 会尝试以只读方式显示历史。即使对话空闲，原 Codex 进程仍可能持有写入权。请在原会话确认任务已完成，正常退出 Codex，再点接续。仅关闭 SSH 窗口可能会保留 tmux 中的会话。"</string>
     <string name="diagnostic_resume_guidance">"\n\n当前对话已保留。可以刷新列表后重试，或在同一项目新建对话。"</string>
     <string name="diagnostic_main_thread">"连接初始化失败：网络操作运行在主线程（NetworkOnMainThreadException）"</string>
     <string name="diagnostic_connection_failed">"连接失败 · "</string>

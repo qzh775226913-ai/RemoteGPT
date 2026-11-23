@@ -454,7 +454,8 @@
     <string name="ui_invalid_project_name">"專案名稱不能為空白、包含 / 或使用 .、.."</string>
     <string name="ui_connect_before_attachment">"請先連線至伺服器"</string>
     <string name="ui_wait_before_attachment">"正在接續或提交訊息，請稍後再新增附件"</string>
-    <string name="diagnostic_open_history">"開啟對話歷史記錄"</string>
+    <string name="diagnostic_resume_conversation">"接續對話"</string>
+    <string name="diagnostic_writer_conflict">"對話寫入權被占用 · "</string>
     <string name="diagnostic_read_history">"讀取對話歷史記錄"</string>
     <string name="diagnostic_load_conversations">"載入對話"</string>
     <string name="diagnostic_create_conversation">"創建對話"</string>
@@ -471,7 +472,7 @@
     <string name="diagnostic_thread">"\n主題： "</string>
     <string name="diagnostic_path">"\n路徑： "</string>
     <string name="diagnostic_server_details">"\n伺服器詳細資料： "</string>
-    <string name="diagnostic_writer_guidance">"\n\n伺服器報告另一個客戶端仍然擁有對此會話的寫入存取權限；這並不一定意味著任務正在運行。將嘗試只讀歷史記錄。 Codex 或 tmux 進程在其 SSH 終端關閉後可能仍然存在。退出原始 Codex 會話，然後在此處恢復，或重新連接並恢復以刷新此應用程式的連線。如果仍然失敗，請複製診斷資訊以調查遠端寫入器。"</string>
+    <string name="diagnostic_writer_guidance">"\n\nApp 會嘗試以唯讀方式顯示歷史記錄。即使對話閒置，原 Codex 程序仍可能持有寫入權。請在原工作階段確認任務已完成，正常退出 Codex，再點選接續。關閉 SSH 視窗後，tmux 中的工作階段可能仍在執行。"</string>
     <string name="diagnostic_resume_guidance">"\n\n這段對話已被保留。刷新清單並重試，或在同一專案中開始新對話。"</string>
     <string name="diagnostic_main_thread">"連線初始化失敗：網路操作在主執行緒上執行（NetworkOnMainThreadException）"</string>
     <string name="diagnostic_connection_failed">"連線失敗· "</string>

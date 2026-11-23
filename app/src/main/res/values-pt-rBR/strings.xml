@@ -466,7 +466,8 @@
     <string name="ui_invalid_project_name">"O nome não pode estar vazio, conter / nem ser . ou .."</string>
     <string name="ui_connect_before_attachment">"Conecte-se ao servidor primeiro"</string>
     <string name="ui_wait_before_attachment">"Retomando ou enviando uma mensagem. Aguarde antes de adicionar anexos."</string>
-    <string name="diagnostic_open_history">"Abrir histórico de conversa"</string>
+    <string name="diagnostic_resume_conversation">"Retomar conversa"</string>
+    <string name="diagnostic_writer_conflict">"A conversa está bloqueada para gravação · "</string>
     <string name="diagnostic_read_history">"Ler histórico de conversa"</string>
     <string name="diagnostic_load_conversations">"Carregar conversas"</string>
     <string name="diagnostic_create_conversation">"Criar conversa"</string>
@@ -483,7 +484,7 @@
     <string name="diagnostic_thread">"\nTópico: "</string>
     <string name="diagnostic_path">"\nCaminho: "</string>
     <string name="diagnostic_server_details">"\nDetalhes do servidor: "</string>
-    <string name="diagnostic_writer_guidance">"\n\nO servidor informa que outro cliente ainda possui acesso de gravação a esta conversa; isso não significa necessariamente que uma tarefa esteja em execução. O histórico somente leitura será tentado. Um processo Codex ou tmux pode permanecer após o fechamento do terminal SSH. Saia da sessão original do Codex e retome aqui ou reconecte e retome para atualizar a conexão deste aplicativo. Se ainda falhar, copie o diagnóstico para investigar o gravador remoto."</string>
+    <string name="diagnostic_writer_guidance">"\n\nO app tentará exibir o histórico no modo somente leitura. O processo original do Codex pode manter o acesso de gravação mesmo com a conversa inativa. Verifique se a tarefa terminou, saia dessa sessão do Codex e toque em Retomar. Uma sessão do tmux pode continuar em execução após fechar a janela SSH."</string>
     <string name="diagnostic_resume_guidance">"\n\nEsta conversa foi mantida. Atualize a lista e tente novamente ou inicie uma nova conversa no mesmo projeto."</string>
     <string name="diagnostic_main_thread">"Falha na inicialização da conexão: uma operação de rede foi executada no thread principal (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Conexão falhou · "</string>

@@ -472,7 +472,8 @@
     <string name="ui_invalid_project_name">"Имя проекта не может быть пустым, содержать / или быть . либо .."</string>
     <string name="ui_connect_before_attachment">"Сначала подключитесь к серверу"</string>
     <string name="ui_wait_before_attachment">"Выполняется возобновление или отправка сообщения. Подождите перед добавлением вложений."</string>
-    <string name="diagnostic_open_history">"Открыть историю разговоров"</string>
+    <string name="diagnostic_resume_conversation">"Возобновить диалог"</string>
+    <string name="diagnostic_writer_conflict">"Диалог заблокирован для записи · "</string>
     <string name="diagnostic_read_history">"Чтение истории разговоров"</string>
     <string name="diagnostic_load_conversations">"Загрузка разговоров"</string>
     <string name="diagnostic_create_conversation">"Создать разговор"</string>
@@ -489,7 +490,7 @@
     <string name="diagnostic_thread">"\nТема: "</string>
     <string name="diagnostic_path">"\nПуть: "</string>
     <string name="diagnostic_server_details">"\nИнформация о сервере: "</string>
-    <string name="diagnostic_writer_guidance">"\n\nСервер сообщает, что другой клиент все еще имеет доступ на запись к этому диалогу; это не обязательно означает, что задача выполняется. Будет предпринята попытка использования истории только для чтения. Процесс Codex или tmux может остаться после закрытия его терминала SSH. Выйдите из исходного сеанса Кодекса, затем возобновите его здесь или повторно подключитесь и возобновите сеанс, чтобы обновить соединение этого приложения. Если это по-прежнему не удается, скопируйте диагностику, чтобы исследовать удаленный модуль записи."</string>
+    <string name="diagnostic_writer_guidance">"\n\nПриложение попробует показать историю в режиме чтения. Исходный процесс Codex может сохранять право записи даже в неактивном диалоге. Убедитесь, что задача завершена, выйдите из этого сеанса Codex и нажмите «Возобновить». Сеанс tmux может продолжаться после закрытия окна SSH."</string>
     <string name="diagnostic_resume_guidance">"\n\nЭтот разговор сохранен. Обновите список и повторите попытку или начните новый разговор в том же проекте."</string>
     <string name="diagnostic_main_thread">"Не удалось инициализировать соединение: сетевая операция выполнялась в основном потоке (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Соединение не удалось · "</string>

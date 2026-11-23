@@ -470,7 +470,8 @@
     <string name="reasoning_effort_maximum" translatable="false">Max</string>
     <string name="reasoning_effort_ultra" translatable="false">Ultra</string>
     <string name="service_tier_standard" translatable="false">Standard</string>
-    <string name="diagnostic_open_history">"Open conversation history"</string>
+    <string name="diagnostic_resume_conversation">"Resume conversation"</string>
+    <string name="diagnostic_writer_conflict">"Conversation is locked for writing · "</string>
     <string name="diagnostic_read_history">"Read conversation history"</string>
     <string name="diagnostic_load_conversations">"Load conversations"</string>
     <string name="diagnostic_create_conversation">"Create conversation"</string>
@@ -487,7 +488,7 @@
     <string name="diagnostic_thread">"\nThread: "</string>
     <string name="diagnostic_path">"\nPath: "</string>
     <string name="diagnostic_server_details">"\nServer details: "</string>
-    <string name="diagnostic_writer_guidance">"\n\nThe server reports that another client still holds write access to this conversation; this does not necessarily mean a task is running. Read-only history will be attempted. A Codex or tmux process may remain after its SSH terminal closes. Exit the original Codex session, then resume here, or reconnect and resume to refresh this app\'s connection. If it still fails, copy the diagnostics to investigate the remote writer."</string>
+    <string name="diagnostic_writer_guidance">"\n\nThe app will try to show the history in read-only mode. The original Codex process can hold write access even while the conversation is idle. Check that its task has finished, exit that Codex session, then tap Resume. Closing the SSH window can leave a tmux session running."</string>
     <string name="diagnostic_resume_guidance">"\n\nThis conversation has been kept. Refresh the list and retry, or start a new conversation in the same project."</string>
     <string name="diagnostic_main_thread">"Connection initialization failed: a network operation ran on the main thread (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Connection failed · "</string>

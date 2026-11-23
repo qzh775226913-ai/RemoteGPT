@@ -466,7 +466,8 @@
     <string name="ui_invalid_project_name">"El nombre no puede estar vacío, contener / ni ser . o .."</string>
     <string name="ui_connect_before_attachment">"Conéctate al servidor primero"</string>
     <string name="ui_wait_before_attachment">"Se está reanudando o enviando un mensaje. Espera antes de añadir archivos adjuntos."</string>
-    <string name="diagnostic_open_history">"Abrir historial de conversaciones"</string>
+    <string name="diagnostic_resume_conversation">"Reanudar conversación"</string>
+    <string name="diagnostic_writer_conflict">"La conversación está bloqueada para escritura · "</string>
     <string name="diagnostic_read_history">"Leer el historial de conversaciones"</string>
     <string name="diagnostic_load_conversations">"Cargar conversaciones"</string>
     <string name="diagnostic_create_conversation">"Crear conversación"</string>
@@ -483,7 +484,7 @@
     <string name="diagnostic_thread">"\nSubproceso: "</string>
     <string name="diagnostic_path">"\nRuta: "</string>
     <string name="diagnostic_server_details">"\nDetalles del servidor: "</string>
-    <string name="diagnostic_writer_guidance">"\n\nEl servidor informa que otro cliente todavía tiene acceso de escritura a esta conversación; Esto no significa necesariamente que se esté ejecutando una tarea. Se intentará el historial de solo lectura. Un proceso Codex o tmux puede permanecer después de que se cierre su terminal SSH. Salga de la sesión original del Codex, luego reanude aquí o vuelva a conectarse y reanude para actualizar la conexión de esta aplicación. Si aún falla, copie los diagnósticos para investigar el escritor remoto."</string>
+    <string name="diagnostic_writer_guidance">"\n\nLa aplicación intentará mostrar el historial en modo de solo lectura. El proceso original de Codex puede conservar el acceso de escritura aunque la conversación esté inactiva. Comprueba que la tarea haya terminado, sal de esa sesión de Codex y toca Reanudar. Una sesión de tmux puede seguir activa tras cerrar la ventana de SSH."</string>
     <string name="diagnostic_resume_guidance">"\n\nEsta conversación se ha mantenido. Actualiza la lista y vuelve a intentarlo, o inicia una nueva conversación en el mismo proyecto."</string>
     <string name="diagnostic_main_thread">"Falló la inicialización de la conexión: se ejecutó una operación de red en el hilo principal (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Conexión fallida · "</string>

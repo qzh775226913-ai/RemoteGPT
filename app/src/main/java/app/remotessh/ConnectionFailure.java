@@ -9,12 +9,20 @@ final class ConnectionFailure {
     return e;
   }
 
+  static boolean isWriterConflict(Throwable failure) {
+    Throwable cause = unwrap(failure);
+    if (!(cause instanceof RpcException)) return false;
+    RpcException error = (RpcException) cause;
+    return "thread/resume".equals(error.method) && error.code == -32600
+        && error.getMessage().toLowerCase(java.util.Locale.ROOT).contains("already has an active writer");
+  }
+
   static String operation(String method) { return operation(method, false); }
 
   static String operation(String method, boolean localized) {
     switch (method) {
       case "thread/resume":
-        return DiagnosticText.text(localized, R.string.diagnostic_open_history, "打开历史对话");
+        return DiagnosticText.text(localized, R.string.diagnostic_resume_conversation, "接续对话");
       case "thread/read":
         return DiagnosticText.text(localized, R.string.diagnostic_read_history, "读取对话历史");
       case "thread/list":
@@ -54,10 +62,11 @@ final class ConnectionFailure {
                         : e.getMessage() != null && e.getMessage().contains("超时")
                             ? "RPC_TIMEOUT"
                             : "CLIENT_" + e.getClass().getSimpleName();
-    String result =
-        operation(method, localized)
-            + DiagnosticText.text(localized, R.string.diagnostic_failed, "失败 · ")
-            + code
+    boolean writerConflict = isWriterConflict(e);
+    String headline = writerConflict
+        ? DiagnosticText.text(localized, R.string.diagnostic_writer_conflict, "对话写入被占用 · ")
+        : operation(method, localized) + DiagnosticText.text(localized, R.string.diagnostic_failed, "失败 · ");
+    String result = headline + code
             + DiagnosticText.text(localized, R.string.diagnostic_operation, "\n\n操作：")
             + operation(method, localized)
             + (localized ? " (" : "（")
@@ -72,9 +81,9 @@ final class ConnectionFailure {
       Object data = ((RpcException) e).data;
       if (data != null && data != org.json.JSONObject.NULL) result += DiagnosticText.text(localized, R.string.diagnostic_server_details, "\n服务器详情：") + data;
     }
-    if (RemoteApp.isWriterConflict(e))
+    if (writerConflict)
       result +=
-          DiagnosticText.text(localized, R.string.diagnostic_writer_guidance, "\n\n服务器报告此线程仍有写入占用，这不等于正在生成。将尝试只读查看历史。关闭 SSH 终端后，远端 Codex / tmux 进程仍可能保留；退出原 Codex 会话后点击接续，或重连并接续以刷新本 App 连接。若仍失败，请复制诊断排查远端占用。");
+          DiagnosticText.text(localized, R.string.diagnostic_writer_guidance, "\n\nApp 会尝试以只读方式显示历史。即使对话空闲，原 Codex 进程仍可能持有写入权。请在原会话确认任务已完成，正常退出 Codex，再点接续。仅关闭 SSH 窗口可能会保留 tmux 中的会话。");
     else if (method.equals("thread/resume")) result += DiagnosticText.text(localized, R.string.diagnostic_resume_guidance, "\n\n当前对话已保留。可以刷新列表后重试，或在同一项目新建对话。");
     return result;
   }

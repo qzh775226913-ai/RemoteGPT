@@ -42,6 +42,7 @@ public final class RemoteApp extends Application {
   QuestionUiState questionUi = new QuestionUiState();
   public String threadCwd = "";
   private String reconnectThread = "", resumeDraftThread = "";
+  private boolean resumeAfterReconnect;
   public String threadTitle = "", historyProject = "", historySearch = "", lastError = "";
   private String observedError = "";
   final Set<String> loadedThreads = new HashSet<>();
@@ -90,7 +91,7 @@ public final class RemoteApp extends Application {
   private final Runnable reconnectTask = () -> {
     if (!foreground || !retryEligible || connected || connecting || profile == null || retryAttempts >= 3) return;
     int attempt = retryAttempts + 1;
-    reconnectAndResume();
+    reconnect(false);
     retryAttempts = attempt;
   };
 
@@ -192,21 +193,19 @@ public final class RemoteApp extends Application {
       return;
     }
     String id = restoreQueue.removeFirst(); restoringThread=id; loadingThread=id;loadingResuming=false;loadingStage="正在检查对话状态…";
+    boolean resume = resumeAfterReconnect;
+    resumeAfterReconnect = false;
     inConversation(id, () -> {
+      if (resume) { requestResume(id); return; }
       busy=true;changed();
       request("thread/read", Json.obj("threadId", id, "includeTurns", false), snapshot -> {
         if (Json.object(Json.object(snapshot, "thread"), "status").optString("type").equals("active")) {
-          loadingResuming=true;loadingStage="正在接续对话…";changed();
-          request("thread/resume", Json.obj("threadId", id), r -> {
-            applyThread(r, id, false);
-            if (!r.optBoolean("remoteReplay")) { restoringThread=""; main.post(this::restoreNext); }
-          });
+          requestResume(id);
         } else {
           loadingStage="正在获取对话历史…";changed();
           request("thread/read",Json.obj("threadId",id,"includeTurns",true),history->{
-            applyThread(history,id,true);restoringThread="";
+            applyThread(history,id,true);
             request("thread/unsubscribe", Json.obj("threadId", id), ignored -> {});
-            main.post(this::restoreNext);
           });
         }
       });
@@ -519,6 +518,7 @@ public final class RemoteApp extends Application {
     serviceTier = ""; inheritedServiceTier = ""; effectiveServiceTier = ""; effectiveModel = "";
     inheritedTierKnown = false; tierOverrideApplied = false; serviceTierProtocol = false;
     modelSettings = new ModelSettings();
+    draftText = unsentText = "";
     draftImages.clear();
     draftFiles.clear();
     draftImagePreviews.clear();
@@ -688,7 +688,10 @@ public final class RemoteApp extends Application {
                       remoteSessionFolder = session.optString("sessionFolder");
                       restoreSession(session, resumeId);
                     });
-                  } else if (!resumeId.isEmpty()) viewConversation(resumeId);
+                  } else if (!resumeId.isEmpty()) {
+                    if (resumeAfterReconnect) resume(resumeId); else viewConversation(resumeId);
+                    resumeAfterReconnect = false;
+                  }
                   refreshModels();
                   providers.discover();
                   refreshModelSettings();
@@ -1009,6 +1012,7 @@ public final class RemoteApp extends Application {
     remoteRunning = false;
     reconnectThread = "";
     resumeDraftThread = "";
+    resumeAfterReconnect = false;
     loadedThreads.clear();
     usage.clear();
     attaching = false; attachingFiles = false;
@@ -1103,13 +1107,19 @@ public final class RemoteApp extends Application {
                                   drainQueuedMessage();
                                   return; // A rejected steer does not stop the active turn.
                                 }
-                                reportFailure(method, params, e);
+                                if (ConnectionFailure.isWriterConflict(e)) {
+                                  readOnly = true;
+                                  loadedThreads.remove(requestThread);
+                                  if (requestThread.equals(loadingThread)) {
+                                    loadingResuming = false;
+                                    loadingStage = "正在获取对话历史…";
+                                  }
+                                  reportFailure(method, params, e);
+                                  readThread(requestThread);
+                                  return;
+                                }
                                 if (method.equals("initialize")) {
                                   failConnection(e, transport);
-                                  return;
-                                } else if (method.equals("thread/resume") && isWriterConflict(e)) {
-                                  if(params.optString("threadId").equals(loadingThread)){loadingResuming=false;loadingStage="正在获取对话历史…";changed();}
-                                  readThread(params.optString("threadId"));
                                   return;
                                 } else if (method.startsWith("turn/")
                                     || method.equals("thread/start")
@@ -1118,16 +1128,16 @@ public final class RemoteApp extends Application {
                                   busy = false;
                                   stopping = false;
                                 }
-                                changed();
+                                if ((method.equals("thread/resume") || method.equals("thread/read"))
+                                    && !requestThread.isEmpty() && (requestThread.equals(loadingThread) || requestThread.equals(restoringThread))) {
+                                  if (requestThread.equals(loadingThread)) { loadingThread=""; loadingResuming=false; }
+                                  if (requestThread.equals(restoringThread)) restoringThread="";
+                                  main.post(this::restoreNext);
+                                }
+                                reportFailure(method, params, e);
                               } else success.accept(r);
                               };
                               if (threadRequest) inConversation(requestThread, completion); else completion.run();
-                              if (threadRequest && e != null && requestThread.equals(loadingThread) && !isWriterConflict(e)) {
-                                loadingThread="";loadingResuming=false; main.post(this::restoreNext);
-                              }
-                              if (threadRequest && e != null && requestThread.equals(restoringThread) && !isWriterConflict(e)) {
-                                restoringThread=""; main.post(this::restoreNext);
-                              }
                               } finally {preparedThread=previous;}
                             });
                     }));
@@ -1150,20 +1160,25 @@ public final class RemoteApp extends Application {
     return !threadId.isEmpty() ? threadCwd : profile == null ? "" : profile.cwd;
   }
 
-  public void reconnectAndResume() {
+  public void reconnectAndResume() { reconnect(true); }
+
+  private void reconnect(boolean resume) {
     if (profile == null || connecting || attaching || busy) return;
     String id = threadId.isEmpty() ? profile.lastThread : threadId;
-    String draft = unsentText;
+    String draft = unsentText, text = draftText;
     List<String> images = new ArrayList<>(draftImages);
     List<FileAttachment> files = new ArrayList<>(draftFiles);
     Map<String, android.graphics.Bitmap> previews = new HashMap<>(draftImagePreviews);
     connect(profile);
     reconnectThread = id;
-    resumeDraftThread = id;
+    resumeAfterReconnect = resume && !id.isEmpty();
+    conversationStore.select(id);
     unsentText = draft;
+    draftText = text;
     draftImages.addAll(images);
     draftFiles.addAll(files);
     draftImagePreviews.putAll(previews);
+    changed();
   }
 
   private void releaseThread(String id) {
@@ -1205,16 +1220,13 @@ public final class RemoteApp extends Application {
     boolean cached = conversationStore.contains(id) && loadedThreads.contains(id);
     select(id);
     if (cached) { changed(); return; }
-    error=""; busy=true; loadingThread=id; loadingResuming=true;loadingStage="正在接续对话…";changed();
-    request("thread/resume", Json.obj("threadId", id), r -> applyThread(r, id, false));
+    loadingThread = id;
+    requestResume(id);
   }
 
-  static boolean isWriterConflict(Throwable error) {
-    Throwable cause = ConnectionFailure.unwrap(error);
-    return cause instanceof RpcException
-        && ((RpcException) cause).code == -32600
-        && cause.getMessage() != null
-        && cause.getMessage().toLowerCase(Locale.ROOT).contains("already has an active writer");
+  private void requestResume(String id) {
+    error = ""; busy = true; loadingResuming = true; loadingStage = "正在接续对话…"; changed();
+    request("thread/resume", Json.obj("threadId", id), r -> applyThread(r, id, false));
   }
 
   private void readThread(String id) {

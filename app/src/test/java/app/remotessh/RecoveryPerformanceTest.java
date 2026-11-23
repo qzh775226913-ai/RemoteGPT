@@ -27,6 +27,11 @@ public class RecoveryPerformanceTest {
   private void reply(PipedOutputStream server,JSONObject request,JSONObject result) throws Exception {
     server.write((Json.obj("id",request.opt("id"),"result",result)+"\n").getBytes(StandardCharsets.UTF_8));server.flush();
   }
+  private void reject(PipedOutputStream server, JSONObject request, String message) throws Exception {
+    server.write((Json.obj("id", request.getLong("id"), "error", Json.obj("code", -32600, "message", message))
+        + "\n").getBytes(StandardCharsets.UTF_8));
+    server.flush();
+  }
   private RemoteApp app() {RemoteApp app=(RemoteApp)RuntimeEnvironment.getApplication();app.profile=new Profile();app.connected=true;return app;}
 
   @Test public void largeBaselineIsAppliedBeforeFollowingLiveDelta() throws Exception {
@@ -51,12 +56,56 @@ public class RecoveryPerformanceTest {
     Field field=rpcField();field.set(app,rpc);rpc.start();
     try{
       app.resume("conflict");assertTrue(app.resumingCurrentThread());JSONObject resume=outgoing(sent,0);
-      server.write((Json.obj("id",resume.getLong("id"),"error",Json.obj("code",-32600,"message","already has an active writer"))+"\n").getBytes(StandardCharsets.UTF_8));server.flush();
+      reject(server, resume, "already has an active writer");
       JSONObject read=outgoing(sent,1);assertEquals("thread/read",read.optString("method"));
       assertFalse("falling back to history is no longer resuming",app.resumingCurrentThread());assertTrue(app.recoveryInProgress());
+      assertTrue(app.readOnly);
       reply(server,read,Json.obj("thread",Json.obj("id","conflict","status",Json.obj("type","idle"),"turns",new JSONArray())));
       await(()->!app.recoveryInProgress());assertTrue(app.readOnly);
     }finally{rpc.close();server.close();field.set(app,null);}
+  }
+
+  @Test public void failedFallbackPreservesDraftAndPublishesRetryableReadOnlyState() throws Exception {
+    RemoteApp app = app();
+    app.threadId = "conflict";
+    app.draftText = "pending draft";
+    app.items.add(new ChatItem("cached", "agentMessage", "cached history"));
+    PipedOutputStream server = new PipedOutputStream();
+    ByteArrayOutputStream sent = new ByteArrayOutputStream();
+    RpcClient rpc = new RpcClient(new PipedInputStream(server), sent, new RpcClient.Events() {
+      public void onEvent(JSONObject event) {}
+      public void onClosed(Exception error) {}
+    });
+    Field field = rpcField();
+    field.set(app, rpc);
+    rpc.start();
+    try {
+      app.resume("conflict");
+      reject(server, outgoing(sent, 0), "thread conflict already has an active writer");
+      JSONObject read = outgoing(sent, 1);
+      assertEquals("thread/read", read.getString("method"));
+      app.stateListeners.add(() -> {
+        if (app.error.contains("history unavailable")) assertFalse(app.recoveryInProgress());
+      });
+      reject(server, read, "history unavailable");
+      await(() -> app.error.contains("history unavailable"));
+      assertTrue(app.readOnly);
+      assertFalse(app.busy);
+      assertEquals("pending draft", app.draftText);
+      assertEquals("cached history", app.items.get(0).text);
+      app.send("blocked message");
+      app.resume("conflict");
+      JSONObject retry = outgoing(sent, 2);
+      assertEquals("thread/resume", retry.getString("method"));
+      reply(server, retry, Json.obj("thread", Json.obj("id", "conflict", "status", Json.obj("type", "idle"), "turns", new JSONArray())));
+      await(() -> !app.recoveryInProgress());
+      assertFalse(app.readOnly);
+      assertEquals("pending draft", app.draftText);
+    } finally {
+      rpc.close();
+      server.close();
+      field.set(app, null);
+    }
   }
 
   @Test public void missingRpcClientClearsTheResumeOperation(){
@@ -96,5 +145,68 @@ public class RecoveryPerformanceTest {
       await(()->!app.items.isEmpty() && !app.recoveryInProgress());assertTrue(app.readOnly);assertEquals("空闲对话历史",app.items.get(0).text);
       assertFalse(sent.toString().replace("\\/","/").contains("thread/resume"));
     }finally{rpc.close();server.close();field.set(app,null);}
+  }
+
+  @Test public void explicitReconnectResumesTargetAndRecoversOtherIdleThreadsReadOnly() throws Exception {
+    RemoteApp app = app();
+    org.robolectric.util.ReflectionHelpers.setField(app, "resumeAfterReconnect", true);
+    PipedOutputStream server = new PipedOutputStream();
+    ByteArrayOutputStream sent = new ByteArrayOutputStream();
+    RpcClient rpc = new RpcClient(new PipedInputStream(server), sent, new RpcClient.Events() {
+      public void onEvent(JSONObject event) {}
+      public void onClosed(Exception error) {}
+    });
+    Field field = rpcField();
+    field.set(app, rpc);
+    rpc.start();
+    try {
+      app.restoreSession(Json.obj("lastThread", "other", "threads", new JSONArray().put("other")), "target");
+      JSONObject resume = outgoing(sent, 0);
+      assertEquals("thread/resume", resume.getString("method"));
+      assertEquals("target", Json.object(resume, "params").getString("threadId"));
+      reply(server, resume, Json.obj("thread", Json.obj("id", "target", "status", Json.obj("type", "idle"), "turns", new JSONArray())));
+      JSONObject status = outgoing(sent, 1);
+      assertEquals("thread/read", status.getString("method"));
+      assertEquals("other", Json.object(status, "params").getString("threadId"));
+      reply(server, status, Json.obj("thread", Json.obj("id", "other", "status", Json.obj("type", "idle"))));
+      JSONObject history = outgoing(sent, 2);
+      assertEquals("thread/read", history.getString("method"));
+      assertTrue(Json.object(history, "params").getBoolean("includeTurns"));
+      reply(server, history, Json.obj("thread", Json.obj("id", "other", "status", Json.obj("type", "idle"), "turns", new JSONArray())));
+      await(() -> !app.recoveryInProgress());
+      assertEquals("target", app.threadId);
+      assertFalse(app.readOnly);
+      assertTrue(app.conversationStore.get("other").readOnly);
+    } finally {
+      rpc.close();
+      server.close();
+      field.set(app, null);
+    }
+  }
+
+  @Test public void failedReconnectKeepsDraftOnOriginalConversationForRetry() throws Exception {
+    RemoteApp app = app();
+    app.connected = false;
+    app.threadId = "target";
+    app.draftText = "pending draft";
+    app.draftImages.add("/fixture/photo.png");
+    FileAttachment attachment = new FileAttachment("notes.txt", "/fixture/notes.txt", 12);
+    app.draftFiles.add(attachment);
+    // The invalid synthetic profile fails validation before any network connection.
+    app.profile.persistent = false;
+    app.reconnectAndResume();
+    assertTrue(app.connecting);
+    assertEquals("正在连接…", app.state);
+    await(() -> !app.connecting);
+    assertTrue(app.error.contains("SSH 主机地址"));
+    assertEquals("target", app.threadId);
+    assertEquals("pending draft", app.draftText);
+    assertEquals(java.util.List.of("/fixture/photo.png"), app.draftImages);
+    assertEquals(java.util.List.of(attachment), app.draftFiles);
+    app.inConversation("other", () -> {
+      assertTrue(app.draftText.isEmpty());
+      assertTrue(app.draftImages.isEmpty());
+      assertTrue(app.draftFiles.isEmpty());
+    });
   }
 }

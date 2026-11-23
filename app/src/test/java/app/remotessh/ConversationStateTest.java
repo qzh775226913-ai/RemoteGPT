@@ -276,6 +276,7 @@ public class ConversationStateTest {
               .getBytes(java.nio.charset.StandardCharsets.UTF_8));
       server.flush();
       waitFor(() -> app.readOnly);
+      waitFor(() -> !app.recoveryInProgress());
       assertEquals("busy-thread", app.threadId);
       assertEquals("existing history", app.items.get(0).text);
       assertFalse(app.busy);
@@ -320,6 +321,7 @@ public class ConversationStateTest {
             Json.obj("code", -32600, "message", "thread busy already has an active writer")));
     assertTrue(app.error.contains("-32600"));
     assertTrue(app.error.contains("thread/resume"));
+    assertTrue(app.error.startsWith("对话写入被占用"));
     org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         .idleFor(java.time.Duration.ofSeconds(7));
     assertEquals("", app.error);
@@ -329,16 +331,18 @@ public class ConversationStateTest {
   @Test
   public void onlyExactWriterConflictTriggersFallback() {
     assertTrue(
-        RemoteApp.isWriterConflict(
+        ConnectionFailure.isWriterConflict(
             new RpcException(
                 "thread/resume",
                 Json.obj("code", -32600, "message", "thread x already has an active writer"))));
     assertFalse(
-        RemoteApp.isWriterConflict(
+        ConnectionFailure.isWriterConflict(
             new RpcException(
                 "thread/resume", Json.obj("code", -32600, "message", "thread not found"))));
     assertFalse(
-        RemoteApp.isWriterConflict(new java.io.IOException("already has an active writer")));
+        ConnectionFailure.isWriterConflict(new java.io.IOException("already has an active writer")));
+    assertFalse(ConnectionFailure.isWriterConflict(new RpcException("thread/read",
+        Json.obj("code", -32600, "message", "thread x already has an active writer"))));
   }
 
   @Test

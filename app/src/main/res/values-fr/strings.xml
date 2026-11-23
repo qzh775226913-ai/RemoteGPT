@@ -466,7 +466,8 @@
     <string name="ui_invalid_project_name">"Le nom ne peut pas être vide, contenir / ni être . ou .."</string>
     <string name="ui_connect_before_attachment">"Connectez-vous d’abord au serveur"</string>
     <string name="ui_wait_before_attachment">"Reprise ou envoi d’un message en cours. Patientez avant d’ajouter des pièces jointes."</string>
-    <string name="diagnostic_open_history">"Ouvrir l\'historique des conversations"</string>
+    <string name="diagnostic_resume_conversation">"Reprendre la conversation"</string>
+    <string name="diagnostic_writer_conflict">"La conversation est verrouillée en écriture · "</string>
     <string name="diagnostic_read_history">"Lire l\'historique des conversations"</string>
     <string name="diagnostic_load_conversations">"Charger des conversations"</string>
     <string name="diagnostic_create_conversation">"Créer une conversation"</string>
@@ -483,7 +484,7 @@
     <string name="diagnostic_thread">"\nThème : "</string>
     <string name="diagnostic_path">"\nChemin : "</string>
     <string name="diagnostic_server_details">"\nDétails du serveur : "</string>
-    <string name="diagnostic_writer_guidance">"\n\nLe serveur signale qu\'un autre client détient toujours un accès en écriture à cette conversation ; cela ne signifie pas nécessairement qu\'une tâche est en cours d\'exécution. L\'historique en lecture seule sera tenté. Un processus Codex ou tmux peut rester après la fermeture de son terminal SSH. Quittez la session Codex d\'origine, puis reprenez ici, ou reconnectez-vous et reprenez pour actualiser la connexion de cette application. Si l\'échec persiste, copiez les diagnostics pour rechercher l\'enregistreur distant."</string>
+    <string name="diagnostic_writer_guidance">"\n\nL’application essaiera d’afficher l’historique en lecture seule. Le processus Codex d’origine peut conserver l’accès en écriture même si la conversation est inactive. Vérifiez que la tâche est terminée, quittez cette session Codex, puis appuyez sur Reprendre. Une session tmux peut rester active après la fermeture de la fenêtre SSH."</string>
     <string name="diagnostic_resume_guidance">"\n\nCette conversation a été conservée. Actualisez la liste et réessayez, ou démarrez une nouvelle conversation dans le même projet."</string>
     <string name="diagnostic_main_thread">"Échec de l\'initialisation de la connexion : une opération réseau s\'est exécutée sur le thread principal (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Échec de la connexion · "</string>

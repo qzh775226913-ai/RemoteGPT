@@ -49,7 +49,9 @@ final class ConversationStore {
 
   void select(String id) {
     checkpoint();
+    String connectionState = app.state;
     states.computeIfAbsent(id, key -> create(key, true)).apply(app);
+    if (app.connecting) app.state = connectionState;
   }
 
   void dispatch(String id, Runnable action) {

@@ -460,7 +460,8 @@
     <string name="ui_invalid_project_name">"Der Projektname darf nicht leer sein, / enthalten oder . bzw. .. sein"</string>
     <string name="ui_connect_before_attachment">"Verbinden Sie sich zuerst mit dem Server"</string>
     <string name="ui_wait_before_attachment">"Eine Unterhaltung wird fortgesetzt oder eine Nachricht gesendet. Warten Sie, bevor Sie Anhänge hinzufügen."</string>
-    <string name="diagnostic_open_history">"Konversationsverlauf öffnen"</string>
+    <string name="diagnostic_resume_conversation">"Konversation fortsetzen"</string>
+    <string name="diagnostic_writer_conflict">"Konversation ist für Schreibzugriffe gesperrt · "</string>
     <string name="diagnostic_read_history">"Gesprächsverlauf lesen"</string>
     <string name="diagnostic_load_conversations">"Gespräche laden"</string>
     <string name="diagnostic_create_conversation">"Konversation erstellen"</string>
@@ -477,7 +478,7 @@
     <string name="diagnostic_thread">"\nThread: "</string>
     <string name="diagnostic_path">"\nPfad: "</string>
     <string name="diagnostic_server_details">"\nServerdetails: "</string>
-    <string name="diagnostic_writer_guidance">"\n\nDer Server meldet, dass ein anderer Client noch Schreibzugriff auf diese Konversation hat; Dies bedeutet nicht unbedingt, dass eine Aufgabe ausgeführt wird. Es wird versucht, den schreibgeschützten Verlauf zu lesen. Ein Codex- oder tmux-Prozess kann bestehen bleiben, nachdem sein SSH-Terminal geschlossen wurde. Beenden Sie die ursprüngliche Codex-Sitzung und setzen Sie sie hier fort, oder stellen Sie die Verbindung wieder her und fahren Sie fort, um die Verbindung dieser App zu aktualisieren. Wenn es immer noch fehlschlägt, kopieren Sie die Diagnose, um den Remote-Writer zu untersuchen."</string>
+    <string name="diagnostic_writer_guidance">"\n\nDie App versucht, den Verlauf schreibgeschützt anzuzeigen. Der ursprüngliche Codex-Prozess kann den Schreibzugriff auch bei einer inaktiven Konversation behalten. Prüfe, ob die Aufgabe dort abgeschlossen ist, beende diese Codex-Sitzung und tippe dann auf Fortsetzen. Eine tmux-Sitzung kann nach dem Schließen des SSH-Fensters weiterlaufen."</string>
     <string name="diagnostic_resume_guidance">"\n\nDiese Konversation wurde geführt. Aktualisieren Sie die Liste und versuchen Sie es erneut, oder starten Sie eine neue Konversation im selben Projekt."</string>
     <string name="diagnostic_main_thread">"Die Verbindungsinitialisierung ist fehlgeschlagen: Im Hauptthread wurde ein Netzwerkvorgang ausgeführt (NetworkOnMainThreadException)."</string>
     <string name="diagnostic_connection_failed">"Verbindung fehlgeschlagen · "</string>
