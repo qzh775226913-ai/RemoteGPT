@@ -18,42 +18,18 @@ public final class SshTransport implements AutoCloseable {
   public SshTransport(java.util.function.Consumer<String> progress) { this.progress = progress; }
   private void phase(String value) { phase = value; progress.accept(value); }
 
-  private byte[] persistentScript;
-  private final List<String> persistentIdentities = new ArrayList<>();
-
-  public void setPersistentScript(byte[] script) { persistentScript = script; }
-  public void setPersistentIdentities(Collection<String> identities) {
-    persistentIdentities.clear();
-    if (identities != null) persistentIdentities.addAll(identities);
-  }
+  private HostedSessionLaunch hostedLaunch;
+  void setHostedLaunch(HostedSessionLaunch launch) { hostedLaunch = launch; }
+  HostedSessionLaunch hostedLaunch() { return hostedLaunch; }
 
   static String quote(String text) { return "'" + text.replace("'", "'\"'\"'") + "'"; }
 
-  private String persistentCommand(Profile p) throws Exception {
-    if (persistentScript == null) throw new IOException("缺少远端会话托管程序");
+  private String persistentCommand() throws Exception {
+    if (hostedLaunch == null) throw new IOException("缺少远端会话托管程序");
     phase("准备远端持久会话（需要 Python 3）");
     ChannelSftp files = sftp();
     try {
-      String folder = files.getHome() + "/.remote-gpt";
-      try { files.stat(folder); } catch (SftpException e) {
-        if (e.id != ChannelSftp.SSH_FX_NO_SUCH_FILE) throw e;
-        files.mkdir(folder);
-      }
-      files.chmod(0700, folder);
-      String hash = Base64.getUrlEncoder().withoutPadding().encodeToString(
-          MessageDigest.getInstance("SHA-256").digest(persistentScript));
-      String script = folder + "/host-" + hash + ".py";
-      try { files.stat(script); } catch (SftpException e) {
-        if (e.id != ChannelSftp.SSH_FX_NO_SUCH_FILE) throw e;
-        String temp = script + "." + UUID.randomUUID();
-        files.put(new ByteArrayInputStream(persistentScript), temp);
-        files.chmod(0600, temp);
-        files.rename(temp, script);
-      }
-      org.json.JSONArray identities = new org.json.JSONArray();
-      for (String id : persistentIdentities) if (id != null && !id.isEmpty()) identities.put(id);
-      if (identities.length() == 0) identities.put(p.id);
-      return "python3 " + quote(script) + " " + quote(identities.toString()) + " " + quote(p.command);
+      return hostedLaunch.command(files);
     } catch (SftpException e) {
       throw ConnectionPreflight.failure("HOST_INSTALL_FAILED", "SFTP 已连接，但无法在家目录的 .remote-gpt 中安装托管脚本。请检查目录归属、写入权限、磁盘空间和 SFTP 的 chmod/rename 支持。");
     } finally { files.disconnect(); }
@@ -162,7 +138,7 @@ public final class SshTransport implements AutoCloseable {
     phase("启动远端程序");
     channel = c;
     c.setPty(false);
-    c.setCommand(p.persistent ? persistentCommand(p) : p.command);
+    c.setCommand(p.persistent ? persistentCommand() : p.command);
     c.setErrStream(
         new OutputStream() {
           public void write(int b) {
@@ -186,7 +162,14 @@ public final class SshTransport implements AutoCloseable {
       throw new IOException("连接已取消");
     }
     phase("远端协议握手 / 通信");
-    return new RpcClient(in, out, events);
+    HostedSessionLaunch launch = p.persistent ? hostedLaunch : null;
+    if (launch == null) return new RpcClient(in, out, events);
+    return new RpcClient(in, out, new RpcClient.Events() {
+      public void onEvent(org.json.JSONObject event) {
+        if (!launch.acceptAttachment(event)) events.onEvent(event);
+      }
+      public void onClosed(Exception error) { events.onClosed(error); }
+    });
   }
 
   public String phase() {

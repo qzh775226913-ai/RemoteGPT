@@ -160,7 +160,7 @@ class Fixture(paramiko.ServerInterface):
         self.ready.set()
         if command in (b"fixture-server", b"fixture-exit"): return True
         return (len(args) == 4 and args[0] == 'python3' and args[1].lstrip('/').startswith('.remote-gpt/host-')
-                and args[3] == 'python3 "$HOME/fake_server.py"')
+                and args[1].endswith('/remote_session.py') and args[3] == 'python3 "$HOME/fake_server.py"')
 
 
 def serve(sock):

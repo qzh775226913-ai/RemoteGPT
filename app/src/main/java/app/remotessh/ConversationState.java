@@ -45,13 +45,17 @@ final class ConversationState {
     a.errorDiagnostic = diagnostic;
     a.contextUsage = contextUsage;
     a.threadId=threadId; a.turnId=turnId; a.threadTitle=title; a.threadCwd=cwd; a.state=state; a.error=error;
-    a.modelProvider=modelProvider; a.model=model; a.reasoningEffort=effort; a.unsentText=unsent; a.draftText=draft;
+    a.modelProvider=modelProvider; a.model=model; a.reasoningEffort=effort;
     a.serviceTier=serviceTier; a.inheritedServiceTier=inheritedServiceTier; a.effectiveServiceTier=effectiveServiceTier;
     a.effectiveModel=effectiveModel; a.inheritedTierKnown=inheritedTierKnown; a.tierOverrideApplied=tierOverrideApplied;
     a.permissionMode=permission; a.busy=busy; a.steering=steering; a.readOnly=readOnly; a.remoteRunning=remoteRunning; a.replaying=replaying; a.stopping=stopping;
     a.effectivePermissionMode=effectivePermission;a.journalPath=journalPath;a.journal=journal;
     a.interactions=interactions;a.questionUi=questionUi;a.savedInteractionRevision=savedInteractionRevision;
     a.items.clear(); a.items.addAll(items); a.approvals.clear(); a.approvals.addAll(approvals);
+    applyDraft(a);
+  }
+  void applyDraft(RemoteApp a) {
+    a.unsentText=unsent; a.draftText=draft;
     a.draftImages.clear(); a.draftImages.addAll(images); a.draftImagePreviews.clear(); a.draftImagePreviews.putAll(previews);
     a.draftFiles.clear();a.draftFiles.addAll(files);
   }

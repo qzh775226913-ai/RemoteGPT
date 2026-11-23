@@ -15,7 +15,7 @@
 | 会话状态 | `ConversationStore` 唯一管理缓存与临时背景分发；`ConversationState.capture/apply` 对选中字段做显式快照；`QuestionUiState` 保存非秘密表单草稿 |
 | 轮次与附件 | `TurnController` 管理创建、发送、引导及每会话一条待发消息；`AttachmentController` 管理上传和有界媒体读取；`MediaFiles`／`FileAttachment` 定义格式、路径与限额 |
 | 目录与偏好 | `DirectoryController` 负责 SSH 目录 I/O；`ThreadDirectory` 负责标题搜索、分页、重命名、名称通知和本机置顶；`ConversationPreferences` 负责既有权限／速度／问答存储键及快照 |
-| 协议传输 | `SshTransport` 管理 SSH、SFTP、辅助通道及资产安装；`RpcClient` 负责 framing、请求匹配和事件分发，不操作 View |
+| 协议传输 | `SshTransport` 管理 SSH、SFTP 和辅助通道。`HostedSessionLaunch` 安装托管资产、核对两条路由的托管标识，并在确认同一来源后交回原对话及草稿。`RpcClient` 负责 framing、请求匹配和事件分发，不操作 View |
 | 连接诊断 | `ConnectionPreflight` 生成有界无凭据探测、检查公开账户状态；`ConnectionFailure` 分类原始失败；`DiagnosticText` 保留客户端诊断的显示来源；`ConnectionSetupUi` 拥有关闭持久模式的确认窗口 |
 | 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ProviderCatalog` 持有原生服务商摘要、局部写入和分目录。 `ProviderSettingsDialog` 按远端能力编辑字段并拥有窗口与监听器；`ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
 | 独立窗口 | `ProfileEditor` 拥有连接草稿和私钥导入；`ModelPicker`／`PermissionPicker` 拥有各自窗口与监听器；`DialogUi` 提供统一窗口、点击反馈和有界说明区 |
@@ -26,7 +26,7 @@
 | 图片 | `MessageImageTile` 管理可见加载、重试和作用域；`ThumbnailLoader`／`ThumbnailCache` 提供有界共享缩略图；`ImageDialog` 拥有冻结的画廊列表、任务和原图缓存；`ZoomImageView` 管理缩放／边缘翻页；`ImageSourceReader`／`ImageDiskCache` 提供精确作用域的缺失文件回退 |
 | 后台通知 | `ConnectionService` 维持前台服务、唤醒锁和会话快捷入口；`LiveStatusNotifications`／`LiveActionReceiver` 管理会话通知与请求身份路由 |
 | 语言与图标 | `AppLanguage` 管理显示偏好和 Activity 刷新；`UiText`／`UiPresentation` 负责明确来源的 UI 显示；图标由 `tools/icon_spec.json` 生成 |
-| 远端资产 | `remote_session.py` 托管进程、SQLite 事件和重放；`conversation_state.py` 有界读取问答元数据；`remote_maintenance.py` 检查、更新和明确重启 |
+| 远端资产 | `remote_session.py` 托管进程、SQLite 事件和重放。`remote_session_route.py` 在连接 Unix socket 前选择托管目录，并维护按启动身份隔离的随机托管标识。`conversation_state.py` 有界读取问答元数据。`remote_maintenance.py` 检查、更新和明确重启 |
 
 ## 状态生命周期与线程
 
@@ -53,7 +53,7 @@ SSH 和文件 I/O 在 worker；回到主线程后核对 generation，必要时�
 - `InteractionHistory` 只按明确调用／工具 ID、轮次和完整问题合并；在原调用附近放置卡片，不修改服务器原文。缺来源时保留进程内已观察位置，冷恢复只回退到原轮次，不挂到最新任务。秘密答案不存档，不从普通问句猜请求。
 - `item/fileChange/patchUpdated` 按会话、轮次和条目更新原始 diff，空 started 不覆盖先到补丁；已完成条目或错误轮次的迟到补丁无效。无法归属的整轮 diff 只用于最终汇总。完成快照保留 turnId，缺轮次的晚到事件优先沿用原条目归属。
 - SFTP 通道未打开时释放失败通道，在同一有效连接上间隔 500ms 最多重试一次。取消／断开终止重试，只重试建立通道，不重放已经开始的文件操作。
-- 托管目录在远端账号家目录内选择。无选项的直接 Codex 启动命令用解析后的可执行文件路径计算共享目录。连接时优先尝试可匹配的存活旧目录，兼容按连接 ID 和原命令计算的目录。自定义启动器和带选项的启动命令沿用原命令键。
+- 托管目录在远端账号家目录内选择。无选项的直接 Codex 命令以解析后的可执行文件路径为启动身份，自定义启动器和带选项的命令沿用原命令键。启动器优先核对刚离开的存活目录，再核对该启动身份在远端记住的目录，最后按旧目录和共享目录兼容规则选择。`remote/attached` 由 SSH 启动器报告实际目录和随机标识，因此可以验证仍在运行的旧托管进程。手机核对两个标识均相同后才转移本地选中对话和草稿。
 - Python 托管保留基线并重放有序事件；新增客户端字段同时核对透传、基线和旧托管兼容。安装新脚本不会自动替换运行中的旧进程；主机／进程崩溃不保证任务继续。
 
 ## 绘制、媒体与语言边界

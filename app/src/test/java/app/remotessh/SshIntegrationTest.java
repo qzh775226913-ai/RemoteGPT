@@ -59,8 +59,9 @@ public class SshIntegrationTest {
   public void persistentHostReplaysAfterSwitchingSshAddressAndAuthentication() throws Exception {
     profile.persistent = true;
     profile.command = "python3 \"$HOME/fake_server.py\"";
-    byte[] script = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("src/main/assets/remote_session.py"));
-    transport.setPersistentScript(script);
+    byte[] hostScript = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("src/main/assets/remote_session.py"));
+    byte[] routeScript = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("src/main/assets/remote_session_route.py"));
+    transport.setHostedLaunch(new HostedSessionLaunch(profile, Set.of(profile.id), hostScript, routeScript, null));
     rpc = connect((host, fingerprint) -> true); rpc.start();
     rpc.request("initialize", Json.obj()).get(10, TimeUnit.SECONDS);
     rpc.notify("initialized", Json.obj());
@@ -74,7 +75,8 @@ public class SshIntegrationTest {
     tailnet.user = "tailnet-fixture";
     tailnet.tailscaleSsh = true;
     tailnet.command = profile.command;
-    transport = new SshTransport(); transport.setPersistentScript(script);
+    transport = new SshTransport();
+    transport.setHostedLaunch(new HostedSessionLaunch(tailnet, Set.of(tailnet.id), hostScript, routeScript, null));
     java.util.concurrent.BlockingQueue<JSONObject> events = new java.util.concurrent.LinkedBlockingQueue<>();
     rpc = transport.connect(tailnet, store, (host, fingerprint) -> true, new RpcClient.Events() {
       public void onEvent(JSONObject event) { events.add(event); }

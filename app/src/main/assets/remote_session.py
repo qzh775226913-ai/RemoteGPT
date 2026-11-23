@@ -5,12 +5,8 @@ Reattachment replaces the previous connection and replays its conversation event
 Machine or daemon failure ends the task.
 """
 import fcntl
-import hashlib
 import json
 import os
-import re
-import shlex
-import shutil
 import signal
 import socket
 import sqlite3
@@ -20,6 +16,8 @@ import threading
 import tempfile
 import time
 from pathlib import Path
+
+from remote_session_route import select_session, announce_attachment
 
 LIMIT = 32 * 1024 * 1024
 
@@ -338,7 +336,7 @@ def daemon(folder, command):
         threading.Thread(target=host.attach, args=(sock,), daemon=True).start()
 
 
-def attach(folder, command):
+def attach(folder, command, launch_key, announce):
     # Serialize check/start; concurrent reconnects cannot start duplicate servers.
     with open(folder / 'launch.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -361,6 +359,9 @@ def attach(folder, command):
                     time.sleep(.1)
             else:
                 raise RuntimeError('远端会话启动失败，请查看 ' + str(folder / 'daemon.log'))
+        if announce:
+            sys.stdout.buffer.write(encode(announce_attachment(folder, launch_key)))
+            sys.stdout.buffer.flush()
     def receive():
         try:
             while True:
@@ -382,69 +383,12 @@ def attach(folder, command):
         sock.close()
 
 
-def live_daemon(folder):
-    """Check an existing daemon without attaching and evicting its phone peer."""
-    try:
-        pid = int((folder / 'daemon.pid').read_text())
-        os.kill(pid, 0)
-        return (folder / 'socket').exists()
-    except (OSError, ValueError):
-        return False
-
-
-def launch_identity(command):
-    """Identify plain Codex launches while keeping custom shell commands exact."""
-    match = re.fullmatch(r"""[ \t]*(codex|/[\w./+-]+|'[^'\r\n]+'|"[^"\\$`\r\n]+")[ \t]+app-server[ \t]*""", command)
-    if not match:
-        return '', [command]
-    program = match[1]
-    if program.startswith(("'", '"')):
-        program = program[1:-1]
-    if program != 'codex' and not (program.startswith('/') and Path(program).name == 'codex'):
-        return '', [command]
-    executable = shutil.which(program)
-    if not executable:
-        return '', [command]
-    resolved = os.path.realpath(executable)
-    aliases = [command]
-    on_path = shutil.which('codex')
-    if on_path and os.path.realpath(on_path) == resolved:
-        aliases.insert(0, 'codex app-server')
-        aliases.append(shlex.quote(os.path.abspath(on_path)) + ' app-server')
-    if Path(resolved).name == 'codex':
-        aliases.append(shlex.quote(resolved) + ' app-server')
-    return resolved, list(dict.fromkeys(aliases))
-
-
-def session_folder(identity_argument, command):
-    root = Path.home() / '.remote-gpt'
-    def folder(key, launch):
-        return root / hashlib.sha256((key + '\0' + launch).encode()).hexdigest()[:24]
-
-    try:
-        identities = json.loads(identity_argument)
-    except (json.JSONDecodeError, TypeError):
-        identities = None
-    if not isinstance(identities, list):
-        identities = [identity_argument]
-    executable, aliases = launch_identity(command)
-    shared = folder('shared-v3', executable) if executable else folder('shared-v2', command)
-    # Retain live profile-keyed hosts and older exact-command hosts during upgrades.
-    keys = [key for key in identities if isinstance(key, str) and key] + ['shared-v2']
-    for key in keys:
-        for alias in aliases:
-            candidate = folder(key, alias)
-            if live_daemon(candidate):
-                return candidate
-    return shared
-
-
 if __name__ == '__main__':
     os.umask(0o077)
     if sys.argv[1] == '--daemon':
         daemon(Path(sys.argv[2]), sys.argv[3])
     else:
         identities, command = sys.argv[1:3]
-        folder = session_folder(identities, command)
+        folder, launch_key, announce = select_session(identities, command)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        attach(folder, command)
+        attach(folder, command, launch_key, announce)

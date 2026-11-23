@@ -16,9 +16,11 @@ import unittest
 from unittest.mock import patch
 
 HOST = Path(__file__).resolve().parents[1] / 'app/src/main/assets/remote_session.py'
+ROUTE = HOST.with_name('remote_session_route.py')
 FAKE = r'''
-import json, os, sys, threading, time
+import fcntl, json, os, sys, threading, time
 lock = threading.Lock()
+writers = {}
 def send(x):
     with lock:
         print(json.dumps(x), flush=True)
@@ -42,8 +44,18 @@ for line in sys.stdin:
         event('turn/completed', turn=dict(id='turn-1', status='completed'))
     elif m == 'initialize':
         send(dict(id=r['id'], result=dict(server='fake')))
-    elif m == 'thread/start':
-        send(dict(id=r['id'], result=dict(model='fake', thread=dict(id=r.get('params', {}).get('threadId', 'thread-1'), status=dict(type='idle'), turns=[]))))
+    elif m in ('thread/start', 'thread/resume'):
+        thread = r.get('params', {}).get('threadId', 'thread-1')
+        if os.getenv('TEST_WRITER_LOCKS') and thread not in writers:
+            writer = open(os.path.join(os.environ['HOME'], thread + '.lock'), 'a')
+            try:
+                fcntl.flock(writer, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                writer.close()
+                send(dict(id=r['id'], error=dict(code=-32600, message=f'thread {thread} already has an active writer')))
+                continue
+            writers[thread] = writer
+        send(dict(id=r['id'], result=dict(model='fake', thread=dict(id=thread, status=dict(type='idle'), turns=[]))))
     elif m == 'thread/unsubscribe' and r.get('params', {}).get('threadId') == 'rejected':
         send(dict(id=r['id'], error=dict(code=-32601, message='unsubscribe unsupported')))
     elif m == 'test/crash':
@@ -74,9 +86,14 @@ class Client:
         self.proc = subprocess.Popen([sys.executable, str(HOST), identities, command],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         self.events = queue.Queue()
+        self.attachment = None
         def read():
             for line in self.proc.stdout:
-                self.events.put(json.loads(line))
+                event = json.loads(line)
+                if event.get('method') == 'remote/attached':
+                    self.attachment = event['params']
+                else:
+                    self.events.put(event)
         self.reader = threading.Thread(target=read, daemon=True)
         self.reader.start()
 
@@ -237,7 +254,7 @@ class PersistentSessionTest(unittest.TestCase):
         self.assertIsNone(wifi.proc.poll())
 
     def test_live_legacy_daemon_wins_over_failed_shared_migration(self):
-        spec = importlib.util.spec_from_file_location('remote_session_under_test', HOST)
+        spec = importlib.util.spec_from_file_location('remote_route_under_test', ROUTE)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         codex = self.codex_launcher(self.home / 'bin')
@@ -254,8 +271,57 @@ class PersistentSessionTest(unittest.TestCase):
             (folder / 'daemon.pid').write_text(str(os.getpid()))
             (folder / 'socket').touch()
         with patch.dict(os.environ, HOME=str(legacy_home), PATH=path):
-            self.assertEqual(root / legacy_key, module.session_folder(json.dumps([identity]), f'{codex} app-server'))
-            self.assertEqual(root / shared_key, module.session_folder(json.dumps(['new-profile']), f'{codex} app-server'))
+            self.assertEqual(root / legacy_key, module.select_session(json.dumps([identity]), f'{codex} app-server')[0])
+            self.assertEqual(root / shared_key, module.select_session(json.dumps(['new-profile']), f'{codex} app-server')[0])
+
+    def test_route_handoff_finds_legacy_writer_when_tailnet_path_differs(self):
+        codex = self.codex_launcher(self.home / 'bin')
+        self.env['PATH'] = str(codex.parent) + os.pathsep + self.env['PATH']
+        self.env['TEST_WRITER_LOCKS'] = '1'
+        launch = 'codex app-server'
+        profile = 'wifi-profile'
+        key = hashlib.sha256((profile + '\0' + launch).encode()).hexdigest()[:24]
+        legacy_folder = self.home / '.remote-gpt' / key
+        legacy_folder.mkdir(parents=True)
+        legacy = subprocess.Popen([sys.executable, str(HOST), '--daemon', str(legacy_folder), launch],
+                                  env=self.env, start_new_session=True)
+        self.addCleanup(legacy.wait, 5)
+        deadline = time.monotonic() + 5
+        while not (legacy_folder / 'daemon.pid').exists() and time.monotonic() < deadline:
+            time.sleep(.02)
+        self.assertTrue((legacy_folder / 'daemon.pid').exists())
+
+        wifi = self.client(json.dumps({'identities': [profile]}), launch)
+        self.assertEqual(key, wifi.attachment['folder'])
+        wifi.request(2, 'thread/start', threadId='current-thread')
+        wifi.kill()
+
+        self.env['PATH'] = str(self.home / 'no-bin')
+        route_ids = ['tailnet-profile', profile]
+        tailnet = self.client(json.dumps(route_ids), f'{codex} app-server')
+        abandoned = tailnet.request(3, 'remote/session')['result']['sessionFolder']
+        self.assertNotEqual(wifi.attachment['folder'], abandoned)
+        self.assertEqual(-32600, tailnet.request(2, 'thread/resume', threadId='current-thread')['error']['code'])
+        tailnet.kill()
+
+        cold = self.client(json.dumps({'identities': route_ids}), f'{codex} app-server')
+        self.assertEqual(wifi.attachment, cold.attachment)
+        cold.kill()
+
+        # Simulate a later connection remembering the live duplicate daemon.
+        next((self.home / '.remote-gpt').glob('route-*.json')).unlink()
+        unrelated = self.client(json.dumps({'identities': route_ids}), f'{codex} app-server')
+        self.assertEqual(abandoned, unrelated.attachment['folder'])
+        handoff = json.dumps(dict(wifi.attachment, identities=route_ids))
+        recovered = self.client(handoff, f'{codex} app-server')
+        self.assertEqual(wifi.attachment, recovered.attachment)
+        resume = recovered.request(2, 'thread/resume', threadId='current-thread')['result']
+        self.assertTrue(resume['remoteReplay'])
+        self.assertEqual('current-thread', resume['thread']['id'])
+
+        other = self.client(handoff, f'{codex} app-server --fixture-option')
+        self.assertNotEqual(wifi.attachment, other.attachment)
+        self.assertIsNone(recovered.proc.poll())
 
     def test_rejected_unsubscribe_keeps_writer_recoverable_after_reconnect(self):
         c = self.client()

@@ -6,6 +6,7 @@
   },
   "python_asset_line_budgets": {
     "remote_session.py": 450,
+    "remote_session_route.py": 140,
     "remote_maintenance.py": 330,
     "conversation_state.py": 110
   },
@@ -26,6 +27,7 @@
     ],
     "protocol_transport": [
       "SshTransport",
+      "HostedSessionLaunch",
       "RpcClient",
       "RpcException",
       "ConnectionFailure",

@@ -67,7 +67,7 @@ public final class RemoteApp extends Application {
   public JSONArray threads = new JSONArray(), models = new JSONArray();
   public RemoteVersion remoteVersion = new RemoteVersion();
   private boolean restartingRemote;
-  private final List<String> remoteSessionIdentities = new ArrayList<>();
+  private HostedSessionLaunch lastHostedLaunch;
   private String remoteSessionFolder = "";
   public boolean modelsLoading;
   public String modelsStatus = "";
@@ -505,6 +505,7 @@ public final class RemoteApp extends Application {
   }
 
   public void connect(Profile p) {
+    HostedSessionLaunch.Handoff handoff = HostedSessionLaunch.capture(this, p, lastHostedLaunch);
     String previousProfileId = profile == null ? "" : profile.id;
     boolean sameHost = profile != null && profile.id.equals(p.id);
     disconnect();
@@ -548,40 +549,8 @@ public final class RemoteApp extends Application {
     worker.execute(
         () -> {
           try {
-            if (p.persistent) {
-              try (java.io.InputStream script = getAssets().open("remote_session.py")) {
-                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-                byte[] buffer = new byte[8192];
-                int n;
-                while ((n = script.read(buffer)) != -1) bytes.write(buffer, 0, n);
-                t.setPersistentScript(bytes.toByteArray());
-              }
-              // Profiles for Wi-Fi, a DNS name, and Tailscale can all reach the
-              // same remote account. Give the host helper every local legacy ID
-              // so it can reuse an already-running pre-1.0.23 daemon instead of
-              // starting a second app-server that conflicts on thread writers.
-              java.util.LinkedHashSet<String> identities = new java.util.LinkedHashSet<>();
-              synchronized (vault) {
-                // A live route switch has the strongest signal: the profile we
-                // just left owns the writer. After an app restart, prefer an
-                // older alias that remembers the same thread over the target
-                // profile, whose duplicate daemon may only contain a failed
-                // resume attempt.
-                if (!previousProfileId.isEmpty() && !previousProfileId.equals(p.id))
-                  identities.add(previousProfileId);
-                for (Profile candidate : vault.profiles)
-                  if (!candidate.id.equals(p.id)
-                      && candidate.user.equals(p.user)
-                      && candidate.command.equals(p.command)
-                      && !p.lastThread.isEmpty()
-                      && candidate.lastThread.equals(p.lastThread)) identities.add(candidate.id);
-                identities.add(p.id);
-                for (Profile candidate : vault.profiles) identities.add(candidate.id);
-              }
-              remoteSessionIdentities.clear();
-              remoteSessionIdentities.addAll(identities);
-              t.setPersistentIdentities(identities);
-            }
+            if (p.persistent)
+              t.setHostedLaunch(HostedSessionLaunch.load(getAssets(), vault, previousProfileId, p, handoff));
             RpcClient c =
                 t.connect(
                     p,
@@ -686,7 +655,9 @@ public final class RemoteApp extends Application {
                     request("remote/session", new JSONObject(), session -> {
                       remoteVersion.restartSupported = session.optBoolean("safeRestart");
                       remoteSessionFolder = session.optString("sessionFolder");
-                      restoreSession(session, resumeId);
+                      HostedSessionLaunch launch = t == null ? null : t.hostedLaunch();
+                      if (launch != null) lastHostedLaunch = launch;
+                      restoreSession(session, launch == null ? resumeId : launch.restoreTarget(this, session, resumeId));
                     });
                   } else if (!resumeId.isEmpty()) {
                     if (resumeAfterReconnect) resume(resumeId); else viewConversation(resumeId);
@@ -768,7 +739,8 @@ public final class RemoteApp extends Application {
     int g = generation;
     boolean persistent = profile.persistent;
     String command = profile.command;
-    JSONArray identities = new JSONArray(remoteSessionIdentities);
+    HostedSessionLaunch launch = current == null ? null : current.hostedLaunch();
+    JSONArray identities = launch == null ? new JSONArray() : launch.identities();
     String sessionFolder = remoteSessionFolder;
     worker.execute(() -> {
       try {
@@ -1026,7 +998,6 @@ public final class RemoteApp extends Application {
     modelSettingsLoading = false; settingsRevision++;
     remoteVersion = new RemoteVersion();
     restartingRemote = false;
-    remoteSessionIdentities.clear();
     remoteSessionFolder = "";
     SshTransport t = transport;
     transport = null;
@@ -1159,6 +1130,8 @@ public final class RemoteApp extends Application {
   public String currentProject() {
     return !threadId.isEmpty() ? threadCwd : profile == null ? "" : profile.cwd;
   }
+
+  void resumeHostedWriter() { resumeAfterReconnect = true; }
 
   public void reconnectAndResume() { reconnect(true); }
 
