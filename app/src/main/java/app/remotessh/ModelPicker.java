@@ -31,6 +31,8 @@ final class ModelPicker {
   }
 
   private void applySelection(String[] selected, boolean newDraft) {
+    String provider = app.providers.effectiveId(selected[3]);
+    if (newDraft && !selected[0].isEmpty() && app.providers.needsModel(provider)) selected[3] = provider;
     if (newDraft && !app.modelProvider.equals(selected[3])) {
       app.modelProvider = selected[3];
       app.inheritedServiceTier = "";
@@ -96,6 +98,10 @@ final class ModelPicker {
     LinearLayout.LayoutParams modelScrollParams = new LinearLayout.LayoutParams(-1, ui.dp(Math.min(240, modelCount * 52 + 8)));
     modelScrollParams.topMargin = ui.dp(8);
     panelView.addView(modelScroll, modelScrollParams);
+    TextView manualModel = ui.text("", 14, ui.fg);
+    manualModel.setGravity(Gravity.CENTER_VERTICAL);
+    manualModel.setMinHeight(ui.dp(48));
+    panelView.addView(manualModel);
     LinearLayout effortHeader = ui.row();
     effortHeader.setPadding(ui.dp(4), ui.dp(20), ui.dp(4), ui.dp(4));
     TextView effortTitle = ui.text(UiText.get(R.string.ui_reasoning_effort), 13, ui.muted);
@@ -141,7 +147,15 @@ final class ModelPicker {
           ? app.modelsStatus : app.providers.models(selected[3]).status;
       String provider = selected[3].isEmpty() && !modelThread.isEmpty() ? ""
           : app.providers.effectiveId(selected[3]);
-      catalogStatus.setText(status.isEmpty()
+      ProviderCatalog.Models providerModels = app.providers.models(provider);
+      if (!providerModels.missingKey.isEmpty())
+        catalogStatus.setText(UiText.get(R.string.ui_provider_missing_key, providerModels.missingKey));
+      else if (providerModels.activationRequired)
+        catalogStatus.setText(UiText.get(R.string.ui_provider_restart_to_apply));
+      else if (app.providers.needsModel(provider))
+        catalogStatus.setText(UiText.get(R.string.ui_model_status_with_provider, UiText.get(providerModels.verified
+            ? R.string.ui_provider_verified : R.string.ui_provider_saved_unverified), app.providers.name(provider)));
+      else catalogStatus.setText(status.isEmpty()
           ? UiText.get(R.string.ui_models_are_provided_by_the_server_if_a_new_model_is_missing_check)
           : UiPresentation.modelStatus(status, app.providers.name(provider)));
       List<String> alternatives = app.providers.otherIds();
@@ -158,11 +172,20 @@ final class ModelPicker {
     };
     redraw[0] = () -> {
       renderCatalogStatus.run();
-      JSONArray catalog = app.modelsFor(selected[3]);
-      modelScroll.getLayoutParams().height = ui.dp(Math.min(240, (catalog.length() + 1) * 52 + 8));
+      String provider = app.providers.effectiveId(selected[3]);
+      ProviderCatalog.Entry entry = app.providers.entries.get(provider);
+      boolean gateway = app.providers.needsModel(provider);
+      boolean keepRemoteDefault = !gateway || !modelThread.isEmpty()
+          && provider.equals(app.providers.effectiveId(originalProvider));
+      if (!keepRemoteDefault && selected[0].isEmpty()) selected[0] = app.providers.defaultModel(provider);
+      if (!keepRemoteDefault && entry != null && entry.isDeepSeek() && !ProviderModels.isDeepSeekModel(selected[0]))
+        selected[0] = app.providers.defaultModel(provider);
+      JSONArray catalog = ProviderModels.choices(entry, app.modelsFor(selected[3]), app.models);
+      modelScroll.setVisibility(keepRemoteDefault || catalog.length() > 0 ? View.VISIBLE : View.GONE);
+      modelScroll.getLayoutParams().height = ui.dp(Math.min(240, (catalog.length() + (keepRemoteDefault ? 1 : 0)) * 52 + 8));
       modelScroll.requestLayout();
       modelList.removeAllViews();
-      for (int i = -1; i < catalog.length(); i++) {
+      for (int i = keepRemoteDefault ? -1 : 0; i < catalog.length(); i++) {
         JSONObject model = i < 0 ? null : catalog.optJSONObject(i);
         if (i >= 0 && model == null) continue;
         String id = model == null ? "" : ModelOptions.id(model);
@@ -181,7 +204,12 @@ final class ModelPicker {
         });
         modelList.addView(option);
       }
-      JSONObject resolved = app.selectedModel(selected[0], selected[3]);
+      boolean manual = gateway && !entry.isDeepSeek();
+      manualModel.setVisibility(manual ? View.VISIBLE : View.GONE);
+      manualModel.setText(!selected[0].isEmpty() && ServiceTierOptions.model(catalog, selected[0]) == null
+          ? UiText.get(R.string.ui_provider_model_id_value, selected[0]) : UiText.get(R.string.ui_provider_model_id));
+      JSONObject resolved = gateway && !selected[0].isEmpty()
+          ? ServiceTierOptions.model(catalog, selected[0]) : app.selectedModel(selected[0], selected[3]);
       JSONObject chosen = resolved;
       speedChoices.removeAllViews();
       String supported = ServiceTierOptions.supportedId(resolved, selected[2]);
@@ -261,6 +289,28 @@ final class ModelPicker {
         }
       });
     };
+    ui.clickable(manualModel, () -> {
+      if (!current.getAsBoolean()) return;
+      LinearLayout form = ui.column();
+      form.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+      EditText id = ui.field(form, UiText.get(R.string.ui_provider_model_id), selected[0], "", false);
+      AlertDialog window = new AlertDialog.Builder(activity).setTitle(UiText.get(R.string.ui_provider_model_id))
+          .setView(form).setNegativeButton(UiText.get(R.string.ui_cancel), null)
+          .setPositiveButton(UiText.get(R.string.ui_done), null).show();
+      providerDialog = window;
+      window.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(ignored -> {
+        if (!current.getAsBoolean() || !dialog.isShowing()) { window.dismiss(); return; }
+        String value = id.getText().toString().trim();
+        if (value.isEmpty()) {
+          id.setError(UiText.get(R.string.ui_provider_required_field));
+          return;
+        }
+        selected[0] = value;
+        selected[1] = selected[2] = "";
+        window.dismiss();
+        redraw[0].run();
+      });
+    });
     java.util.function.Consumer<String> openPage = id -> {
       String key = id.equals(app.providers.effectiveId(originalProvider)) ? originalProvider : id;
       if (key.equals(selected[3])) return;
@@ -301,8 +351,9 @@ final class ModelPicker {
         return;
       }
       boolean changeProvider = !app.providers.effectiveId(originalProvider).equals(app.providers.effectiveId(selected[3]));
-      if ((modelThread.isEmpty() || changeProvider) && app.providers.requiresRestart(selected[3])) {
-        ui.toast(UiText.get(R.string.ui_provider_restart_to_apply));
+      if ((modelThread.isEmpty() || changeProvider) && selected[0].isEmpty()
+          && app.providers.needsModel(app.providers.effectiveId(selected[3]))) {
+        ui.toast(UiText.get(R.string.ui_provider_select_model));
         return;
       }
       if (modelThread.isEmpty() || !changeProvider) {
@@ -314,7 +365,7 @@ final class ModelPicker {
           .setTitle(UiText.get(R.string.ui_change_provider_new_chat))
           .setNegativeButton(UiText.get(R.string.ui_cancel), null)
           .setPositiveButton(UiText.get(R.string.ui_new_conversation), (confirmation, which) -> {
-            if (!current.getAsBoolean() || !app.canSwitchConversation() || app.providers.requiresRestart(choice[3])) return;
+            if (!current.getAsBoolean() || !app.canSwitchConversation()) return;
             newChat.run();
             if (generation == app.connectionGeneration() && app.threadId.isEmpty()) applySelection(choice, true);
           }).show();
@@ -331,6 +382,7 @@ final class ModelPicker {
     holder[0] = ui.sheet(UiText.get(R.string.ui_model), pickerContainer, wide, pageAction);
     dialog = holder[0];
     final JSONArray[] rendered = {app.modelsFor(selected[3])};
+    final JSONArray[] unscoped = {app.models};
     final ModelSettings[] renderedSettings = {app.modelSettings};
     final boolean[] settingsLoading = {app.modelSettingsLoading};
     final boolean[] providerSupport = {app.providers.supported};
@@ -342,8 +394,10 @@ final class ModelPicker {
       renderCatalogStatus.run();
       boolean discovered = !providerSupport[0] && app.providers.supported;
       JSONArray currentCatalog = app.modelsFor(selected[3]);
-      if (rendered[0] != currentCatalog || renderedSettings[0] != app.modelSettings || settingsLoading[0] != app.modelSettingsLoading || discovered) {
+      if (rendered[0] != currentCatalog || unscoped[0] != app.models || renderedSettings[0] != app.modelSettings
+          || settingsLoading[0] != app.modelSettingsLoading || discovered) {
         rendered[0] = currentCatalog;
+        unscoped[0] = app.models;
         renderedSettings[0] = app.modelSettings; settingsLoading[0] = app.modelSettingsLoading;
         providerSupport[0] = app.providers.supported;
         redraw[0].run();

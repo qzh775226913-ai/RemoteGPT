@@ -33,7 +33,7 @@ final class ConversationStore {
     ConversationState state = new ConversationState();
     state.threadId = id;
     if (inheritSelection) {
-      if (app.modelProvider.isEmpty() || !app.providers.supported) {
+      if (app.modelProvider.isEmpty() || !app.providers.supported && !app.threadId.isEmpty()) {
         state.model = app.model;
         state.effort = app.reasoningEffort;
       }
@@ -52,6 +52,17 @@ final class ConversationStore {
     String connectionState = app.state;
     states.computeIfAbsent(id, key -> create(key, true)).apply(app);
     if (app.connecting) app.state = connectionState;
+  }
+
+  void restoreDraftAfterReconnect(String id, ConversationState draft) {
+    select(id);
+    draft.applyDraft(app);
+    if (id.isEmpty() && draft.threadId.isEmpty() && !draft.modelProvider.isEmpty()) {
+      app.modelProvider = draft.modelProvider;
+      app.model = draft.model;
+      app.reasoningEffort = draft.effort;
+      app.serviceTier = draft.serviceTier;
+    }
   }
 
   void dispatch(String id, Runnable action) {

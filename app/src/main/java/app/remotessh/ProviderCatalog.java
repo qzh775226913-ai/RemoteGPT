@@ -1,10 +1,15 @@
 package app.remotessh;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -25,12 +30,40 @@ final class ProviderCatalog {
       canEdit = row.optBoolean("canEdit") && ("customGateway".equals(type)
           || "bedrock".equals(type) || "gcp".equals(type));
     }
+
+    boolean isGateway() { return "customGateway".equals(type); }
+    boolean isDeepSeek() { return isGateway() && ProviderModels.isDeepSeek(baseUrl); }
+    String envKey() { return id(Json.object(settings, "auth"), "envKey"); }
+    boolean sameRoute(Entry other) {
+      return other != null && baseUrl.equals(other.baseUrl) && settings.toString().equals(other.settings.toString());
+    }
   }
 
   static final class Models {
     JSONArray data = new JSONArray();
     String status = "";
-    boolean loading, ready, saved, restartRequired;
+    String missingKey = "";
+    boolean loading, ready, saved, catalogPending, activationRequired, verified;
+  }
+
+  private static final class PendingAdd {
+    final JSONObject patch;
+    final Set<String> existing;
+
+    PendingAdd(JSONObject patch, Set<String> existing) {
+      this.patch = patch;
+      this.existing = existing;
+    }
+
+    boolean matches(Entry entry) {
+      return entry.isGateway() && entry.name.equals(id(patch, "name"))
+          && sameAddress(entry.baseUrl, id(patch, "baseUrl")) && entry.envKey().equals(id(patch, "envKey"))
+          && !"externallyConfigured".equals(id(Json.object(entry.settings, "auth"), "mode"));
+    }
+
+    private static boolean sameAddress(String first, String second) {
+      return first.equals(second) || (first + "/").equals(second) || first.equals(second + "/");
+    }
   }
 
   private final RemoteApp app;
@@ -38,6 +71,7 @@ final class ProviderCatalog {
   private final Map<String, Models> catalogs = new LinkedHashMap<>();
   String defaultId = "", listError = "";
   boolean supported, loading, unsupported, saving, writeUnsupported;
+  private PendingAdd pendingAdd;
   private int listRevision;
   int presentationRevision;
 
@@ -48,6 +82,7 @@ final class ProviderCatalog {
     catalogs.clear();
     defaultId = listError = "";
     supported = loading = unsupported = saving = writeUnsupported = false;
+    pendingAdd = null;
     listRevision++;
   }
 
@@ -64,14 +99,7 @@ final class ProviderCatalog {
         publish();
         return;
       }
-      entries.clear();
-      for (int i = 0; i < data.length(); i++) {
-        JSONObject row = data.optJSONObject(i);
-        if (row != null) put(row);
-      }
-      defaultId = id(result, "defaultProviderId");
-      listError = "";
-      supported = true;
+      replaceEntries(result, data);
       ensure(app.modelProvider);
       publish();
     }, failure -> {
@@ -82,6 +110,22 @@ final class ProviderCatalog {
       publish();
     });
     publish();
+  }
+
+  private void replaceEntries(JSONObject result, JSONArray data) {
+    Map<String, Entry> previous = new LinkedHashMap<>(entries);
+    entries.clear();
+    for (int i = 0; i < data.length(); i++) {
+      JSONObject row = data.optJSONObject(i);
+      if (row == null) continue;
+      Entry entry = put(row);
+      Entry old = previous.get(entry.id);
+      if (old != null && !entry.sameRoute(old)) catalogs.remove(entry.id);
+    }
+    catalogs.keySet().retainAll(entries.keySet());
+    defaultId = id(result, "defaultProviderId");
+    listError = "";
+    supported = true;
   }
 
   private Entry put(JSONObject row) {
@@ -118,44 +162,109 @@ final class ProviderCatalog {
 
   boolean canWrite() { return app.rpcAvailable() && supported && !writeUnsupported && !saving; }
 
-  boolean requiresRestart(String id) {
-    Models catalog = catalogs.get(id.isEmpty() ? defaultId : id);
-    return catalog != null && catalog.restartRequired;
+  boolean needsModel(String provider) {
+    Entry entry = entries.get(provider);
+    return entry != null && entry.isGateway();
   }
 
-  void save(JSONObject patch, Runnable success, Consumer<String> failure) {
+  String defaultModel(String provider) {
+    Entry entry = entries.get(provider);
+    return entry != null && entry.isDeepSeek() ? ProviderModels.DEEPSEEK_DEFAULT : "";
+  }
+
+  boolean selectForNewConversation(String provider, String model) {
+    if (!app.canSwitchConversation() || !entries.containsKey(provider)) return false;
+    if (!app.threadId.isEmpty()) app.newChat();
+    app.modelProvider = provider;
+    app.model = model;
+    app.reasoningEffort = "";
+    app.inheritedServiceTier = app.effectiveServiceTier = "";
+    app.inheritedTierKnown = app.tierOverrideApplied = false;
+    app.chooseServiceTier("");
+    return true;
+  }
+
+  void save(JSONObject patch, Consumer<Entry> success, Consumer<String> failure) {
     if (!canWrite()) return;
     String target = id(patch, "providerId");
     if (!target.isEmpty() && (!entries.containsKey(target) || !entries.get(target).canEdit)) return;
     saving = true;
     loading = false;
     listRevision++;
-    app.request("modelProvider/config/write", Json.obj("settings", patch), result -> {
-      saving = false;
-      JSONObject row = Json.object(result, "provider");
-      String savedId = id(row, "id");
-      if (savedId.isEmpty() || (!target.isEmpty() && !target.equals(savedId))) {
-        failure.accept("");
+    if (target.isEmpty()) {
+      PendingAdd add = new PendingAdd(patch, new HashSet<>(entries.keySet()));
+      if (pendingAdd != null && pendingAdd.patch.toString().equals(patch.toString())) {
+        reconcile(pendingAdd, success, failure, true);
+        return;
+      }
+      List<Entry> identical = entries.values().stream().filter(add::matches).collect(Collectors.toList());
+      if (identical.size() == 1) {
+        saving = false;
+        success.accept(identical.get(0));
         publish();
         return;
       }
-      put(row);
-      Models synced = new Models();
-      synced.saved = true;
-      // An existing provider's startup definition may still answer model/list.
-      synced.restartRequired = requiresRestart(savedId) || (!target.isEmpty()
-          && patch.length() > (patch.has("name") ? 3 : 2));
-      catalogs.put(savedId, synced);
-      success.run();
-      refresh(savedId);
-      if (savedId.equals(defaultId)) app.refreshModels();
-      publish();
+      write(patch, add, success, failure);
+    } else write(patch, null, success, failure);
+    publish();
+  }
+
+  private void write(JSONObject patch, PendingAdd add, Consumer<Entry> success, Consumer<String> failure) {
+    String target = id(patch, "providerId");
+    app.request("modelProvider/config/write", Json.obj("settings", patch), result -> {
+      JSONObject row = Json.object(result, "provider");
+      String savedId = id(row, "id");
+      if (savedId.isEmpty() || (!target.isEmpty() && !target.equals(savedId))) {
+        if (add != null) reconcile(add, success, failure, false);
+        else failSave(failure, "");
+        return;
+      }
+      Entry entry = new Entry(row);
+      if (!entry.sameRoute(entries.put(entry.id, entry))) catalogs.remove(entry.id);
+      saved(entry, success);
     }, error -> {
-      saving = false;
       writeUnsupported = methodMissing(error);
-      failure.accept(ConnectionFailure.reason(error));
-      publish();
+      Throwable cause = ConnectionFailure.unwrap(error);
+      if (add != null && cause instanceof IOException && !(cause instanceof RpcException))
+        reconcile(add, success, failure, false);
+      else failSave(failure, ConnectionFailure.reason(error));
     });
+  }
+
+  private void reconcile(PendingAdd add, Consumer<Entry> success, Consumer<String> failure, boolean retry) {
+    pendingAdd = add;
+    app.request("modelProvider/list", Json.obj(), result -> {
+      JSONArray data = result.optJSONArray("data");
+      if (data == null) {
+        failSave(failure, UiText.get(R.string.ui_provider_save_unconfirmed));
+        return;
+      }
+      replaceEntries(result, data);
+      List<Entry> matches = entries.values().stream()
+          .filter(entry -> !add.existing.contains(entry.id) && add.matches(entry)).collect(Collectors.toList());
+      if (matches.size() == 1) saved(matches.get(0), success);
+      else if (matches.isEmpty()) {
+        pendingAdd = null;
+        if (retry) write(add.patch, new PendingAdd(add.patch, new HashSet<>(entries.keySet())), success, failure);
+        else failSave(failure, UiText.get(R.string.ui_provider_save_retry));
+      } else failSave(failure, UiText.get(R.string.ui_provider_save_unconfirmed));
+    }, error -> failSave(failure, UiText.get(R.string.ui_provider_save_unconfirmed)));
+    publish();
+  }
+
+  private void saved(Entry entry, Consumer<Entry> success) {
+    saving = false;
+    if (pendingAdd != null && pendingAdd.matches(entry)) pendingAdd = null;
+    models(entry.id).saved = true;
+    success.accept(entry);
+    refresh(entry.id);
+    if (entry.id.equals(defaultId)) app.refreshModels();
+    publish();
+  }
+
+  private void failSave(Consumer<String> failure, String message) {
+    saving = false;
+    failure.accept(message);
     publish();
   }
 
@@ -174,17 +283,45 @@ final class ProviderCatalog {
       catalog.loading = false;
       if (failure == null) {
         catalog.data = data;
-        catalog.ready = true;
-        catalog.status = data.length() == 0 ? "远端未返回可选模型，可使用远端默认" : "已同步远端模型";
+        catalog.ready = data.length() > 0;
+        catalog.catalogPending = false;
+        catalog.status = "已同步远端模型";
+        if (!catalog.ready) catalog.status = needsModel(id) ? "" : "远端未返回可选模型，可使用远端默认";
       } else {
         catalog.status = "刷新失败，保留上次列表：" + ConnectionFailure.reason(failure);
-        Throwable cause = ConnectionFailure.unwrap(failure);
-        if (entries.containsKey(id) && cause instanceof RpcException
-            && ((RpcException) cause).data instanceof JSONObject && "modelProviderNotConfigured".equals(
-                id((JSONObject) ((RpcException) cause).data, "type"))) catalog.restartRequired = true;
+        catalog.catalogPending = entries.containsKey(id) && notConfigured(failure);
       }
       publish();
     });
+  }
+
+  void noteStartFailure(String provider, Models snapshot, Throwable error) {
+    if (snapshot != null && catalogs.get(provider) == snapshot && notConfigured(error)) {
+      snapshot.activationRequired = true;
+      presentationRevision++;
+    }
+  }
+
+  void noteTurnResult(String provider, Models snapshot, String status, String message) {
+    if (catalogs.get(provider) != snapshot) return;
+    Entry entry = entries.get(provider);
+    String variable = entry == null ? "" : entry.envKey();
+    String error = message.toLowerCase(Locale.ROOT);
+    if ("completed".equals(status)) {
+      snapshot.verified = true;
+      snapshot.missingKey = "";
+      snapshot.activationRequired = false;
+    } else if (!variable.isEmpty() && message.contains(variable) && error.contains("environment variable")) {
+      snapshot.verified = false;
+      snapshot.missingKey = variable;
+    }
+    presentationRevision++;
+  }
+
+  private static boolean notConfigured(Throwable failure) {
+    Throwable cause = ConnectionFailure.unwrap(failure);
+    return cause instanceof RpcException && ((RpcException) cause).data instanceof JSONObject
+        && "modelProviderNotConfigured".equals(id((JSONObject) ((RpcException) cause).data, "type"));
   }
 
   private void publish() {

@@ -88,7 +88,7 @@ public class ModelRefreshTest {
     JSONObject stale = request(1);
     JSONObject patch = Json.obj("type", "customGateway", "name", "Team", "baseUrl", "https://gateway.invalid/v1",
         "envKey", "GATEWAY_API_KEY");
-    app.providers.save(patch, () -> {}, error -> fail(error));
+    app.providers.save(patch, saved -> {}, error -> fail(error));
     JSONObject write = request(2);
     assertEquals("modelProvider/config/write", write.getString("method"));
     assertEquals(patch.toString(), write.getJSONObject("params").getJSONObject("settings").toString());
@@ -100,11 +100,17 @@ public class ModelRefreshTest {
     reply(stale, "result", Json.obj("defaultProviderId", "stale", "data", new JSONArray()));
     reply(models, "error", Json.obj("code", -32600, "message", "Provider is not loaded",
         "data", Json.obj("type", "modelProviderNotConfigured", "modelProvider", "team")));
-    waitFor(() -> app.providers.requiresRestart("team"));
+    waitFor(() -> app.providers.models("team").catalogPending);
     assertEquals("openai", app.providers.defaultId);
     assertEquals("Team", app.providers.name("team"));
     assertTrue(app.providers.models("team").saved);
     assertFalse(app.providers.models("team").ready);
+    assertFalse(app.providers.models("team").activationRequired);
+    app.providers.refresh("team");
+    reply(request(4), "result", Json.obj("data", new JSONArray()));
+    waitFor(() -> !app.providers.models("team").loading);
+    assertFalse(app.providers.models("team").ready);
+    assertEquals("", app.providers.models("team").status);
   }
 
   @Test public void providerWriteFailureStaysInTheFormScopeDuringThreadLoading() throws Exception {
@@ -113,7 +119,7 @@ public class ModelRefreshTest {
     waitFor(() -> app.providers.supported);
     app.threadId = app.loadingThread = "recovering";
     String[] message = {""};
-    app.providers.save(Json.obj("type", "customGateway"), () -> fail(), error -> message[0] = error);
+    app.providers.save(Json.obj("type", "customGateway"), saved -> fail(), error -> message[0] = error);
     reply(request(1), "error", Json.obj("code", -32601, "message", "Unsupported"));
     waitFor(() -> app.providers.writeUnsupported);
     assertEquals("RpcException: Unsupported", message[0]);
@@ -194,7 +200,7 @@ public class ModelRefreshTest {
     assertEquals("thread/start", create.getString("method"));
     assertEquals("alpha", create.getJSONObject("params").getString("modelProvider"));
     assertEquals("same", create.getJSONObject("params").getString("model"));
-    reply(create, "result", Json.obj("thread", Json.obj("id", "thread", "modelProvider", "confirmed")));
+    reply(create, "result", Json.obj("model", "same", "thread", Json.obj("id", "thread", "modelProvider", "alpha")));
     JSONObject turn = request(1);
     assertEquals("turn/start", turn.getString("method"));
     assertFalse(turn.getJSONObject("params").has("modelProvider"));
@@ -202,8 +208,178 @@ public class ModelRefreshTest {
       assertEquals("", app.modelProvider);
       app.modelProvider = "beta";
     });
-    assertEquals("confirmed", app.modelProvider);
+    assertEquals("alpha", app.modelProvider);
     app.inConversation("other", () -> assertEquals("beta", app.modelProvider));
+  }
+
+  @Test public void confirmedRouteMustMatchBeforeSendingAnyUserContent() throws Exception {
+    app.profile = new Profile();
+    app.modelProvider = "alpha";
+    app.model = "wanted";
+    app.draftImages.add("/draft.png");
+    assertTrue(app.send("draft"));
+    JSONObject create = request(0);
+    assertFalse(create.getJSONObject("params").has("input"));
+    reply(create, "result", Json.obj("model", "other-model", "thread", Json.obj("id", "other", "modelProvider", "alpha")));
+    assertEquals("thread/unsubscribe", request(1).optString("method"));
+    assertEquals("", app.threadId);
+    assertEquals("alpha", app.modelProvider);
+    assertEquals("draft", app.draftText);
+    assertEquals(java.util.List.of("/draft.png"), app.draftImages);
+  }
+
+  @Test public void uncertainAddReadsNativeDirectoryWithoutSubmittingDuplicate() throws Exception {
+    app.providers.supported = true;
+    JSONObject patch = Json.obj("type", "customGateway", "name", "DeepSeek",
+        "baseUrl", ProviderModels.DEEPSEEK_URL, "envKey", ProviderModels.DEEPSEEK_KEY);
+    String[] confirmed = {""};
+    app.providers.save(patch, entry -> confirmed[0] = entry.id, error -> fail(error));
+    reply(request(0), "result", Json.obj());
+    JSONObject refresh = request(1);
+    assertEquals("modelProvider/list", refresh.optString("method"));
+    reply(refresh, "result", Json.obj("data", new JSONArray().put(deepSeekRow())));
+    waitFor(() -> confirmed[0].equals("deepseek"));
+    assertEquals("model/list", request(2).optString("method"));
+  }
+
+  @Test public void deepSeekPresetSavesAndPreparesExistingDraftWithoutWaitingForCatalog() throws Exception {
+    var owner = Robolectric.buildActivity(android.app.Activity.class).setup();
+    app.profile = new Profile();
+    app.draftText = "keep this";
+    ProviderSettingsDialog manager = new ProviderSettingsDialog(app, new RemoteScreens(owner.get(), false));
+    try {
+      manager.show();
+      reply(request(0), "result", Json.obj("defaultProviderId", "openai", "data", new JSONArray()));
+      waitFor(() -> app.providers.supported);
+      android.view.View directory = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+      assertTrue(findControl(directory, UiText.get(R.string.ui_add_provider), false).performClick());
+      org.robolectric.shadows.ShadowAlertDialog chooser = Shadows.shadowOf(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog());
+      chooser.clickOnItem(0);
+      android.app.AlertDialog preset = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+      assertEquals(UiText.get(R.string.ui_provider_save_and_use), preset.getButton(android.app.AlertDialog.BUTTON_POSITIVE).getText());
+      preset.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+      JSONObject write = request(1);
+      JSONObject settings = write.getJSONObject("params").getJSONObject("settings");
+      assertEquals("modelProvider/config/write", write.optString("method"));
+      assertEquals(ProviderModels.DEEPSEEK_URL, settings.optString("baseUrl"));
+      assertEquals(ProviderModels.DEEPSEEK_KEY, settings.optString("envKey"));
+      assertFalse(settings.has("model"));
+      reply(write, "result", Json.obj("provider", deepSeekRow()));
+      waitFor(() -> app.modelProvider.equals("deepseek"));
+      assertEquals(ProviderModels.DEEPSEEK_DEFAULT, app.model);
+      assertEquals("keep this", app.draftText);
+      assertFalse(app.providers.models("deepseek").verified);
+      assertEquals("model/list", request(2).optString("method"));
+    } finally {
+      manager.dismiss();
+      owner.pause().stop().destroy();
+    }
+  }
+
+  @Test public void earlyGatewayFailureRestoresFirstPayloadInItsOwnConversation() throws Exception {
+    app.profile = new Profile();
+    app.providers.supported = true;
+    app.providers.entries.put("deepseek", new ProviderCatalog.Entry(deepSeekRow()));
+    app.modelProvider = "deepseek";
+    app.draftImages.add("/draft.png");
+    FileAttachment file = new FileAttachment("draft", "/draft", 42);
+    app.draftFiles.add(file);
+    assertTrue(app.send("retry me"));
+    JSONObject start = request(0);
+    assertEquals(ProviderModels.DEEPSEEK_DEFAULT, start.getJSONObject("params").optString("model"));
+    reply(start, "result", Json.obj("model", ProviderModels.DEEPSEEK_DEFAULT,
+        "thread", Json.obj("id", "new", "modelProvider", "deepseek")));
+    JSONObject turn = request(1);
+    app.conversationStore.select("other");
+    event("turn/started", Json.obj("threadId", "new", "turn", Json.obj("id", "first")));
+    event("turn/completed", Json.obj("threadId", "new", "turn", Json.obj("id", "first", "status", "failed",
+        "error", Json.obj("message", "Missing environment variable: DEEPSEEK_API_KEY"))));
+    reply(turn, "result", Json.obj("turn", Json.obj("id", "first")));
+    waitFor(() -> app.providers.models("deepseek").missingKey.equals(ProviderModels.DEEPSEEK_KEY));
+    assertFalse(app.providers.models("deepseek").verified);
+    assertEquals("other", app.threadId);
+    assertTrue(app.draftImages.isEmpty());
+    assertTrue(app.draftText.isEmpty());
+    app.inConversation("new", () -> {
+      assertEquals("retry me", app.draftText);
+      assertEquals(java.util.List.of("/draft.png"), app.draftImages);
+      assertEquals(java.util.List.of(file), app.draftFiles);
+      assertNull(app.providerAttempt);
+    });
+  }
+
+  @Test public void gatewayChoicesDoNotPresentFallbackGptAsDeepSeek() throws Exception {
+    JSONArray fallback = new JSONArray().put(Json.obj("model", "gpt-6.2-sol"));
+    JSONArray choices = ProviderModels.choices(new ProviderCatalog.Entry(deepSeekRow()), fallback, fallback);
+    assertEquals(2, choices.length());
+    assertEquals(ProviderModels.DEEPSEEK_DEFAULT, ModelOptions.id(choices.getJSONObject(0)));
+    assertEquals("deepseek-v4-pro", ModelOptions.id(choices.getJSONObject(1)));
+    assertEquals(0, ProviderModels.choices(new ProviderCatalog.Entry(Json.obj("id", "generic",
+        "settings", Json.obj("type", "customGateway"))), new JSONArray(fallback.toString()), fallback).length());
+  }
+
+  @Test public void onlyLiveTurnConfirmsGateway() throws Exception {
+    app.profile = new Profile();
+    app.providers.supported = true;
+    app.providers.entries.put("deepseek", new ProviderCatalog.Entry(deepSeekRow()));
+    assertTrue(app.providers.selectForNewConversation("deepseek", ProviderModels.DEEPSEEK_DEFAULT));
+    assertTrue(app.send("hello"));
+    reply(request(0), "result", Json.obj("model", ProviderModels.DEEPSEEK_DEFAULT,
+        "thread", Json.obj("id", "new", "modelProvider", "deepseek")));
+    reply(request(1), "result", Json.obj("turn", Json.obj("id", "first")));
+    waitFor(() -> app.providerAttempt != null && app.providerAttempt.accepted);
+    JSONObject completion = Json.obj("threadId", "new", "turn", Json.obj("id", "first", "status", "completed"));
+    app.replaying = true;
+    event("turn/completed", completion);
+    assertFalse(app.providers.models("deepseek").verified);
+    assertNotNull(app.providerAttempt);
+    app.replaying = false;
+    event("turn/completed", completion);
+    assertTrue(app.providers.models("deepseek").verified);
+    assertNull(app.providerAttempt);
+  }
+
+  @Test public void reconnectRestoresExplicitUnstartedRouteWithItsDraft() {
+    app.modelProvider = "deepseek";
+    app.model = "deepseek-v4-pro";
+    app.draftText = "draft from original connection";
+    app.checkpoint();
+    ConversationState draft = app.conversationStore.get("");
+    app.disconnect();
+    app.modelProvider = app.model = app.draftText = "";
+    app.conversationStore.restoreDraftAfterReconnect("", draft);
+    assertEquals("deepseek", app.modelProvider);
+    assertEquals("deepseek-v4-pro", app.model);
+    assertEquals("draft from original connection", app.draftText);
+    app.conversationStore.select("other");
+    assertEquals("", app.modelProvider);
+    assertEquals("", app.model);
+  }
+
+  @Test public void earlierTurnCannotVerifyAnEditedProvider() throws Exception {
+    app.profile = new Profile();
+    app.providers.supported = true;
+    app.providers.entries.put("deepseek", new ProviderCatalog.Entry(deepSeekRow()));
+    ProviderCatalog.Models original = app.providers.models("deepseek");
+    app.providers.save(Json.obj("type", "customGateway", "providerId", "deepseek",
+        "baseUrl", "https://gateway.example"), entry -> {}, error -> fail(error));
+    JSONObject edited = deepSeekRow().put("baseUrl", "https://gateway.example");
+    reply(request(0), "result", Json.obj("provider", edited));
+    waitFor(() -> app.providers.models("deepseek") != original);
+    app.providers.noteTurnResult("deepseek", original, "completed", "");
+    assertFalse(app.providers.models("deepseek").verified);
+  }
+
+  private JSONObject deepSeekRow() {
+    return Json.obj("id", "deepseek", "name", "DeepSeek", "canEdit", true, "baseUrl", ProviderModels.DEEPSEEK_URL,
+        "settings", Json.obj("type", "customGateway", "auth", Json.obj("mode", "environmentVariable",
+            "envKey", ProviderModels.DEEPSEEK_KEY)));
+  }
+
+  private void event(String method, JSONObject params) throws Exception {
+    Method receive = RemoteApp.class.getDeclaredMethod("event", JSONObject.class);
+    receive.setAccessible(true);
+    receive.invoke(app, Json.obj("method", method, "params", params));
   }
 
   @Test public void automaticRefreshRunsEveryThirtySecondsWithoutPickerOrDuplicateTimers() throws Exception {

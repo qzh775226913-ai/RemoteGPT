@@ -587,6 +587,9 @@ public final class MainActivity extends Activity {
       scroll.follow();
       historyLimit=60;firstRender=true;
       messageUpdatesPaused = false;
+    } else if (input != null && !app.draftText.contentEquals(input.getText())) {
+      input.setText(app.draftText);
+      input.setSelection(input.length());
     }
     if(app.threadId.isEmpty() && app.items.isEmpty())chrome.keepComposerOpen();
     ComposerRenderCache.text(title,app.threadTitle.isEmpty() ? (app.threadId.isEmpty() ? getString(R.string.app_name) : UiText.get(R.string.ui_unnamed_conversation)) : app.threadTitle);
@@ -913,12 +916,9 @@ public final class MainActivity extends Activity {
       showDrawer();
       return;
     }
-    if (app.threadId.isEmpty() && app.providers.requiresRestart(app.modelProvider)) {
-      toast(UiText.get(R.string.ui_provider_restart_to_apply)); return;
-    }
     String s = input.getText().toString().trim();
     if (s.isEmpty() && app.draftImages.isEmpty() && app.draftFiles.isEmpty()) return;
-    app.send(s);
+    if (!app.send(s)) return;
     input.setText("");
     ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
         .hideSoftInputFromWindow(input.getWindowToken(), 0);
@@ -1202,7 +1202,10 @@ public final class MainActivity extends Activity {
               if (ConnectionSetupUi.canContinue(app, rawDiagnostic)) {
                 ConnectionSetupUi.continueWithoutPersistence(this, app); return;
               }
-              input.setText(app.unsentText);
+              String failed = app.unsentText;
+              if (app.providerConfig != null && input.length() > 0 && !failed.contentEquals(input.getText()))
+                failed += "\n\n" + input.getText();
+              input.setText(failed);
               input.setSelection(input.length());
               app.clearError();
             })

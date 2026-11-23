@@ -29,7 +29,9 @@ R-34 实现原生目录、配置管理、新对话选择与历史筛选。分叉
 | 已有对话换模型 | 同一个 Provider 内可继续用 `turn/start.model`。已保存的 Provider 随会话固定，`turn/start` 没有切换 Provider 的字段。显式指定不同 Provider 的 `thread/resume` 也无法改写现有会话。 |
 | 从旧对话跨 Provider 继续 | `thread/fork` 接受 `modelProvider` 和 `model`，上游实现将它们传入新会话配置。由用户明确选择分叉，产生新 ID。确认前说明从源会话复制的历史会由目标 Provider 处理。旧会话继续使用旧 Provider。客户端需为 `thread/fork` 接入快照、加载订阅与托管重放基线，保留源会话的待发消息、审批和通知身份。目标权限或认证失败后仍可浏览原历史。 |
 | 多 Provider 历史 | 普通 `thread/list` 省略 `modelProviders` 时仅查启动默认 Provider。需要跨 Provider 浏览时传空数组，或显式筛选目标 ID。重连读取 `thread.modelProvider`，还原目录与偏好。用上游的 `modelProviderNotConfigured`／`modelProviderPolicyConflict` 说明无法发送的原因，允许只读。应保留继承、未知和服务端确认三类状态。 |
-| 新建或编辑 Provider | 原生 `modelProvider/config/write` 按类型局部保存，未填写的字段沿用旧值，允许的空值移除覆盖。该调用不选默认、不登录，也不验证上游可用性。显式目录读取使用启动时加载的 Provider 定义，新定义或部分编辑可能需在空闲后重启生效。管理页按 `canEdit` 展示支持的字段，保存后用模型目录判断当前进程是否可用。改远端默认和 OAuth 属于独立操作。避免读取或保存凭据值及从全配置拉取认证信息。 |
+| 新建或编辑 Provider | 原生 `modelProvider/config/write` 按类型局部保存，未填写的字段沿用旧值，允许的空值移除覆盖。管理页按 `canEdit` 展示支持的字段。保存、模型目录查询与实际认证各有独立结果。改远端默认和 OAuth 属于独立操作。凭据值由远端启动环境提供。 |
+
+2026-11-23 补充核对 Codex CLI `0.171.0`。在隔离目录和合成回环端点上，新增网关后，带该 Provider 的 `model/list` 仍可能收到 `modelProviderNotConfigured`，显式提交 Provider 和模型的 `thread/start` 与后续首轮请求已经可以使用新定义。省略模型会继承远端通用默认值，模型列表也可能回退到内置目录。客户端用显式模型创建网关对话，在发送正文与附件前校验返回的服务商和模型。目录状态只用于呈现，首个实时成功轮次确认当前配置可用。在同一进程中，编辑前已启动的对话继续使用当时加载的端点。
 
 **工程量预估**。一位熟悉项目的维护者，含合成协议回归，实机与真实账户验收另计。
 

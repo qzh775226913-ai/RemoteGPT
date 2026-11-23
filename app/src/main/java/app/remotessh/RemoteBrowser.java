@@ -47,7 +47,7 @@ final class RemoteBrowser {
     this.app = app;
     remoteSearch = () -> { if (app.connected && isShowing()) app.refreshThreads(false); };
     this.ui = new RemoteScreens(activity, dark);
-    providerSettings = new ProviderSettingsDialog(app, ui);
+    providerSettings = new ProviderSettingsDialog(app, ui, this::useProvider);
     providerFilter = new ProviderHistoryFilter(app, ui, this::isShowing);
     this.actions = actions;
     LinearLayout root = ui.column();
@@ -199,6 +199,12 @@ final class RemoteBrowser {
     search.removeCallbacks(remoteSearch);
     providerFilter.dismiss();
     dialog.dismiss();
+  }
+
+  private boolean useProvider(String provider, String model) {
+    if (!isShowing() || !app.providers.selectForNewConversation(provider, model)) return false;
+    dismiss();
+    return true;
   }
 
   void openProject(String path) {

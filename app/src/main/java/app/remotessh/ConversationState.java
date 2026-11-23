@@ -17,6 +17,8 @@ final class ConversationState {
   QuestionUiState questionUi = new QuestionUiState();
   long savedInteractionRevision;
   String modelProvider = "";
+  TurnController.ProviderAttempt providerAttempt;
+  ProviderCatalog.Models providerConfig;
   String serviceTier = "", inheritedServiceTier = "", effectiveServiceTier = "", effectiveModel = "";
   boolean inheritedTierKnown, tierOverrideApplied;
   boolean busy, steering, readOnly, remoteRunning, replaying, stopping;
@@ -31,6 +33,8 @@ final class ConversationState {
     contextUsage = a.contextUsage;
     threadId=a.threadId; turnId=a.turnId; title=a.threadTitle; cwd=a.threadCwd; state=a.state; error=a.error;
     modelProvider=a.modelProvider; model=a.model; effort=a.reasoningEffort; unsent=a.unsentText; draft=a.draftText;
+    providerAttempt = a.providerAttempt;
+    providerConfig = a.providerConfig;
     serviceTier=a.serviceTier; inheritedServiceTier=a.inheritedServiceTier; effectiveServiceTier=a.effectiveServiceTier;
     effectiveModel=a.effectiveModel; inheritedTierKnown=a.inheritedTierKnown; tierOverrideApplied=a.tierOverrideApplied;
     permission=a.permissionMode; busy=a.busy; steering=a.steering; readOnly=a.readOnly; remoteRunning=a.remoteRunning; replaying=a.replaying; stopping=a.stopping;
@@ -46,6 +50,8 @@ final class ConversationState {
     a.contextUsage = contextUsage;
     a.threadId=threadId; a.turnId=turnId; a.threadTitle=title; a.threadCwd=cwd; a.state=state; a.error=error;
     a.modelProvider=modelProvider; a.model=model; a.reasoningEffort=effort;
+    a.providerAttempt = providerAttempt;
+    a.providerConfig = providerConfig;
     a.serviceTier=serviceTier; a.inheritedServiceTier=inheritedServiceTier; a.effectiveServiceTier=effectiveServiceTier;
     a.effectiveModel=effectiveModel; a.inheritedTierKnown=inheritedTierKnown; a.tierOverrideApplied=tierOverrideApplied;
     a.permissionMode=permission; a.busy=busy; a.steering=steering; a.readOnly=readOnly; a.remoteRunning=remoteRunning; a.replaying=replaying; a.stopping=stopping;

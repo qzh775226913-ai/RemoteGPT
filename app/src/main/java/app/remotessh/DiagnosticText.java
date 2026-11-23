@@ -25,6 +25,18 @@ final class DiagnosticText {
     return new DiagnosticText(ConnectionFailure.operationError(method,snapshot,failure),
         () -> ConnectionFailure.operationError(method,snapshot,failure,true));
   }
+  static DiagnosticText providerModelRequired() {
+    return new DiagnosticText("请为此服务商选择模型或填写模型 ID。",
+        () -> UiText.get(R.string.ui_provider_select_model));
+  }
+  static DiagnosticText providerRouteMismatch() {
+    return new DiagnosticText("远端返回的服务商或模型与选择不一致。消息已保留在草稿中。",
+        () -> UiText.get(R.string.ui_provider_route_mismatch));
+  }
+  static DiagnosticText providerKeyMissing(String variable) {
+    return new DiagnosticText("远端 Codex 进程缺少 " + variable + "。",
+        () -> UiText.get(R.string.ui_provider_missing_key, variable));
+  }
   private static Throwable snapshot(Throwable failure) {
     Throwable unwrapped = ConnectionFailure.unwrap(failure);
     if (unwrapped instanceof RpcException) {

@@ -12,13 +12,25 @@ final class TurnController {
 
   TurnController(RemoteApp app) { this.app = app; }
 
-  public void send(String text) {
-    sendPayload(text,new ArrayList<>(app.draftImages),new ArrayList<>(app.draftFiles));
+  public boolean send(String text) {
+    return sendPayload(text,new ArrayList<>(app.draftImages),new ArrayList<>(app.draftFiles));
   }
 
-  private void sendPayload(String text,List<String> attachments,List<FileAttachment> files) {
-    if (app.isRestartingRemote() || app.recoveryInProgress() || app.replaying || !app.connected || app.busy || app.readOnly || app.attaching || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return;
-    if (!app.validateServiceTier()) return;
+  private boolean sendPayload(String text,List<String> attachments,List<FileAttachment> files) {
+    if (app.isRestartingRemote() || app.recoveryInProgress() || app.replaying || !app.connected || app.busy || app.readOnly || app.attaching || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return false;
+    String provider = app.modelProvider;
+    if (app.threadId.isEmpty() && app.providers.needsModel(provider)) {
+      String fallback = app.providers.defaultModel(provider);
+      if (app.model.isEmpty() && fallback.isEmpty()
+          || !fallback.isEmpty() && !app.model.isEmpty() && !ProviderModels.isDeepSeekModel(app.model)) {
+        showError(DiagnosticText.providerModelRequired());
+        app.changed();
+        return false;
+      }
+      if (app.model.isEmpty()) app.model = fallback;
+    }
+    if (!app.validateServiceTier()) return false;
+    ProviderCatalog.Models route = app.providers.needsModel(provider) ? app.providers.models(provider) : null;
     app.busy = true;
     app.stopping = false;
     app.unsentText = text;
@@ -46,15 +58,29 @@ final class TurnController {
           "thread/start",
           p,
           r -> {
-            app.threadId = Json.object(r, "thread").optString("id");
-            if (app.threadId.isEmpty()) {
+            String created = Json.object(r, "thread").optString("id");
+            if (created.isEmpty()) {
               app.busy = false;
               app.error = "远端没有返回会话 ID";
               app.changed();
               return;
             }
-            String provider = ProviderCatalog.threadProvider(r);
-            if (!provider.isEmpty()) app.modelProvider = provider;
+            String confirmed = ProviderCatalog.threadProvider(r);
+            String requested = p.optString("model");
+            if (!provider.isEmpty() && (!provider.equals(confirmed)
+                || !requested.isEmpty() && !requested.equals(ProviderCatalog.id(r, "model"))
+                || route != null && app.providers.models(provider) != route)) {
+              app.request("thread/unsubscribe", Json.obj("threadId", created), ignored -> {});
+              app.busy = false;
+              app.state = "已连接";
+              showError(DiagnosticText.providerRouteMismatch());
+              restoreText(text);
+              app.changed();
+              return;
+            }
+            app.threadId = created;
+            app.providerConfig = route;
+            if (!confirmed.isEmpty()) app.modelProvider = confirmed;
             app.threadCwd = Json.object(r, "thread").optString("cwd", r.optString("cwd", app.profile.cwd));
             app.journalPath=Json.object(r,"thread").optString("path");app.journal=new ConversationJournal();app.savePermission();
             PermissionMode remotePermission=PermissionMode.fromRemote(r.opt("approvalPolicy"),r.optJSONObject("sandbox"),r.optString("approvalsReviewer"));
@@ -71,9 +97,36 @@ final class TurnController {
             app.rememberLoadedThread();
             app.threadTitle = text;
             app.save();
-            startTurn(FileAttachment.message(text,files), attachments,()->app.draftFiles.removeAll(files),null);
+            startMessage(text, attachments, files);
+          }, failure -> {
+            app.providers.noteStartFailure(provider, route, failure);
+            if (!provider.isEmpty()) restoreText(text);
           });
-    } else startTurn(FileAttachment.message(text,files), attachments,()->app.draftFiles.removeAll(files),null);
+    } else startMessage(text, attachments, files);
+    return true;
+  }
+
+  private void startMessage(String text, List<String> attachments, List<FileAttachment> files) {
+    String provider = app.modelProvider;
+    ProviderAttempt attempt = null;
+    if (app.providerConfig != null && !app.providerConfig.verified) {
+      Map<String, android.graphics.Bitmap> previews = new HashMap<>();
+      for (String path : attachments)
+        if (app.draftImagePreviews.containsKey(path)) previews.put(path, app.draftImagePreviews.get(path));
+      attempt = new ProviderAttempt(provider, app.providerConfig, new PendingMessage(text, attachments, files, previews));
+      app.providerAttempt = attempt;
+    }
+    startTurn(FileAttachment.message(text, files), attachments, () -> app.draftFiles.removeAll(files), null, attempt);
+  }
+
+  private void restoreText(String text) {
+    app.unsentText = text;
+    if (app.draftText.isEmpty()) app.draftText = text;
+  }
+
+  private void showError(DiagnosticText diagnostic) {
+    app.errorDiagnostic = diagnostic;
+    app.error = diagnostic.raw;
   }
 
   private static final class PendingMessage {
@@ -85,6 +138,46 @@ final class TurnController {
       this.text=text;this.images=images;this.files=files;this.previews=previews;
     }
     String preview(){return text.isEmpty()?"附件 · "+images.size()+" 张图片、"+files.size()+" 个文件":text;}
+  }
+
+  static final class ProviderAttempt {
+    final String provider;
+    final ProviderCatalog.Models config;
+    final PendingMessage message;
+    String turnId = "";
+    boolean accepted;
+    JSONObject completion;
+
+    ProviderAttempt(String provider, ProviderCatalog.Models config, PendingMessage message) {
+      this.provider = provider;
+      this.config = config;
+      this.message = message;
+    }
+  }
+
+  void providerTurnStarted(String id) {
+    ProviderAttempt attempt = app.providerAttempt;
+    if (attempt != null && attempt.turnId.isEmpty()) attempt.turnId = id;
+  }
+
+  void providerTurnCompleted(JSONObject turn) {
+    ProviderAttempt attempt = app.providerAttempt;
+    if (attempt == null || attempt.turnId.isEmpty() || !attempt.turnId.equals(turn.optString("id"))) return;
+    attempt.completion = turn;
+    if (attempt.accepted) finishProviderAttempt(attempt);
+  }
+
+  private void finishProviderAttempt(ProviderAttempt attempt) {
+    app.providerAttempt = null;
+    String status = attempt.completion.optString("status");
+    String error = Json.object(attempt.completion, "error").optString("message");
+    if ("failed".equals(status)) {
+      restoreText(attempt.message.text);
+      restoreQueuedAttachments(attempt.message);
+    }
+    app.providers.noteTurnResult(attempt.provider, attempt.config, status, error);
+    if ("failed".equals(status) && !attempt.config.missingKey.isEmpty() && app.providers.models(attempt.provider) == attempt.config)
+      showError(DiagnosticText.providerKeyMissing(attempt.config.missingKey));
   }
   private final Map<String, PendingMessage> pendingMessages = new HashMap<>();
   private final Set<String> readyMessages = new HashSet<>();
@@ -124,11 +217,15 @@ final class TurnController {
   }
   int remainingImages() {
     PendingMessage message=pendingMessages.get(queueKey());
-    return Math.max(0,MediaFiles.MAX_ATTACHMENTS-app.draftImages.size()-(message==null?0:message.images.size()));
+    ProviderAttempt attempt = app.providerAttempt;
+    long reserved = attempt == null ? 0 : attempt.message.images.stream().filter(path -> !app.draftImages.contains(path)).count();
+    return (int) Math.max(0,MediaFiles.MAX_ATTACHMENTS-app.draftImages.size()-(message==null?0:message.images.size())-reserved);
   }
   int remainingFiles() {
     PendingMessage message=pendingMessages.get(queueKey());
-    return Math.max(0,FileAttachment.MAX_FILES-app.draftFiles.size()-(message==null?0:message.files.size()));
+    ProviderAttempt attempt = app.providerAttempt;
+    long reserved = attempt == null ? 0 : attempt.message.files.stream().filter(file -> !app.draftFiles.contains(file)).count();
+    return (int) Math.max(0,FileAttachment.MAX_FILES-app.draftFiles.size()-(message==null?0:message.files.size())-reserved);
   }
   private void drainQueuedMessage() {
     if (readyMessages.contains(queueKey())) sendQueuedMessage();
@@ -171,6 +268,11 @@ final class TurnController {
   }
 
   void startTurn(String text,List<String> attachments,Runnable accepted,java.util.function.Consumer<Throwable> failure) {
+    startTurn(text, attachments, accepted, failure, null);
+  }
+
+  private void startTurn(String text, List<String> attachments, Runnable accepted,
+      java.util.function.Consumer<Throwable> failure, ProviderAttempt attempt) {
     final PermissionMode sentPermission = app.permissionMode;
     final ForcedApprovalController.State forceGrant = app.forcedApprovalState;
     final long forceRevision = forceGrant.revision;
@@ -219,8 +321,21 @@ final class TurnController {
             if (app.stopping) app.interrupt();
           }
           if(accepted!=null)accepted.run();
+          if (attempt != null && app.providerAttempt == attempt) {
+            attempt.turnId = turn.optString("id", attempt.turnId);
+            attempt.accepted = true;
+            if (attempt.completion != null && attempt.turnId.equals(attempt.completion.optString("id")))
+              finishProviderAttempt(attempt);
+          }
           app.changed();
-        },failure);
+        }, attempt == null ? failure : rejected -> {
+          if (app.providerAttempt != attempt) return;
+          app.providerAttempt = null;
+          app.items.remove(optimistic);
+          restoreText(attempt.message.text);
+          restoreQueuedAttachments(attempt.message);
+          app.providers.noteTurnResult(attempt.provider, attempt.config, "failed", ConnectionFailure.reason(rejected));
+        });
   }
 
   void clearReady() { readyMessages.clear(); }

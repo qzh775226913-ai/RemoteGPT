@@ -23,6 +23,8 @@ public final class RemoteApp extends Application {
   public ModelSettings modelSettings = new ModelSettings();
   public boolean modelSettingsLoading;
   String modelProvider = "";
+  TurnController.ProviderAttempt providerAttempt;
+  ProviderCatalog.Models providerConfig;
   final ProviderCatalog providers = new ProviderCatalog(this);
   private int settingsRevision;
   private boolean serviceTierProtocol;
@@ -516,7 +518,7 @@ public final class RemoteApp extends Application {
     profile = p;
     journalPath="";journal=new ConversationJournal();effectivePermissionMode=PermissionMode.INHERIT;interactions=new InteractionHistory();savedInteractionRevision=0;
     reconnectThread = targetThread;
-    model = "";
+    model = modelProvider = "";
     reasoningEffort = "";
     serviceTier = ""; inheritedServiceTier = ""; effectiveServiceTier = ""; effectiveModel = "";
     inheritedTierKnown = false; tierOverrideApplied = false; serviceTierProtocol = false;
@@ -962,7 +964,7 @@ public final class RemoteApp extends Application {
     modelRefresh.stop();
     providers.clear();
     threadDirectory.providerFilter = null;
-    modelProvider = "";
+    providerAttempt = null; providerConfig = null;
     questionUi = new QuestionUiState();
     forcedApprovalState = new ForcedApprovalController.State();
     journalPolling.clear();
@@ -1139,19 +1141,12 @@ public final class RemoteApp extends Application {
 
   private void reconnect(boolean resume) {
     if (profile == null || connecting || attaching || busy) return;
-    String id = threadId.isEmpty() ? profile.lastThread : threadId;
-    String draft = unsentText, text = draftText;
-    List<String> images = new ArrayList<>(draftImages);
-    List<FileAttachment> files = new ArrayList<>(draftFiles);
-    Map<String, android.graphics.Bitmap> previews = new HashMap<>(draftImagePreviews);
+    String id = threadId.isEmpty() && modelProvider.isEmpty() ? profile.lastThread : threadId;
+    checkpoint();
+    ConversationState draft = conversationStore.get(threadId);
     connect(profile, id);
     resumeAfterReconnect = resume && !id.isEmpty();
-    conversationStore.select(id);
-    unsentText = draft;
-    draftText = text;
-    draftImages.addAll(images);
-    draftFiles.addAll(files);
-    draftImagePreviews.putAll(previews);
+    conversationStore.restoreDraftAfterReconnect(id, draft);
     changed();
   }
 
@@ -1381,7 +1376,7 @@ public final class RemoteApp extends Application {
   void rememberLoadedThread() { loadedThreads.add(threadId); }
   void noteServiceTierProtocol() { serviceTierProtocol = true; }
 
-  public void send(String text) { turns.send(text); }
+  public boolean send(String text) { return turns.send(text); }
   public String queuedMessage() { return turns.queuedMessage(); }
   public boolean queueMessage(String text) { return turns.queueMessage(text, false); }
   public boolean queueMessage(String text, boolean includeAttachments) { return turns.queueMessage(text, includeAttachments); }
@@ -1660,6 +1655,7 @@ public final class RemoteApp extends Application {
       busy = true;
       remoteRunning = true;
       turnId = Json.object(p, "turn").optString("id");
+      if (!historical) turns.providerTurnStarted(turnId);
       if (stopping) interrupt();
     } else if (method.equals("turn/completed")) {
       retryAttempts = 0;
@@ -1691,6 +1687,7 @@ public final class RemoteApp extends Application {
         if (historical) historicalError(turn.optString("id"), message);
         else error = message;
       }
+      if (!historical) turns.providerTurnCompleted(turn);
       if (!historical && turn.optString("status").equals("completed") && liveStatus != null && approvals.isEmpty())
         liveStatus.complete(threadId);
       if (!historical) refreshThreads(false);

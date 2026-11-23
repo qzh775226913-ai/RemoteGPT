@@ -65,6 +65,10 @@ A real remote response is the completion check. An SSH connection or successful 
 
 Use the model panel to choose the remote model, reasoning effort and speed. Model metadata refreshes every 30 seconds while connected. Send a message to apply selection changes to the next turn. Permissions also take effect with the next message.
 
+### Use DeepSeek
+
+Set `DEEPSEEK_API_KEY` in the environment that launches Codex on the SSH host. Once connected, open **Remote control → Edit providers → Add provider → DeepSeek** and tap **Save and use for new chat**. The preset selects `deepseek-flash`. You can switch to `deepseek-v4-pro` in the model panel. The first successful turn confirms the connection. For a custom gateway without a confirmed catalog, enter a model ID in the model panel.
+
 Use the system picker to attach images and files. Each message supports up to 4 images (20 MiB each) and 8 other files (100 MiB each). Image decoding depends on the phone. Images can be previewed and saved from the conversation.
 
 ## 4. Troubleshoot

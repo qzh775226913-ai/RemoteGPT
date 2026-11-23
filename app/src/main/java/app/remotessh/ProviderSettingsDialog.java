@@ -8,6 +8,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BiPredicate;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -16,13 +17,19 @@ final class ProviderSettingsDialog {
   private final RemoteApp app;
   private final RemoteScreens screen;
   private final DialogUi ui;
+  private final BiPredicate<String, String> useProvider;
   private Dialog directory;
   private AlertDialog editor;
   private Runnable listener;
 
   ProviderSettingsDialog(RemoteApp app, RemoteScreens screen) {
+    this(app, screen, app.providers::selectForNewConversation);
+  }
+
+  ProviderSettingsDialog(RemoteApp app, RemoteScreens screen, BiPredicate<String, String> useProvider) {
     this.app = app;
     this.screen = screen;
+    this.useProvider = useProvider;
     ui = new DialogUi(screen.activity, screen.bg, screen.fg, screen.muted, screen.panel, screen.muted);
   }
 
@@ -90,7 +97,7 @@ final class ProviderSettingsDialog {
       note(list, UiText.get(R.string.ui_server_default_provider, catalog.name(catalog.defaultId)));
     if (catalog.writeUnsupported) note(list, UiText.get(R.string.ui_provider_management_unsupported));
     else {
-      TextView add = screen.button(UiText.get(R.string.ui_add_custom_gateway), true, () -> edit(null));
+      TextView add = screen.button(UiText.get(R.string.ui_add_provider), true, this::choosePreset);
       add.setEnabled(catalog.canWrite());
       list.addView(add);
     }
@@ -101,17 +108,23 @@ final class ProviderSettingsDialog {
       details.addView(screen.text(entry.name, 16));
       if (!entry.baseUrl.isEmpty()) note(details, entry.baseUrl);
       ProviderCatalog.Models models = catalog.models(entry.id);
-      if (models.restartRequired) note(details, UiText.get(R.string.ui_provider_restart_to_apply));
-      else if (models.saved) note(details, UiText.get(models.ready
-          ? R.string.ui_provider_available : R.string.ui_provider_saved));
-      if (models.saved && !models.ready && !models.loading && !models.restartRequired && !models.status.isEmpty())
+      if (!models.missingKey.isEmpty()) note(details, UiText.get(R.string.ui_provider_missing_key, models.missingKey));
+      else if (models.activationRequired) note(details, UiText.get(R.string.ui_provider_restart_to_apply));
+      else if (models.verified) note(details, UiText.get(R.string.ui_provider_verified));
+      else if (models.saved) note(details, UiText.get(R.string.ui_provider_saved_unverified));
+      if (models.saved && !models.ready && !models.loading && !models.catalogPending && !models.status.isEmpty())
         note(details, UiPresentation.modelStatus(models.status));
       row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+      LinearLayout actions = screen.column();
       if (entry.canEdit && !catalog.writeUnsupported) {
-        TextView edit = screen.button(UiText.get(R.string.ui_edit_provider), false, () -> edit(entry));
+        TextView edit = screen.button(UiText.get(R.string.ui_edit_provider), false, () -> edit(entry, false));
         edit.setEnabled(catalog.canWrite());
-        row.addView(edit);
+        actions.addView(edit);
       } else note(details, UiText.get(R.string.ui_read_only));
+      if (entry.isDeepSeek())
+        actions.addView(screen.button(UiText.get(R.string.ui_use_provider), false,
+            () -> openNewConversation(entry, ProviderModels.DEEPSEEK_DEFAULT)));
+      row.addView(actions);
       list.addView(row);
     }
   }
@@ -122,7 +135,36 @@ final class ProviderSettingsDialog {
     parent.addView(label);
   }
 
-  private void edit(ProviderCatalog.Entry entry) {
+  private void choosePreset() {
+    if (!app.providers.canWrite()) return;
+    AlertDialog window = new AlertDialog.Builder(screen.activity)
+        .setTitle(UiText.get(R.string.ui_add_provider))
+        .setItems(new String[] {"DeepSeek", UiText.get(R.string.ui_add_custom_gateway)}, (ignored, index) -> {
+          if (index == 0) {
+            for (ProviderCatalog.Entry entry : app.providers.entries.values()) {
+              if (entry.isDeepSeek()) {
+                openNewConversation(entry, ProviderModels.DEEPSEEK_DEFAULT);
+                return;
+              }
+            }
+          }
+          edit(null, index == 0);
+        })
+        .setNegativeButton(UiText.get(R.string.ui_cancel), null).show();
+    own(window);
+  }
+
+  private void openNewConversation(ProviderCatalog.Entry entry, String model) {
+    if (useProvider.test(entry.id, model)) dismiss();
+    else ui.toast(UiText.get(R.string.ui_connecting_session_or_uploading_attachment_please_wait));
+  }
+
+  private void own(AlertDialog window) {
+    editor = window;
+    window.setOnDismissListener(ignored -> { if (editor == window) editor = null; });
+  }
+
+  private void edit(ProviderCatalog.Entry entry, boolean deepSeek) {
     if (!app.providers.canWrite()) return;
     int generation = app.connectionGeneration();
     LinearLayout form = ui.column();
@@ -133,6 +175,10 @@ final class ProviderSettingsDialog {
     JSONObject settings = entry == null ? Json.obj() : entry.settings;
     switch (type) {
       case "customGateway":
+        if (deepSeek) {
+          note(form, UiText.get(R.string.ui_provider_preset_setup, ProviderModels.DEEPSEEK_DEFAULT, ProviderModels.DEEPSEEK_KEY));
+          break;
+        }
         field(form, fields, initial, "name", R.string.ui_provider_name, entry == null ? "" : entry.name);
         field(form, fields, initial, "baseUrl", R.string.ui_provider_endpoint, entry == null ? "" : entry.baseUrl);
         JSONObject auth = Json.object(settings, "auth");
@@ -157,15 +203,19 @@ final class ProviderSettingsDialog {
     }
     ScrollView scroll = new ScrollView(screen.activity);
     scroll.addView(form);
+    EditText model = entry == null && !deepSeek
+        ? ui.field(form, UiText.get(R.string.ui_provider_model_id), "", "", false) : null;
     TextView error = ui.text("", 14, ui.fg);
     form.addView(error);
-    AlertDialog window = new AlertDialog.Builder(screen.activity)
-        .setTitle(entry == null ? UiText.get(R.string.ui_add_custom_gateway) : entry.name)
+    boolean adding = entry == null;
+    AlertDialog.Builder builder = new AlertDialog.Builder(screen.activity)
+        .setTitle(deepSeek ? "DeepSeek" : adding ? UiText.get(R.string.ui_add_custom_gateway) : entry.name)
         .setView(scroll).setNegativeButton(UiText.get(R.string.ui_cancel), null)
-        .setPositiveButton(UiText.get(R.string.ui_save), null).show();
-    editor = window;
-    window.setOnDismissListener(ignored -> { if (editor == window) editor = null; });
-    window.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(ignored -> {
+        .setPositiveButton(UiText.get(adding ? R.string.ui_provider_save_and_use : R.string.ui_save), null);
+    if (adding) builder.setNeutralButton(UiText.get(R.string.ui_save), null);
+    AlertDialog window = builder.show();
+    own(window);
+    java.util.function.Consumer<Boolean> save = use -> {
       if (generation != app.connectionGeneration() || !app.providers.canWrite()) return;
       ProviderCatalog.Entry current = entry == null ? null : app.providers.entries.get(entry.id);
       if (entry != null && (current == null || !current.canEdit || !entry.type.equals(current.type))) {
@@ -173,19 +223,34 @@ final class ProviderSettingsDialog {
         return;
       }
       JSONObject patch = Json.obj("type", type, "providerId", entry == null ? null : entry.id);
+      if (deepSeek) patch = Json.obj("type", type, "name", "DeepSeek", "baseUrl", ProviderModels.DEEPSEEK_URL,
+          "envKey", ProviderModels.DEEPSEEK_KEY);
       if (!collectPatch(entry, fields, initial, patch)) return;
       if (patch.length() == 2 && entry != null) {
         window.dismiss();
         return;
       }
+      String modelId = deepSeek ? ProviderModels.DEEPSEEK_DEFAULT : model == null ? "" : model.getText().toString().trim();
+      if (use && modelId.isEmpty()) {
+        model.setError(UiText.get(R.string.ui_provider_required_field));
+        return;
+      }
       error.setText(null);
       window.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-      app.providers.save(patch, window::dismiss, message -> {
+      if (adding) window.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
+      app.providers.save(patch, saved -> {
+        if (!window.isShowing()) return;
+        window.dismiss();
+        if (use) openNewConversation(saved, modelId);
+      }, message -> {
         if (!window.isShowing()) return;
         error.setText(message.isEmpty() ? UiText.get(R.string.ui_provider_save_failed) : message);
         window.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(app.providers.canWrite());
+        if (adding) window.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(app.providers.canWrite());
       });
-    });
+    };
+    window.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(ignored -> save.accept(adding));
+    if (adding) window.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(ignored -> save.accept(false));
   }
 
   private void field(LinearLayout form, Map<String, EditText> fields, Map<String, String> initial,
@@ -205,6 +270,14 @@ final class ProviderSettingsDialog {
         return false;
       }
       if (value.equals(initial.get(key).trim())) continue;
+      if ("envKey".equals(key) && !value.isEmpty() && !value.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+        input.setError(UiText.get(R.string.ui_provider_env_key_invalid));
+        return false;
+      }
+      if ("baseUrl".equals(key) && value.replaceFirst("/+$", "").matches(".*/(responses|chat/completions)")) {
+        input.setError(UiText.get(R.string.ui_provider_endpoint_base));
+        return false;
+      }
       try {
         patch.put(key, value.isEmpty() ? JSONObject.NULL : value);
       } catch (JSONException impossible) {
