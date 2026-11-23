@@ -69,6 +69,7 @@
       "ConversationHeaderMotion",
       "ConversationHeaderOverlay",
       "ConversationGlass",
+      "ConversationBackdrop",
       "ComposerButtonGlass",
       "ConversationFooterMotion",
       "ConversationOverlayLayout",

@@ -23,7 +23,6 @@ final class ConversationChromeController {
   private final FrameLayout inputLayer, composerHost;
   private final ConversationGlass composerGlass;
   private final View expandHaze;
-  private final android.view.ViewTreeObserver.OnPreDrawListener glassPositionTracker;
   private boolean keyboardVisible;
   private final Runnable resizeInput,endMotion;
   private final java.util.function.IntConsumer beginMotion;
@@ -48,11 +47,8 @@ final class ConversationChromeController {
     composerHost=new FrameLayout(activity);
     composerGlass=headerMotion.composerSurface(composerHost,ComposerSurface.create(activity,panel));
     composerHost.setBackground(composerGlass);
-    composerHost.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->composerGlass.contentChanged());
     composerHost.setClipToOutline(true);
     parent.addView(composerHost,index,hostParams);
-    glassPositionTracker=()->{composerGlass.trackPosition();return true;};
-    composerHost.getViewTreeObserver().addOnPreDrawListener(glassPositionTracker);
     composer.setBackgroundColor(Color.TRANSPARENT);
     composerHost.addView(composer,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
     prompt=new TextView(activity);
@@ -82,11 +78,17 @@ final class ConversationChromeController {
     FrameLayout.LayoutParams glassParams=new FrameLayout.LayoutParams(dp(40),dp(36),Gravity.TOP|Gravity.END);
     glassParams.topMargin=dp(2);glassParams.rightMargin=dp(2);
     inputLayer.addView(expandHaze,glassParams);
+    if(expandHaze instanceof ComposerButtonGlass){
+      input.setOnScrollChangeListener((v,x,y,oldX,oldY)->expandHaze.invalidate());
+      inputLayer.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
+        if(l!=ol || t!=ot || r!=oright || b!=ob)expandHaze.invalidate();
+      });
+    }
     enlarge=new IconView(activity,"expand",foreground);
     enlarge.setContentDescription(UiText.get(R.string.ui_expand_composer));
     enlarge.setOnClickListener(v->{large=!large;enlarge.icon=large?"collapse":"expand";
       enlarge.setContentDescription(UiText.get(large?R.string.ui_collapse_composer:R.string.ui_expand_composer));
-      composerGlass.refreshAfterResize();enlarge.invalidate();resizeInput.run();});
+      enlarge.invalidate();resizeInput.run();});
     FrameLayout.LayoutParams expandParams=new FrameLayout.LayoutParams(dp(40),dp(36),Gravity.TOP|Gravity.END);
     expandParams.topMargin=dp(2);expandParams.rightMargin=dp(2);
     inputLayer.addView(enlarge,expandParams);
@@ -106,8 +108,6 @@ final class ConversationChromeController {
     if(compact || composerCompact)setCompact(false);}
 
   void dispose(){
-    android.view.ViewTreeObserver observer=composerHost.getViewTreeObserver();
-    if(observer.isAlive())observer.removeOnPreDrawListener(glassPositionTracker);
     if(headerAnimator!=null){ValueAnimator old=headerAnimator;headerAnimator=null;old.cancel();}
     if(composerAnimator!=null){ValueAnimator old=composerAnimator;composerAnimator=null;old.cancel();}
   }
@@ -132,10 +132,9 @@ final class ConversationChromeController {
   void updateEditing(boolean visible){keyboardVisible=visible;refreshEditingSurface();}
   private void refreshEditingSurface(){
     boolean editing=!composerCompact && (keyboardVisible || input.hasFocus());
-    composerGlass.setLiveGeometry(editing);
+    composerGlass.setEditing(editing);
     if(!(expandHaze instanceof ComposerButtonGlass))expandHaze.setVisibility(editing?View.INVISIBLE:View.VISIBLE);
     expandHaze.invalidate();
-    if(editing)composerGlass.refreshEditingFrame();
   }
 
   void contentChanged() {

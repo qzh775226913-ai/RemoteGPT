@@ -4,9 +4,9 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import java.util.ArrayList;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -15,12 +15,12 @@ final class ConversationHeaderOverlay implements View.OnLayoutChangeListener {
   final FrameLayout stack;
   final LinearLayout header;
   private final ColorDrawable surface;
-  private ConversationGlass resumeSurface;
-  private final ArrayList<ConversationGlass> glassSurfaces=new ArrayList<>();
+  private ConversationBackdrop backdrop;
   private final boolean dark;
   private ConversationScrollView scroll;
   private boolean animating;
   private final Runnable settle=this::settlePadding;
+  private final ViewTreeObserver.OnPreDrawListener glassFrame=this::prepareBackdrop;
 
   ConversationHeaderOverlay(Context context,boolean dark){
     this.dark=dark;stack=new FrameLayout(context);
@@ -32,18 +32,23 @@ final class ConversationHeaderOverlay implements View.OnLayoutChangeListener {
 
   void attach(View viewport,ConversationScrollView scroll){
     this.scroll=scroll;stack.addView(viewport,0,new FrameLayout.LayoutParams(-1,-1));
-
+    if(dark){
+      backdrop=new ConversationBackdrop(scroll);
+      scroll.setOnTimelineInvalidated(backdrop::contentChanged);
+      scroll.getViewTreeObserver().addOnPreDrawListener(glassFrame);
+    }
   }
+  private boolean prepareBackdrop(){scroll.computeScroll();backdrop.prepareFrame();return true;}
   ConversationGlass glassSurface(View view){return glassSurface(view,0,null);}
   ConversationGlass glassSurface(View view,float radius,Drawable fallback){
-    ConversationGlass glass=new ConversationGlass(view,scroll,dark,radius,fallback);glassSurfaces.add(glass);return glass;
+    return new ConversationGlass(view,backdrop,radius,fallback);
   }
   void bindButtons(View resume,View jump){
-    resumeSurface=glassSurface(resume);resume.setBackground(resumeSurface);
+    resume.setBackground(glassSurface(resume));
     jump.setBackground(glassSurface(jump));
   }
-  void contentChanged(){for(ConversationGlass glass:glassSurfaces)glass.contentChanged();}
-  void clearGlassSamples(){for(ConversationGlass glass:glassSurfaces)glass.clearSample();}
+  void contentChanged(){if(backdrop!=null)backdrop.contentChanged();}
+  void clearGlassSamples(){if(backdrop!=null)backdrop.clear();}
   int sideSurfaceAlpha(){return 255;}
   void setCompactFraction(float fraction){surface.setAlpha(Math.round(255*(1-fraction)));header.invalidate();}
   void beginMotion(){animating=true;header.removeCallbacks(settle);}
@@ -51,7 +56,6 @@ final class ConversationHeaderOverlay implements View.OnLayoutChangeListener {
   void shiftAfter(View child,float offset){
     int start=header.indexOfChild(child)+1;
     for(int i=start;i<header.getChildCount();i++)header.getChildAt(i).setTranslationY(offset);
-    if(resumeSurface!=null)resumeSurface.contentChanged();
   }
   @Override public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int oright,int ob){
     if(b-t!=ob-ot && !animating)scheduleSettle();
@@ -66,6 +70,12 @@ final class ConversationHeaderOverlay implements View.OnLayoutChangeListener {
     if(following)scroll.pin();else scroll.preserveVisualOffset(delta);
   }
   void dispose(){header.removeCallbacks(settle);header.removeOnLayoutChangeListener(this);
-    for(ConversationGlass glass:glassSurfaces)glass.dispose();glassSurfaces.clear();scroll=null;}
+    if(backdrop!=null){
+      ViewTreeObserver observer=scroll.getViewTreeObserver();
+      if(observer.isAlive())observer.removeOnPreDrawListener(glassFrame);
+      scroll.setOnTimelineInvalidated(null);backdrop.dispose();backdrop=null;
+    }
+    scroll=null;
+  }
 
 }

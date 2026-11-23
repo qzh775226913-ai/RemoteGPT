@@ -34,7 +34,6 @@ final class ConversationFooterMotion implements View.OnLayoutChangeListener {
     if(animating){
       FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)jump.getLayoutParams();
       jump.setTranslationY(params.bottomMargin-height-dp(12));
-      if(jump.getBackground() instanceof ConversationGlass)((ConversationGlass)jump.getBackground()).contentChanged();
       updateTranslation(height);
     } else apply(height);
   }

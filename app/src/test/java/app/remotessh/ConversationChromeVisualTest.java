@@ -37,7 +37,7 @@ public class ConversationChromeVisualTest {
       int[] pixels=new int[width*height];for(int i=0;i<pixels.length;i++)pixels[i]=random.nextInt();
       int[] expected=pixels.clone(),scratch=new int[pixels.length];
       referencePass(expected,scratch,width,height,true);referencePass(scratch,expected,width,height,false);
-      ConversationGlass.boxBlur(pixels,new int[pixels.length],width,height,2);assertArrayEquals(expected,pixels);
+      ConversationBackdrop.boxBlur(pixels,new int[pixels.length],width,height,2);assertArrayEquals(expected,pixels);
     }
   }
   private static void referencePass(int[] input,int[] output,int width,int height,boolean horizontal){
@@ -99,22 +99,22 @@ public class ConversationChromeVisualTest {
           View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));root.layout(0,0,320,160);
       Bitmap direct=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);scroll.draw(new Canvas(direct));
       assertEquals("source width "+scroll.getWidth()+" child "+stripes.getWidth()+"x"+stripes.getHeight(),255,Color.red(direct.getPixel(220,80)));
-      ConversationGlass glass=new ConversationGlass(target,scroll,true);glass.setBounds(0,0,320,160);glass.setLiveGeometry(true);glass.trackPosition();
-      Bitmap result=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(result));
+      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(scroll),0,null);glass.setBounds(0,0,320,160);glass.setEditing(true);
+      Bitmap result=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);drawGlass(glass,new Canvas(result));
       int left=Color.red(result.getPixel(100,80)),edge=Color.red(result.getPixel(160,80)),right=Color.red(result.getPixel(220,80));
       assertTrue("glass must draw the underlying content: "+left+","+edge+","+right,left<edge && edge<right);
       assertTrue("the boundary must contain a blurred mixture",edge-left>10 && right-edge>10);
-      reversed[0]=true;stripes.invalidate();glass.contentChanged();
-      result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
+      reversed[0]=true;stripes.invalidate();glass.backdrop.contentChanged();
+      result.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(result));
       assertTrue("editing glass follows changed background without a cache delay",Color.red(result.getPixel(100,80))>Color.red(result.getPixel(220,80)));
       scroll.scrollTo(0,160);assertEquals(160,scroll.getScrollY());
       direct.eraseColor(Color.TRANSPARENT);Canvas scrolled=new Canvas(direct);
       scrolled.translate(-scroll.getScrollX(),-scroll.getScrollY());scroll.draw(scrolled);
       assertTrue("direct capture must account for the scroll offset",Color.red(direct.getPixel(100,80))<Color.red(direct.getPixel(220,80)));
-      glass.trackPosition();result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
+      result.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(result));
       assertTrue("blur must track the scrolled background immediately",Color.red(result.getPixel(100,80))<Color.red(result.getPixel(220,80)));
-      glass.setAlpha(0);result.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(result));
-      assertEquals(0,Color.alpha(result.getPixel(160,80)));glass.dispose();
+      glass.setAlpha(0);result.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(result));
+      assertEquals(0,Color.alpha(result.getPixel(160,80)));glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
@@ -132,11 +132,11 @@ public class ConversationChromeVisualTest {
       root.addView(target,new android.widget.FrameLayout.LayoutParams(280,160));activity.setContentView(root);
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(240,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,240);target.requestFocus();
-      ConversationGlass glass=new ConversationGlass(target,source,true,26,ComposerSurface.create(activity,0xff303030));
-      glass.setBounds(0,0,280,160);glass.setLiveGeometry(true);glass.trackPosition();
-      Bitmap image=Bitmap.createBitmap(280,160,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(image));
+      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(source),26,ComposerSurface.create(activity,0xff303030));
+      glass.setBounds(0,0,280,160);glass.setEditing(true);
+      Bitmap image=Bitmap.createBitmap(280,160,Bitmap.Config.ARGB_8888);drawGlass(glass,new Canvas(image));
       int[] before=new int[4];for(int i=0;i<4;i++)before[i]=Color.red(image.getPixel(140,20+i*40));
-      inverted[0]=true;source.invalidate();glass.refreshEditingFrame();image.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(image));
+      inverted[0]=true;source.invalidate();glass.backdrop.contentChanged();image.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(image));
       for(int i=0;i<4;i++){
         int color=image.getPixel(140,20+i*40);
         assertEquals("every horizontal band remains filled",255,Color.alpha(color));
@@ -144,7 +144,7 @@ public class ConversationChromeVisualTest {
       }
       int above=Color.red(image.getPixel(140,25)),boundary=Color.red(image.getPixel(140,40)),below=Color.red(image.getPixel(140,55));
       assertTrue("the horizontal boundary remains blurred",boundary>Math.min(above,below) && boundary<Math.max(above,below));
-      glass.dispose();
+      glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
@@ -163,19 +163,19 @@ public class ConversationChromeVisualTest {
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(240,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,240);timeline.setTranslationY(40);
       Bitmap actual=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);scroll.draw(new Canvas(actual));
-      ConversationGlass glass=new ConversationGlass(target,scroll,true,26,ComposerSurface.create(activity,0xff303030));
-      glass.setBounds(0,0,320,240);glass.setLiveGeometry(true);glass.trackPosition();
-      Bitmap blurred=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(blurred));
+      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(scroll),26,ComposerSurface.create(activity,0xff303030));
+      glass.setBounds(0,0,320,240);glass.setEditing(true);
+      Bitmap blurred=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);drawGlass(glass,new Canvas(blurred));
       assertTrue("visible source is dark at the translated position",Color.red(actual.getPixel(160,180))<40);
       assertTrue("the blur samples that same translated area",Color.red(blurred.getPixel(160,180))<60);
       int initial=captures[0],previous=256,changes=0;
       for(int y:new int[]{0,5,10,15,20,25,30,35,40}){
-        timeline.setTranslationY(y);glass.trackPosition();blurred.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(blurred));
+        timeline.setTranslationY(y);blurred.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(blurred));
         int value=Color.red(blurred.getPixel(160,180));if(value<previous && previous<256)changes++;
         assertTrue("the blurred boundary moves with the timeline",value<=previous);previous=value;
       }
       assertTrue("animation advances over multiple frames",changes>=4);
-      assertEquals("timeline translation reuses the captured blur",initial,captures[0]);glass.dispose();
+      assertEquals("timeline translation reuses the captured blur",initial,captures[0]);glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
@@ -193,16 +193,16 @@ public class ConversationChromeVisualTest {
       root.addView(target,new android.widget.FrameLayout.LayoutParams(320,160));activity.setContentView(root);
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,160);scroll.scrollTo(0,60);assertEquals(60,scroll.getScrollY());
-      ConversationGlass glass=new ConversationGlass(target,scroll,true);glass.setBounds(0,0,320,160);
-      Bitmap image=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);glass.draw(new Canvas(image));int initial=captures[0];
+      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(scroll),0,null);glass.setBounds(0,0,320,160);
+      Bitmap image=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);drawGlass(glass,new Canvas(image));int initial=captures[0];
       int previous=-1,changes=0;StringBuilder observed=new StringBuilder();
       for(int y:new int[]{60,66,72,78,84,90,96,102}){
-        scroll.scrollTo(0,y);glass.contentChanged();image.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(image));
+        scroll.scrollTo(0,y);image.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(image));
         int value=Color.red(image.getPixel(160,80));observed.append(y).append(':').append(value).append(' ');if(previous>=0 && value>previous)changes++;
         assertTrue("background must move continuously with scrolling",value>=previous);previous=value;
       }
       assertTrue("the blurred boundary must move across multiple frames: "+observed,changes>=4);
-      assertEquals("small movements reuse the padded capture",initial,captures[0]);glass.dispose();
+      assertEquals("small movements reuse the padded capture",initial,captures[0]);glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
@@ -212,14 +212,14 @@ public class ConversationChromeVisualTest {
       Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
       View source=new View(activity);source.setBackgroundColor(Color.BLACK);root.addView(source,new android.widget.FrameLayout.LayoutParams(320,160));
       android.widget.FrameLayout host=new android.widget.FrameLayout(activity);root.addView(host,new android.widget.FrameLayout.LayoutParams(320,160));
-      ConversationGlass glass=new ConversationGlass(host,source,true,26,ComposerSurface.create(activity,0xff303030));host.setBackground(glass);
+      ConversationGlass glass=new ConversationGlass(host,new ConversationBackdrop(source),26,ComposerSurface.create(activity,0xff303030));host.setBackground(glass);
       View input=new View(activity){@Override protected void onDraw(Canvas canvas){Paint ink=new Paint();ink.setColor(Color.WHITE);canvas.drawRect(160,0,320,160,ink);}};
       host.addView(input,new android.widget.FrameLayout.LayoutParams(320,160));
       ComposerButtonGlass button=new ComposerButtonGlass(activity,host,input,glass);
       host.addView(button,new android.widget.FrameLayout.LayoutParams(120,80));activity.setContentView(root);
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,160);button.layout(100,40,220,120);glass.setBounds(0,0,320,160);
-      glass.draw(new Canvas(Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888)));
+      drawGlass(glass,new Canvas(Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888)));
       Bitmap result=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888);button.draw(new Canvas(result));
       int left=Color.red(result.getPixel(30,40)),edge=Color.red(result.getPixel(60,40)),right=Color.red(result.getPixel(90,40));
       assertTrue("the button blurs the actual input pixels",left<edge && edge<right);
@@ -228,16 +228,57 @@ public class ConversationChromeVisualTest {
       assertTrue("blur is strongest beneath the icon",centerAlpha>nearAlpha && nearAlpha>outerAlpha && outerAlpha>0);
       assertEquals("blur fades away beyond its circular edge",0,Color.alpha(result.getPixel(5,40)));
       assertEquals("the fade is centered on the icon",outerAlpha,Color.alpha(result.getPixel(60,7)),12);
-      button.release();glass.dispose();
+      button.release();glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
+  }
+
+  @Test @Config(sdk={26,35}) public void fastScrollReplacesTheCacheWithoutChangingOverlappingPixels() {
+    var owner = Robolectric.buildActivity(Activity.class).setup();
+    try {
+      Activity activity = owner.get();
+      ConversationScrollView scroll = new ConversationScrollView(activity);
+      int[] captures = {0};
+      View stripes = new View(activity) {
+        @Override protected void onDraw(Canvas canvas) {
+          captures[0]++;
+          Paint ink = new Paint();
+          ink.setColor(Color.WHITE);
+          for (int y = 1; y < 800; y += 13) canvas.drawRect(0, y, 320, y + 5, ink);
+        }
+      };
+      stripes.setMinimumHeight(800);
+      scroll.addView(stripes, new android.widget.ScrollView.LayoutParams(320, 800));
+      View host = new View(activity);
+      attachLayers(activity, scroll, host);
+      scroll.measure(View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(280, View.MeasureSpec.EXACTLY));
+      scroll.layout(0, 0, 320, 280);
+      scroll.read();
+      scroll.scrollTo(0, 0);
+      host.layout(0, 0, 320, 280);
+      ConversationGlass glass = new ConversationGlass(host, new ConversationBackdrop(scroll), 26, null);
+      glass.setBounds(0, 0, 320, 280);
+      try {
+        Bitmap before = renderGlass(glass, 320, 280);
+        int initial = captures[0], jump = 133;
+        scroll.scrollTo(0, jump);
+        Bitmap after = renderGlass(glass, 320, 280);
+        assertEquals("rapid movement beyond the padded cache refreshes once", initial + 1, captures[0]);
+        for (int y = 40; y < 110; y++)
+          assertEquals("the fresh frame must match the same content pixels",
+              before.getPixel(160, y + jump), after.getPixel(160, y));
+      } finally { glass.backdrop.dispose(); }
+    } finally { owner.pause().stop().destroy(); }
   }
 
   @Test @Config(sdk={26,35}) public void resizingTheGlassKeepsTheSameBlurredPixelsAtTheSameScreenPosition() {
     var owner = Robolectric.buildActivity(Activity.class).setup();
     try {
       Activity activity = owner.get();
+      int[] captures = {0};
       View strokes = new View(activity) {
         @Override protected void onDraw(Canvas canvas) {
+          captures[0]++;
           Paint ink = new Paint();
           ink.setColor(Color.WHITE);
           for (int y = 0; y < 270; y += 7) canvas.drawRect(0, y, 300, y + 2, ink);
@@ -247,21 +288,30 @@ public class ConversationChromeVisualTest {
       attachLayers(activity, strokes, host);
       strokes.layout(0, 0, 300, 270);
       host.layout(0, 30, 300, 126);
-      ConversationGlass glass = new ConversationGlass(host, strokes, true, 26, null);
+      ConversationGlass glass = new ConversationGlass(host,new ConversationBackdrop(strokes),26, null);
       try {
         glass.setBounds(0, 0, 300, 96);
         Bitmap original = renderGlass(glass, 300, 96);
+        int initial = captures[0];
+        glass.setEditing(true);
+        View other = new View(activity);
+        ((android.widget.FrameLayout)host.getParent()).addView(other);
+        other.layout(40, 10, 240, 120);
+        ConversationGlass shared = new ConversationGlass(other, glass.backdrop, 26, null);
+        shared.setBounds(0, 0, 200, 110);
         for (int top : new int[] {31, 32, 33, 34, 35, 30}) {
           int height = top == 30 ? 96 : 142 + top;
-          glass.refreshAfterResize();
-          host.layout(0, top, 300, top + height);
-          glass.setBounds(0, 0, 300, height);
-          Bitmap resized = renderGlass(glass, 300, height);
+          int width = top == 34 ? 250 : 300;
+          host.layout(0, top, width, top + height);
+          glass.setBounds(0, 0, width, height);
+          Bitmap resized = renderGlass(glass, width, height);
           for (int y = 65; y < 100; y++)
             assertEquals("the capture grid stays attached to screen content on resize",
                 original.getPixel(150, y - 30), resized.getPixel(150, y - top));
+          assertEquals(original.getPixel(150, 55), renderGlass(shared, 200, 110).getPixel(110, 75));
         }
-      } finally { glass.dispose(); }
+        assertEquals("geometry and a second surface never redraw the timeline", initial, captures[0]);
+      } finally { glass.backdrop.dispose(); }
     } finally { owner.pause().stop().destroy(); }
   }
 
@@ -277,7 +327,7 @@ public class ConversationChromeVisualTest {
       };
       android.widget.FrameLayout host = new android.widget.FrameLayout(activity);
       View input = new View(activity);
-      ConversationGlass glass = new ConversationGlass(host, source, true, 26, null);
+      ConversationGlass glass = new ConversationGlass(host,new ConversationBackdrop(source),26, null);
       ComposerButtonGlass button = new ComposerButtonGlass(activity, host, input, glass);
       attachLayers(activity, source, host);
       source.layout(0, 0, 320, 160);
@@ -285,17 +335,17 @@ public class ConversationChromeVisualTest {
       host.addView(input); input.layout(0, 0, 320, 160);
       host.addView(button); button.layout(100, 40, 220, 120);
       glass.setBounds(0, 0, 320, 160);
-      glass.setLiveGeometry(true);
+      glass.setEditing(true);
       try {
         Bitmap background = renderGlass(glass, 320, 160);
-        glass.contentChanged();
+        glass.backdrop.contentChanged();
         Bitmap overlay = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888);
         button.draw(new Canvas(overlay));
         assertEquals("drawing the control cannot resample the timeline", 1, sampled[0]);
         assertEquals(background.getPixel(160, 80), overlay.getPixel(60, 40));
         renderGlass(glass, 320, 160);
         assertEquals(2, sampled[0]);
-      } finally { button.release(); glass.dispose(); }
+      } finally { button.release(); glass.backdrop.dispose(); }
     } finally { owner.pause().stop().destroy(); }
   }
 
@@ -313,26 +363,27 @@ public class ConversationChromeVisualTest {
       View host = new View(activity);
       attachLayers(activity, source, host);
       source.layout(0, 0, 320, 260); host.layout(0, 0, 320, 80);
-      ConversationGlass glass = new ConversationGlass(host, source, true, 26, ComposerSurface.create(activity, 0xff303030));
+      ConversationGlass glass = new ConversationGlass(host,new ConversationBackdrop(source),26, ComposerSurface.create(activity, 0xff303030));
       glass.setBounds(0, 0, 320, 80);
       try {
         Bitmap original = renderGlass(glass, 320, 80);
         blocked[0] = true;
+        glass.setEditing(true);
+        glass.backdrop.contentChanged();
         host.layout(0, 0, 320, 230); glass.setBounds(0, 0, 320, 230);
         Bitmap resized = renderGlass(glass, 320, 230);
         assertEquals(original.getPixel(160, 40), resized.getPixel(160, 40));
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
             .idleFor(java.time.Duration.ofMillis(100));
-        assertNotEquals("persistent failure uses the original surface fallback",
+        assertEquals("persistent failure cannot flash the fallback over a valid frame",
             original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
-        blocked[0] = false;
-        assertEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
-        blocked[0] = true;
-        glass.clearSample();
+        glass.backdrop.clear();
         assertNotEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
         blocked[0] = false;
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(100));
         assertEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
-      } finally { glass.dispose(); }
+      } finally { glass.backdrop.dispose(); }
     } finally { owner.pause().stop().destroy(); }
   }
 
@@ -345,8 +396,13 @@ public class ConversationChromeVisualTest {
 
   private static Bitmap renderGlass(ConversationGlass glass, int width, int height) {
     Bitmap result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-    glass.draw(new Canvas(result));
+    drawGlass(glass,new Canvas(result));
     return result;
+  }
+
+  private static void drawGlass(ConversationGlass glass, Canvas canvas) {
+    glass.backdrop.prepareFrame();
+    glass.draw(canvas);
   }
 
   @Test @Config(sdk=35) public void hardwareTargetUsesStableFullBitmapBackdrop() {
@@ -362,14 +418,14 @@ public class ConversationChromeVisualTest {
       root.addView(target,new android.widget.FrameLayout.LayoutParams(320,160));activity.setContentView(root);
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,160);
-      ConversationGlass glass=new ConversationGlass(target,source,true);glass.setBounds(0,0,320,160);
+      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(source),0,null);glass.setBounds(0,0,320,160);
       Bitmap image=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);
       Canvas hardwareTarget=new Canvas(image){@Override public boolean isHardwareAccelerated(){return true;}};
-      glass.draw(hardwareTarget);
+      drawGlass(glass,hardwareTarget);
       assertTrue("hardware targets capture the backdrop into one software bitmap",softwareCapture[0]);
       int left=Color.red(image.getPixel(100,80)),edge=Color.red(image.getPixel(160,80)),right=Color.red(image.getPixel(220,80));
       assertTrue("the hardware target receives a genuinely blurred background",left<edge && edge<right);
-      glass.dispose();
+      glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
@@ -379,10 +435,10 @@ public class ConversationChromeVisualTest {
       Activity activity=owner.get();View target=new View(activity);
       View unsupported=new View(activity){@Override protected void onDraw(Canvas canvas){throw new IllegalArgumentException("unsupported bitmap");}};
       unsupported.layout(0,0,240,80);target.layout(0,0,240,80);
-      ConversationGlass glass=new ConversationGlass(target,unsupported,true,26,ComposerSurface.create(activity,0xff303030));
+      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(unsupported),26,ComposerSurface.create(activity,0xff303030));
       glass.setBounds(0,0,240,80);Bitmap result=Bitmap.createBitmap(240,80,Bitmap.Config.ARGB_8888);
-      glass.draw(new Canvas(result));assertEquals("fallback remains visible",255,Color.alpha(result.getPixel(120,40)));
-      Outline outline=new Outline();glass.getOutline(outline);assertTrue(outline.canClip());glass.dispose();
+      drawGlass(glass,new Canvas(result));assertEquals("fallback remains visible",255,Color.alpha(result.getPixel(120,40)));
+      Outline outline=new Outline();glass.getOutline(outline);assertTrue(outline.canClip());glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
@@ -399,17 +455,17 @@ public class ConversationChromeVisualTest {
       root.addView(target,new android.widget.FrameLayout.LayoutParams(160,120));activity.setContentView(root);
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,160);target.requestFocus();assertTrue(target.hasFocus());
-      ConversationGlass glass=new ConversationGlass(target,source,true,26,ComposerSurface.create(activity,0xff303030));
-      glass.setBounds(0,0,160,120);glass.setLiveGeometry(true);glass.trackPosition();Bitmap image=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);
-      glass.draw(new Canvas(image));int oldRight=Color.red(image.getPixel(120,60));
-      target.layout(80,0,240,120);glass.trackPosition();image.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(image));
+      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(source),26,ComposerSurface.create(activity,0xff303030));
+      glass.setBounds(0,0,160,120);glass.setEditing(true);Bitmap image=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);
+      drawGlass(glass,new Canvas(image));int oldRight=Color.red(image.getPixel(120,60));
+      target.layout(80,0,240,120);image.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(image));
       int left=Color.red(image.getPixel(30,60)),edge=Color.red(image.getPixel(80,60)),right=Color.red(image.getPixel(120,60));
       assertTrue("moving the focused field updates the backdrop without waiting for a cache timeout",right>oldRight+40);
       assertTrue("the focused field still blurs the real boundary",left<edge && edge<right);
-      target.layout(260,0,420,120);glass.trackPosition();image.eraseColor(Color.TRANSPARENT);glass.draw(new Canvas(image));
+      target.layout(260,0,420,120);image.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(image));
       assertEquals("the area outside the source remains filled",255,Color.alpha(image.getPixel(120,60)));
       assertTrue("content outside the visible source must not leak into the glass",Color.red(image.getPixel(120,60))<50);
-      glass.dispose();
+      glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
   }
 
@@ -422,20 +478,20 @@ public class ConversationChromeVisualTest {
       for(int[] size:new int[][]{{44,44},{206,48},{300,100}}){
         int width=size[0],height=size[1];boolean composer=width==300;
         Drawable fallback=composer?ComposerSurface.create(activity,0xffeceef1):null;
-        ConversationGlass actual=new ConversationGlass(target,source,false,composer?26:0,fallback);
+        ConversationGlass actual=new ConversationGlass(target,null,composer?26:0,fallback);
         Drawable expected=ComposerSurface.create(activity,0xffeceef1);
         actual.setBounds(0,0,width,height);expected.setBounds(0,0,width,height);
         Bitmap left=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888),right=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
         actual.draw(new Canvas(left));expected.draw(new Canvas(right));
         assertTrue("light buttons and composer use the original recessed surface",left.sameAs(right));
-        assertEquals(255,Color.alpha(left.getPixel(width/2,height/2)));actual.dispose();
+        assertEquals(255,Color.alpha(left.getPixel(width/2,height/2)));
       }
     } finally {owner.pause().stop().destroy();}
   }
 
   @Test public void glassBlurAveragesBothSidesOfAnEdge() {
     int[] pixels={Color.BLACK,Color.BLACK,Color.BLACK,Color.WHITE,Color.WHITE,Color.WHITE};
-    ConversationGlass.boxBlur(pixels,new int[pixels.length],6,1,2);
+    ConversationBackdrop.boxBlur(pixels,new int[pixels.length],6,1,2);
     assertTrue(Color.red(pixels[2])>0);assertTrue(Color.red(pixels[2])<Color.red(pixels[3]));
     assertTrue(Color.red(pixels[3])<255);
   }

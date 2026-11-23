@@ -413,7 +413,6 @@ public final class MainActivity extends Activity {
           if (scroll.isFollowing() && messageUpdatesPaused) scheduleRender();
           if(chrome!=null)chrome.onScroll(y,oy,scroll.userScrolling(),scroll.isFollowing(),app.threadId.isEmpty() && app.items.isEmpty());
           if(footerMotion!=null)footerMotion.scrollChanged();
-          headerOverlay.contentChanged();
           scheduleMedia();
         });
     footer = column();

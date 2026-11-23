@@ -22,6 +22,7 @@ public final class ConversationScrollView extends ScrollView {
   private long lastFlingMotion;
   private final int touchSlop;
   private Runnable readingTap;
+  private Runnable timelineInvalidated;
   private float tapX,tapY;
   private long tapTime;
   private boolean tapCandidate,touchActive,screenTopKnown;
@@ -36,6 +37,11 @@ public final class ConversationScrollView extends ScrollView {
   boolean userScrolling() {return userScrollCallback;}
   boolean interactionActive() {return touchActive || flinging;}
   void setOnReadingTap(Runnable action){readingTap=action;}
+  void setOnTimelineInvalidated(Runnable action){timelineInvalidated=action;}
+  @Override public void onDescendantInvalidated(View child, View target) {
+    super.onDescendantInvalidated(child,target);
+    if(timelineInvalidated!=null && target!=child)timelineInvalidated.run();
+  }
   @Override public boolean dispatchTouchEvent(MotionEvent event) {
     int action=event.getActionMasked();
     if(action==MotionEvent.ACTION_DOWN){
