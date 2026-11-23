@@ -17,8 +17,11 @@ import org.json.JSONObject;
 
 /** Deploys the hosted launcher and verifies continuity across authenticated SSH routes. */
 final class HostedSessionLaunch {
-  private static final String HOST = "remote_session.py", ROUTE = "remote_session_route.py";
-  private final byte[] hostScript, routeScript;
+  private static final String HOST = "remote_session.py", ROUTE = "remote_session_route.py",
+      WRITER = "remote_session_writer.py";
+  private final byte[] hostScript, routeScript, writerScript;
+  private final String targetThread;
+  private String deployedHost = "";
   private final Profile profile;
   private final Set<String> legacyIds;
   private Handoff handoff;
@@ -26,10 +29,15 @@ final class HostedSessionLaunch {
   private boolean attachmentReported;
 
   private static final class Attachment {
-    final String folder, identity;
-    Attachment(String folder, String identity) { this.folder = folder; this.identity = identity; }
-    boolean matches(Attachment other) {
-      return other != null && folder.equals(other.folder) && identity.equals(other.identity);
+    final String folder, identity, source;
+    Attachment(String folder, String identity, String source) {
+      this.folder = folder;
+      this.identity = identity;
+      this.source = source;
+    }
+    boolean sameSource(Attachment other) {
+      return other != null && (source.isEmpty() || other.source.isEmpty()
+          ? folder.equals(other.folder) && identity.equals(other.identity) : source.equals(other.source));
     }
   }
 
@@ -51,7 +59,7 @@ final class HostedSessionLaunch {
   }
 
   static HostedSessionLaunch load(AssetManager assets, Vault vault, String previousId,
-      Profile profile, Handoff handoff) throws IOException {
+      Profile profile, Handoff handoff, String targetThread) throws IOException {
     Set<String> ids = new LinkedHashSet<>();
     synchronized (vault) {
       if (!previousId.isEmpty() && !previousId.equals(profile.id)) ids.add(previousId);
@@ -62,16 +70,19 @@ final class HostedSessionLaunch {
       ids.add(profile.id);
       for (Profile candidate : vault.profiles) ids.add(candidate.id);
     }
-    return new HostedSessionLaunch(profile, ids, read(assets, HOST), read(assets, ROUTE), handoff);
+    return new HostedSessionLaunch(profile, ids, read(assets, HOST), read(assets, ROUTE),
+        read(assets, WRITER), handoff, targetThread);
   }
 
   HostedSessionLaunch(Profile profile, Set<String> legacyIds, byte[] hostScript, byte[] routeScript,
-      Handoff handoff) {
+      byte[] writerScript, Handoff handoff, String targetThread) {
     this.profile = profile;
     this.legacyIds = legacyIds;
     this.hostScript = hostScript;
     this.routeScript = routeScript;
+    this.writerScript = writerScript;
     this.handoff = handoff;
+    this.targetThread = targetThread;
   }
 
   private static byte[] read(AssetManager assets, String name) throws IOException {
@@ -88,18 +99,29 @@ final class HostedSessionLaunch {
     privateDirectory(files, root);
     MessageDigest digest = MessageDigest.getInstance("SHA-256");
     byte[] hostHash = digest.digest(hostScript);
+    byte[] routeHash = digest.digest(routeScript);
     digest.update(hostHash);
-    String hash = Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest(routeScript));
+    digest.update(routeHash);
+    String hash = Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest(writerScript));
     String directory = root + "/host-" + hash;
     privateDirectory(files, directory);
     install(files, directory + "/" + ROUTE, routeScript);
+    install(files, directory + "/" + WRITER, writerScript);
     String host = directory + "/" + HOST;
     install(files, host, hostScript);
-    JSONObject args = Json.obj("identities", identities());
-    if (handoff != null) args = Json.obj("identities", identities(),
+    deployedHost = host;
+    String thread = handoff != null && handoff.conversation != null ? handoff.conversation.threadId : targetThread;
+    JSONObject args = Json.obj("identities", identities(), "threadId", thread);
+    if (handoff != null) args = Json.obj("identities", identities(), "threadId", thread,
         "folder", handoff.source.folder, "identity", handoff.source.identity);
     return "python3 " + SshTransport.quote(host) + " " + SshTransport.quote(args.toString())
         + " " + SshTransport.quote(profile.command);
+  }
+
+  String writerProbe(String folder, String thread) {
+    if (deployedHost.isEmpty() || !folder.matches("[0-9a-f]{24}")) return "";
+    return "python3 " + SshTransport.quote(deployedHost) + " --alternate-writer "
+        + SshTransport.quote(folder) + " " + SshTransport.quote(thread);
   }
 
   private static void privateDirectory(ChannelSftp files, String path) throws SftpException {
@@ -137,8 +159,9 @@ final class HostedSessionLaunch {
       attachmentReported = true;
       JSONObject params = Json.object(event, "params");
       String folder = params.optString("folder"), identity = params.optString("identity");
+      String source = params.optString("source");
       if (folder.matches("[0-9a-f]{24}") && identity.matches("[0-9a-f]{32}"))
-        attached = new Attachment(folder, identity);
+        attached = new Attachment(folder, identity, source.matches("[0-9a-f]{32}") ? source : "");
     }
     return true;
   }
@@ -146,7 +169,7 @@ final class HostedSessionLaunch {
   String restoreTarget(RemoteApp app, JSONObject session, String fallback) {
     Handoff prior = handoff;
     handoff = null;
-    if (prior == null || !prior.source.matches(attached) || prior.conversation == null) return fallback;
+    if (prior == null || !prior.source.sameSource(attached) || prior.conversation == null) return fallback;
     ConversationState previous = prior.conversation;
     app.inConversation(previous.threadId, () -> previous.applyDraft(app));
     JSONArray baselineThreads = session.optJSONArray("threads");

@@ -26,7 +26,7 @@
 | 图片 | `MessageImageTile` 管理可见加载、重试和作用域；`ThumbnailLoader`／`ThumbnailCache` 提供有界共享缩略图；`ImageDialog` 拥有冻结的画廊列表、任务和原图缓存；`ZoomImageView` 管理缩放／边缘翻页；`ImageSourceReader`／`ImageDiskCache` 提供精确作用域的缺失文件回退 |
 | 后台通知 | `ConnectionService` 维持前台服务、唤醒锁和会话快捷入口；`LiveStatusNotifications`／`LiveActionReceiver` 管理会话通知与请求身份路由 |
 | 语言与图标 | `AppLanguage` 管理显示偏好和 Activity 刷新；`UiText`／`UiPresentation` 负责明确来源的 UI 显示；图标由 `tools/icon_spec.json` 生成 |
-| 远端资产 | `remote_session.py` 托管进程、SQLite 事件和重放。`remote_session_route.py` 在连接 Unix socket 前选择托管目录，并维护按启动身份隔离的随机托管标识。`conversation_state.py` 有界读取问答元数据。`remote_maintenance.py` 检查、更新和明确重启 |
+| 远端资产 | `remote_session.py` 托管进程、SQLite 事件和重放。`remote_session_route.py` 在连接 Unix socket 前选择托管目录。`remote_session_writer.py` 按 Codex 数据目录建立随机来源标识，并在 Linux 读取存活的托管写入者。`conversation_state.py` 有界读取问答元数据。`remote_maintenance.py` 检查、更新和明确重启 |
 
 ## 状态生命周期与线程
 
@@ -53,7 +53,8 @@ SSH 和文件 I/O 在 worker；回到主线程后核对 generation，必要时�
 - `InteractionHistory` 只按明确调用／工具 ID、轮次和完整问题合并；在原调用附近放置卡片，不修改服务器原文。缺来源时保留进程内已观察位置，冷恢复只回退到原轮次，不挂到最新任务。秘密答案不存档，不从普通问句猜请求。
 - `item/fileChange/patchUpdated` 按会话、轮次和条目更新原始 diff，空 started 不覆盖先到补丁；已完成条目或错误轮次的迟到补丁无效。无法归属的整轮 diff 只用于最终汇总。完成快照保留 turnId，缺轮次的晚到事件优先沿用原条目归属。
 - SFTP 通道未打开时释放失败通道，在同一有效连接上间隔 500ms 最多重试一次。取消／断开终止重试，只重试建立通道，不重放已经开始的文件操作。
-- 托管目录在远端账号家目录内选择。无选项的直接 Codex 命令以解析后的可执行文件路径为启动身份，自定义启动器和带选项的命令沿用原命令键。启动器优先核对刚离开的存活目录，再核对该启动身份在远端记住的目录，最后按旧目录和共享目录兼容规则选择。`remote/attached` 由 SSH 启动器报告实际目录和随机标识，因此可以验证仍在运行的旧托管进程。手机核对两个标识均相同后才转移本地选中对话和草稿。
+- 默认托管以已认证账号的有效 Codex 数据目录（`CODEX_HOME` 或 `~/.codex`）为来源，并用同一目录及启动锁防止默认启动别名产生第二个进程。自定义启动器和带选项的命令沿用原命令键。Linux 核对旧托管进程的账号、启动命令、父子关系与实际数据目录，再将目标对话的独占写入锁映射到持有它的进程；已存在多个进程时，按对话接回写入者并保留默认路由。无法核实锁归属时沿用正常路由和只读回退。
+- `remote/attached` 报告托管目录标识和数据来源标识。手机核对来源后才转移选中对话和草稿。前台手动接续遇到占用时，用当前 SSH 的辅助通道核实写入者；证实同源且属于另一个托管进程才对目标对话重连接续一次。回调核对连接 generation，其他恢复失败继续走只读流程。
 - Python 托管保留基线并重放有序事件；新增客户端字段同时核对透传、基线和旧托管兼容。安装新脚本不会自动替换运行中的旧进程；主机／进程崩溃不保证任务继续。
 
 ## 绘制、媒体与语言边界

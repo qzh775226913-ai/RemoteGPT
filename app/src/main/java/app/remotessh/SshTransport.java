@@ -176,6 +176,13 @@ public final class SshTransport implements AutoCloseable {
     return phase;
   }
 
+  boolean hasAlternateWriter(String folder, String thread) {
+    if (hostedLaunch == null) return false;
+    String command = hostedLaunch.writerProbe(folder, thread);
+    try { return !command.isEmpty() && checkCommand(command).trim().equals("yes"); }
+    catch (Exception unavailable) { return false; }
+  }
+
   private String checkCommand(String command) throws Exception {
     ChannelExec check = (ChannelExec) session.openChannel("exec");
     try {

@@ -17,7 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from remote_session_route import select_session, announce_attachment
+from remote_session_route import alternate_writer, announce_attachment, select_session
 
 LIMIT = 32 * 1024 * 1024
 
@@ -336,7 +336,7 @@ def daemon(folder, command):
         threading.Thread(target=host.attach, args=(sock,), daemon=True).start()
 
 
-def attach(folder, command, launch_key, announce):
+def attach(folder, command, launch_key, announce, remember):
     # Serialize check/start; concurrent reconnects cannot start duplicate servers.
     with open(folder / 'launch.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -360,7 +360,7 @@ def attach(folder, command, launch_key, announce):
             else:
                 raise RuntimeError('远端会话启动失败，请查看 ' + str(folder / 'daemon.log'))
         if announce:
-            sys.stdout.buffer.write(encode(announce_attachment(folder, launch_key)))
+            sys.stdout.buffer.write(encode(announce_attachment(folder, launch_key, remember)))
             sys.stdout.buffer.flush()
     def receive():
         try:
@@ -387,8 +387,10 @@ if __name__ == '__main__':
     os.umask(0o077)
     if sys.argv[1] == '--daemon':
         daemon(Path(sys.argv[2]), sys.argv[3])
+    elif sys.argv[1] == '--alternate-writer':
+        print('yes' if alternate_writer(*sys.argv[2:4]) else 'no')
     else:
         identities, command = sys.argv[1:3]
-        folder, launch_key, announce = select_session(identities, command)
+        folder, launch_key, announce, remember = select_session(identities, command)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        attach(folder, command, launch_key, announce)
+        attach(folder, command, launch_key, announce, remember)

@@ -140,6 +140,22 @@ class Fixture(paramiko.ServerInterface):
                     channel.close()
             threading.Thread(target=preflight, daemon=True).start()
             return True
+        if (len(args) == 5 and args[0] == 'python3' and args[2] == '--alternate-writer'
+                and args[1].lstrip('/').startswith('.remote-gpt/host-')
+                and args[1].endswith('/remote_session.py')):
+            def probe_writer():
+                try:
+                    script = Files(self).local(args[1])
+                    result = subprocess.run([sys.executable, script, *args[2:]],
+                                            env=dict(os.environ, HOME=TEST_ROOT.name,
+                                                     CODEX_HOME=str(Path(TEST_ROOT.name) / '.codex')),
+                                            capture_output=True, timeout=15)
+                    channel.sendall(result.stdout)
+                    channel.send_exit_status(result.returncode)
+                finally:
+                    channel.close()
+            threading.Thread(target=probe_writer, daemon=True).start()
+            return True
         if len(args) == 4 and args[:2] == ['python3', '-c']:
             # An auxiliary JSON channel must leave the main RPC channel alive.
             def auxiliary():
@@ -179,7 +195,8 @@ def serve(sock):
             args[0] = sys.executable
             args[1] = Files(server).local(args[1])
             process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, env=dict(os.environ, HOME=TEST_ROOT.name))
+                stderr=subprocess.PIPE, env=dict(os.environ, HOME=TEST_ROOT.name,
+                                                 CODEX_HOME=str(Path(TEST_ROOT.name) / '.codex')))
             def pump(source, sink):
                 try:
                     while True:

@@ -504,7 +504,9 @@ public final class RemoteApp extends Application {
     }
   }
 
-  public void connect(Profile p) {
+  public void connect(Profile p) { connect(p, p.lastThread); }
+
+  private void connect(Profile p, String targetThread) {
     HostedSessionLaunch.Handoff handoff = HostedSessionLaunch.capture(this, p, lastHostedLaunch);
     String previousProfileId = profile == null ? "" : profile.id;
     boolean sameHost = profile != null && profile.id.equals(p.id);
@@ -513,7 +515,7 @@ public final class RemoteApp extends Application {
     if (!sameHost) permissionMode = PermissionMode.INHERIT;
     profile = p;
     journalPath="";journal=new ConversationJournal();effectivePermissionMode=PermissionMode.INHERIT;interactions=new InteractionHistory();savedInteractionRevision=0;
-    reconnectThread = p.lastThread;
+    reconnectThread = targetThread;
     model = "";
     reasoningEffort = "";
     serviceTier = ""; inheritedServiceTier = ""; effectiveServiceTier = ""; effectiveModel = "";
@@ -550,7 +552,7 @@ public final class RemoteApp extends Application {
         () -> {
           try {
             if (p.persistent)
-              t.setHostedLaunch(HostedSessionLaunch.load(getAssets(), vault, previousProfileId, p, handoff));
+              t.setHostedLaunch(HostedSessionLaunch.load(getAssets(), vault, previousProfileId, p, handoff, targetThread));
             RpcClient c =
                 t.connect(
                     p,
@@ -1086,7 +1088,7 @@ public final class RemoteApp extends Application {
                                     loadingStage = "正在获取对话历史…";
                                   }
                                   reportFailure(method, params, e);
-                                  readThread(requestThread);
+                                  readOrReconnectWriter(requestThread);
                                   return;
                                 }
                                 if (method.equals("initialize")) {
@@ -1142,8 +1144,7 @@ public final class RemoteApp extends Application {
     List<String> images = new ArrayList<>(draftImages);
     List<FileAttachment> files = new ArrayList<>(draftFiles);
     Map<String, android.graphics.Bitmap> previews = new HashMap<>(draftImagePreviews);
-    connect(profile);
-    reconnectThread = id;
+    connect(profile, id);
     resumeAfterReconnect = resume && !id.isEmpty();
     conversationStore.select(id);
     unsentText = draft;
@@ -1207,6 +1208,27 @@ public final class RemoteApp extends Application {
         "thread/read",
         Json.obj("threadId", id, "includeTurns", true),
         r -> applyThread(r, id, true));
+  }
+
+  private void readOrReconnectWriter(String id) {
+    SshTransport current = transport;
+    if (current == null || remoteSessionFolder.isEmpty() || conversationStore.isScoped()
+        || !id.equals(loadingThread) || !restoringThread.isEmpty()) {
+      readThread(id);
+      return;
+    }
+    int g = generation;
+    String folder = remoteSessionFolder;
+    worker.execute(() -> {
+      boolean alternate = current.hasAlternateWriter(folder, id);
+      main.post(() -> {
+        if (g != generation) return;
+        if (alternate && id.equals(threadId) && id.equals(loadingThread) && !attaching) {
+          busy = false;
+          reconnect(true);
+        } else inConversation(id, () -> readThread(id));
+      });
+    });
   }
 
   private static String nonempty(JSONObject object, String key) {

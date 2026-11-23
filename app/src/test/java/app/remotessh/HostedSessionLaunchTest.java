@@ -20,8 +20,15 @@ public class HostedSessionLaunchTest {
   private final RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
 
   private HostedSessionLaunch launch(Profile profile, HostedSessionLaunch.Handoff handoff, String identity) {
-    HostedSessionLaunch launch = new HostedSessionLaunch(profile, Set.of(profile.id), new byte[0], new byte[0], handoff);
-    launch.acceptAttachment(Json.obj("method", "remote/attached", "params", Json.obj("folder", FOLDER, "identity", identity)));
+    return launch(profile, handoff, FOLDER, identity, "");
+  }
+
+  private HostedSessionLaunch launch(Profile profile, HostedSessionLaunch.Handoff handoff,
+      String folder, String identity, String source) {
+    HostedSessionLaunch launch = new HostedSessionLaunch(profile, Set.of(profile.id), new byte[0], new byte[0],
+        new byte[0], handoff, profile.lastThread);
+    launch.acceptAttachment(Json.obj("method", "remote/attached", "params",
+        Json.obj("folder", folder, "identity", identity, "source", source)));
     return launch;
   }
 
@@ -68,5 +75,24 @@ public class HostedSessionLaunchTest {
     assertEquals("stale-profile-thread", target.restoreTarget(app, session, app.profile.lastThread));
     assertFalse(ReflectionHelpers.getField(app, "resumeAfterReconnect"));
     assertNull(app.conversationStore.get("origin-thread"));
+  }
+
+  @Test public void confirmedDataSourceKeepsSelectionAcrossLegacyDaemons() {
+    app.profile = new Profile();
+    app.threadId = "origin-thread";
+    app.draftText = "keep across writer reconnect";
+    String dataSource = "a".repeat(32);
+    HostedSessionLaunch original = launch(app.profile, null, FOLDER, SOURCE, dataSource);
+    Profile target = new Profile();
+    HostedSessionLaunch.Handoff handoff = HostedSessionLaunch.capture(app, target, original);
+    app.profile = target;
+    app.threadId = "";
+    app.draftText = "";
+    app.conversationStore.clear();
+    HostedSessionLaunch alias = launch(target, handoff, "b".repeat(24), "c".repeat(32), dataSource);
+    JSONObject session = Json.obj("threads", new JSONArray().put("origin-thread"));
+    assertEquals("origin-thread", alias.restoreTarget(app, session, "other"));
+    assertTrue(ReflectionHelpers.getField(app, "resumeAfterReconnect"));
+    assertEquals("keep across writer reconnect", app.conversationStore.get("origin-thread").draft);
   }
 }
