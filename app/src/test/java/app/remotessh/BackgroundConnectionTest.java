@@ -57,4 +57,81 @@ public class BackgroundConnectionTest {
     app.disconnect();
     assertFalse(app.threadRunning(Json.obj("id", "other", "status", Json.obj("type", "active"))));
   }
+
+  @Test public void consecutiveFailuresAreBoundedAndManualDisconnectCancelsRetry() {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    app.profile = new Profile();
+    var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
+    int[] attempted = {0};
+    ConnectionRecovery recovery = new ConnectionRecovery(app, () -> {
+      attempted[0]++;
+      app.connecting = true;
+    });
+    recovery.setForeground(true);
+    app.connected = true;
+    recovery.connected();
+    for (int attempt = 1; attempt <= 3; attempt++) {
+      recovery.lost(true);
+      clock.idleFor(java.time.Duration.ofMillis(2000L * attempt - 1));
+      assertEquals(attempt - 1, attempted[0]);
+      clock.idleFor(java.time.Duration.ofMillis(1));
+      assertEquals(attempt, attempted[0]);
+    }
+    recovery.lost(true);
+    clock.idleFor(java.time.Duration.ofSeconds(15));
+    assertEquals(3, attempted[0]);
+    recovery.cancel();
+    app.connected = true;
+    recovery.connected();
+    recovery.lost(true);
+    recovery.cancel();
+    recovery.setForeground(true);
+    clock.idleFor(java.time.Duration.ofSeconds(10));
+    assertEquals(3, attempted[0]);
+  }
+
+  @Test public void stableIdleConnectionsGetAFreshRetryBudget() {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    app.profile = new Profile();
+    var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
+    int[] attempted = {0};
+    ConnectionRecovery recovery = new ConnectionRecovery(app, () -> {
+      attempted[0]++;
+      app.connecting = true;
+    });
+    recovery.setForeground(true);
+    for (int attempt = 1; attempt <= 4; attempt++) {
+      app.connecting = false;
+      app.connected = true;
+      recovery.connected();
+      clock.idleFor(java.time.Duration.ofMillis(SshTransport.KEEPALIVE_INTERVAL_MS));
+      recovery.lost(true);
+      clock.idleFor(java.time.Duration.ofSeconds(2));
+      assertEquals(attempt, attempted[0]);
+    }
+    recovery.cancel();
+  }
+
+  @Test public void backgroundReconnectWaitsForTheAppAndForbiddenFailureDoesNotRetry() {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    app.profile = new Profile();
+    var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
+    int[] attempted = {0};
+    ConnectionRecovery recovery = new ConnectionRecovery(app, () -> {
+      attempted[0]++;
+      app.connecting = true;
+    });
+    app.connected = true;
+    recovery.connected();
+    recovery.lost(true);
+    clock.idleFor(java.time.Duration.ofSeconds(10));
+    assertEquals(0, attempted[0]);
+    recovery.setForeground(true);
+    clock.idle();
+    assertEquals(1, attempted[0]);
+    recovery.lost(false);
+    clock.idleFor(java.time.Duration.ofSeconds(10));
+    assertEquals(1, attempted[0]);
+    recovery.cancel();
+  }
 }

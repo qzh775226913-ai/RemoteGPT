@@ -224,6 +224,8 @@ def serve(sock):
         with channel.makefile("rb") as stream:
             for line in stream:
                 message = json.loads(line)
+                if message.get("method") == "fixture/drop-transport":
+                    return
                 if "id" not in message:
                     continue
                 result = {"echo": message.get("params", {}), "transport": "real-ssh"}

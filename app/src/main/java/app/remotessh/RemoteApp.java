@@ -88,14 +88,8 @@ public final class RemoteApp extends Application {
   private final Map<JSONObject, String> approvalTokens = new IdentityHashMap<>();
   private final Set<JSONObject> answering = Collections.newSetFromMap(new IdentityHashMap<>());
   boolean stopping;
-  private boolean foreground, retryEligible, readPolling;
-  private int retryAttempts;
-  private final Runnable reconnectTask = () -> {
-    if (!foreground || !retryEligible || connected || connecting || profile == null || retryAttempts >= 3) return;
-    int attempt = retryAttempts + 1;
-    reconnect(false);
-    retryAttempts = attempt;
-  };
+  private boolean readPolling;
+  final ConnectionRecovery connectionRecovery = new ConnectionRecovery(this, () -> reconnect(false));
 
   private final ConversationPreferences preferences = new ConversationPreferences(this);
   final ConversationStore conversationStore = new ConversationStore(this);
@@ -215,10 +209,8 @@ public final class RemoteApp extends Application {
   }
 
   public void setForeground(boolean visible) {
-    foreground = visible;
     // Keep the selected writer across backgrounding; an async question may arrive later.
-    main.removeCallbacks(reconnectTask);
-    if (visible && retryEligible && !connected && !connecting) main.post(reconnectTask);
+    connectionRecovery.setForeground(visible);
   }
 
   boolean currentThreadRunning() {
@@ -646,6 +638,7 @@ public final class RemoteApp extends Application {
                   if (g != generation) return;
                   connecting = false;
                   connected = true;
+                  connectionRecovery.connected();
                   if (profile != null && profile.persistent)
                     recoveringThreads.addAll(getSharedPreferences("sessions", MODE_PRIVATE)
                         .getStringSet(profile.id, Collections.emptySet()));
@@ -940,16 +933,10 @@ public final class RemoteApp extends Application {
 
   private void failConnection(Throwable e, SshTransport t) {
     String detail = t == null ? "" : t.diagnostic();
-    DiagnosticText failure =
-        DiagnosticText.connection(
-            e, t == null ? "初始化远端程序" : t.phase(), t == null ? -1 : t.exitStatus(), detail);
-    boolean retry = (connected || retryAttempts > 0) && !ConnectionFailure.upstreamForbidden(detail);
-    int attempts = retryAttempts;
-    disconnect();
-    retryAttempts = attempts;
-    retryEligible = retry;
-    if (retry && foreground && retryAttempts < 3)
-      main.postDelayed(reconnectTask, 2000L * (retryAttempts + 1));
+    int exit = t == null ? -1 : t.exitStatus();
+    DiagnosticText failure = DiagnosticText.connection(e, t == null ? "初始化远端程序" : t.phase(), exit, detail,
+        connected, t != null && t.isHosted(), t == null ? ConnectionFailure.StreamEnd.UNKNOWN : t.streamEnd(exit));
+    connectionRecovery.lost(!ConnectionFailure.upstreamForbidden(detail));
     error = failure.raw; errorDiagnostic = failure;
     changed();
   }
@@ -976,9 +963,7 @@ public final class RemoteApp extends Application {
     generation++;
     approvalTokens.clear();
     answering.clear();
-    main.removeCallbacks(reconnectTask);
-    retryEligible = false;
-    retryAttempts = 0;
+    connectionRecovery.cancel();
     readPolling = false;
     replaying = false;
     turns.clearReady();
@@ -1658,7 +1643,8 @@ public final class RemoteApp extends Application {
       if (!historical) turns.providerTurnStarted(turnId);
       if (stopping) interrupt();
     } else if (method.equals("turn/completed")) {
-      retryAttempts = 0;
+      if (!historical && "completed".equals(Json.object(p, "turn").optString("status")))
+        connectionRecovery.liveTurnCompleted();
       remoteRunning = false;
       busy = false;
       stopping = false;

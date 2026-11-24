@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.util.*;
 
 public final class SshTransport implements AutoCloseable {
+  static final int KEEPALIVE_INTERVAL_MS = 15_000;
   public interface Trust {
     boolean confirm(String host, String fingerprint) throws Exception;
   }
@@ -117,7 +118,7 @@ public final class SshTransport implements AutoCloseable {
     s.setConfig("StrictHostKeyChecking", "yes");
     s.setConfig("PreferredAuthentications", "publickey,password");
     if (!p.tailscaleSsh) s.setPassword(p.password);
-    s.setServerAliveInterval(15000);
+    s.setServerAliveInterval(KEEPALIVE_INTERVAL_MS);
     s.setServerAliveCountMax(3);
     if (closed) throw new IOException("连接已取消");
     s.connect(p.tailscaleSsh ? 90000 : 20000);
@@ -215,6 +216,16 @@ public final class SshTransport implements AutoCloseable {
   public int exitStatus() {
     ChannelExec c = channel;
     return c == null ? -1 : c.getExitStatus();
+  }
+
+  boolean isHosted() { return hostedLaunch != null; }
+
+  ConnectionFailure.StreamEnd streamEnd(int exitStatus) {
+    if (exitStatus >= 0)
+      return isHosted() ? ConnectionFailure.StreamEnd.HOSTED_CHANNEL : ConnectionFailure.StreamEnd.REMOTE_COMMAND;
+    Session current = session;
+    return current != null && !current.isConnected()
+        ? ConnectionFailure.StreamEnd.SSH_SESSION : ConnectionFailure.StreamEnd.UNKNOWN;
   }
 
   public String diagnostic() {

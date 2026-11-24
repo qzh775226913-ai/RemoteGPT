@@ -488,6 +488,12 @@
     <string name="diagnostic_resume_guidance">"\n\nEsta conversa foi mantida. Atualize a lista e tente novamente ou inicie uma nova conversa no mesmo projeto."</string>
     <string name="diagnostic_main_thread">"Falha na inicialização da conexão: uma operação de rede foi executada no thread principal (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Conexão falhou · "</string>
+    <string name="diagnostic_connection_interrupted">Conexão interrompida · Sessão remota</string>
+    <string name="diagnostic_stream_end">O fluxo de comunicação remoto foi encerrado sem informar o motivo.</string>
+    <string name="diagnostic_ssh_session_ended">A sessão SSH caiu antes de receber o código de saída.</string>
+    <string name="diagnostic_hosted_channel_ended">O canal de conexão com o servidor de sessões remotas foi fechado.</string>
+    <string name="diagnostic_remote_command_ended">O comando de inicialização remoto terminou.</string>
+    <string name="diagnostic_hosted_reconnect">A reconexão tentará recuperar as sessões que ainda estiverem ativas no servidor remoto.</string>
     <string name="diagnostic_connection_reason">"\n\nMotivo: "</string>
     <string name="diagnostic_upstream_guidance">"\n\nO Codex remoto recebeu HTTP 403 do serviço de modelo. Verifique o login no Codex, o acesso à conta e a política de proxy ou rede do mesmo usuário remoto."</string>
     <string name="diagnostic_tcp_guidance">"\n\nA autenticação SSH não foi iniciada. Verifique o endereço do host e a porta. Se outro cliente SSH neste telefone puder alcançar o mesmo host, verifique Tailscale → perfil → tunelamento dividido baseado em aplicativo, certifique-se de que RemoteGPT (app.remotessh) não seja excluído e verifique se o telefone bloqueia o acesso à rede deste aplicativo. Você também pode reconectar o Tailscale e tentar novamente."</string>

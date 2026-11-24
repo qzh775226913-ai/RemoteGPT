@@ -125,6 +125,23 @@ public class SshIntegrationTest {
     assertTrue(transport.diagnostic().contains("诊断：测试警告"));
   }
 
+  @Test public void droppedSshTransportReportsEofWithoutACommandExitStatus() throws Exception {
+    rpc = connect((host, fingerprint) -> true);
+    rpc.start();
+    assertEquals("real-ssh", rpc.request("test", Json.obj()).get(5, TimeUnit.SECONDS).getString("transport"));
+    try {
+      rpc.request("fixture/drop-transport", Json.obj()).get(5, TimeUnit.SECONDS);
+      fail("The fixture closed its SSH transport");
+    } catch (ExecutionException expected) {
+      assertTrue(expected.getCause() instanceof RpcClient.StreamEnded);
+    }
+    assertEquals(-1, transport.exitStatus());
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+    while (transport.streamEnd(-1) != ConnectionFailure.StreamEnd.SSH_SESSION && System.nanoTime() < deadline)
+      Thread.sleep(10);
+    assertEquals(ConnectionFailure.StreamEnd.SSH_SESSION, transport.streamEnd(-1));
+  }
+
   @Test
   public void refusesUntrustedHost() throws Exception {
     try {

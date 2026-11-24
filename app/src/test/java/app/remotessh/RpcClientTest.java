@@ -13,6 +13,7 @@ public class RpcClientTest {
   private ByteArrayOutputStream sent;
   private RpcClient client;
   private BlockingQueue<JSONObject> events;
+  private BlockingQueue<Exception> closures;
 
   @Before
   public void setUp() throws Exception {
@@ -20,6 +21,7 @@ public class RpcClientTest {
     PipedInputStream in = new PipedInputStream(server, 16384);
     sent = new ByteArrayOutputStream();
     events = new LinkedBlockingQueue<>();
+    closures = new LinkedBlockingQueue<>();
     client =
         new RpcClient(
             in,
@@ -29,7 +31,7 @@ public class RpcClientTest {
                 events.add(e);
               }
 
-              public void onClosed(Exception e) {}
+              public void onClosed(Exception e) { closures.add(e); }
             });
     client.start();
   }
@@ -151,6 +153,19 @@ public class RpcClientTest {
     client.close();
     assertTrue(f.isCompletedExceptionally());
     assertTrue(client.request("thread/list", new JSONObject()).isCompletedExceptionally());
+  }
+
+  @Test public void unexpectedEofFailsPendingRequestsWithoutAssumingRemoteProcessExited() throws Exception {
+    CompletableFuture<JSONObject> pending = client.request("thread/list", new JSONObject());
+    server.close();
+    Exception closure = closures.poll(2, TimeUnit.SECONDS);
+    assertTrue(closure instanceof RpcClient.StreamEnded);
+    try {
+      pending.get(2, TimeUnit.SECONDS);
+      fail();
+    } catch (ExecutionException failure) {
+      assertSame(closure, failure.getCause());
+    }
   }
 
   @Test

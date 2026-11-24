@@ -488,6 +488,12 @@
     <string name="diagnostic_resume_guidance">"\n\nCette conversation a été conservée. Actualisez la liste et réessayez, ou démarrez une nouvelle conversation dans le même projet."</string>
     <string name="diagnostic_main_thread">"Échec de l\'initialisation de la connexion : une opération réseau s\'est exécutée sur le thread principal (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Échec de la connexion · "</string>
+    <string name="diagnostic_connection_interrupted">Connexion interrompue · Session distante</string>
+    <string name="diagnostic_stream_end">Le flux de communication distant s’est fermé sans préciser la cause.</string>
+    <string name="diagnostic_ssh_session_ended">La session SSH a été interrompue avant la réception du code de sortie.</string>
+    <string name="diagnostic_hosted_channel_ended">Le canal de connexion à l’hôte de sessions distantes s’est fermé.</string>
+    <string name="diagnostic_remote_command_ended">La commande de démarrage distante s’est terminée.</string>
+    <string name="diagnostic_hosted_reconnect">La reconnexion tentera de récupérer les sessions toujours en cours sur l’hôte distant.</string>
     <string name="diagnostic_connection_reason">"\n\nRaison : "</string>
     <string name="diagnostic_upstream_guidance">"\n\nCodex distant a reçu HTTP 403 du service de modèle. Vérifiez la connexion à Codex, l’accès au compte et la politique de proxy ou réseau pour le même utilisateur distant."</string>
     <string name="diagnostic_tcp_guidance">"\n\nL\'authentification SSH n\'a pas démarré. Vérifiez l\'adresse et le port de l\'hôte. Si un autre client SSH sur ce téléphone peut atteindre le même hôte, cochez Tailscale → profil → tunneling fractionné basé sur l\'application, assurez-vous que RemoteGPT (app.remotessh) n\'est pas exclu et vérifiez si le téléphone bloque l\'accès au réseau de cette application. Vous pouvez également reconnecter Tailscale et réessayer."</string>

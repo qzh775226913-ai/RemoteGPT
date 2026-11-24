@@ -2,6 +2,8 @@ package app.remotessh;
 
 /** Keeps the actual failure separate from remote stderr, which may contain harmless warnings. */
 final class ConnectionFailure {
+  enum StreamEnd { UNKNOWN, SSH_SESSION, HOSTED_CHANNEL, REMOTE_COMMAND }
+
   static Throwable unwrap(Throwable e) {
     while ((e instanceof java.util.concurrent.CompletionException
             || e instanceof java.util.concurrent.ExecutionException)
@@ -94,6 +96,8 @@ final class ConnectionFailure {
     error = unwrap(error);
     if (error instanceof RpcClient.MalformedMessage)
       return DiagnosticText.text(localized, R.string.diagnostic_invalid_rpc, "远端 JSON-RPC 格式无效");
+    if (error instanceof RpcClient.StreamEnded)
+      return DiagnosticText.text(localized, R.string.diagnostic_stream_end, "远端通信流已关闭，未收到退出原因。");
     String name = error.getClass().getSimpleName();
     String message = error.getMessage();
     if (name.equals("NetworkOnMainThreadException"))
@@ -102,18 +106,42 @@ final class ConnectionFailure {
   }
 
   static boolean upstreamForbidden(String diagnostic) {
-    return diagnostic != null && diagnostic.contains("403")
+    return SshTransport.DIAGNOSTICS_WITHHELD_403.equals(diagnostic) || diagnostic != null && diagnostic.contains("403")
         && (diagnostic.contains("responses_websocket") || diagnostic.contains("backend-api/codex/responses"));
   }
 
   static String describe(Throwable error, String phase, int exitStatus, String stderr) { return describe(error, phase, exitStatus, stderr, false); }
 
   static String describe(Throwable error, String phase, int exitStatus, String stderr, boolean localized) {
+    return describe(error, phase, exitStatus, stderr, false, false, StreamEnd.UNKNOWN, localized);
+  }
+
+  static String describe(Throwable error, String phase, int exitStatus, String stderr,
+      boolean established, boolean hosted, StreamEnd ended, boolean localized) {
     if (stderr != null) stderr = stderr.replaceAll("\u001B\\[[0-?]*[ -/]*[@-~]", "");
     boolean withheld = SshTransport.DIAGNOSTICS_WITHHELD.equals(stderr)
         || SshTransport.DIAGNOSTICS_WITHHELD_403.equals(stderr);
-    String result = DiagnosticText.text(localized, R.string.diagnostic_connection_failed, "连接失败 · ") + DiagnosticText.phase(localized, phase) + DiagnosticText.text(localized, R.string.diagnostic_connection_reason, "\n\n原因：") + reason(error, localized);
-    if (upstreamForbidden(stderr) || SshTransport.DIAGNOSTICS_WITHHELD_403.equals(stderr)) result += DiagnosticText.text(localized, R.string.diagnostic_upstream_guidance, "\n\n远端 Codex 连接模型服务时收到 HTTP 403。请在相同远端账号下检查 Codex 登录状态、账户访问权限及代理或网络策略。");
+    String title = established
+        ? DiagnosticText.text(localized, R.string.diagnostic_connection_interrupted, "连接中断 · 远端会话通信")
+        : DiagnosticText.text(localized, R.string.diagnostic_connection_failed, "连接失败 · ") + DiagnosticText.phase(localized, phase);
+    String reason = reason(error, localized);
+    if (unwrap(error) instanceof RpcClient.StreamEnded) {
+      switch (ended) {
+        case SSH_SESSION:
+          reason = DiagnosticText.text(localized, R.string.diagnostic_ssh_session_ended, "SSH 会话已断开，未收到远端命令的退出码。");
+          break;
+        case HOSTED_CHANNEL:
+          reason = DiagnosticText.text(localized, R.string.diagnostic_hosted_channel_ended, "远端托管连接通道已关闭。");
+          break;
+        case REMOTE_COMMAND:
+          reason = DiagnosticText.text(localized, R.string.diagnostic_remote_command_ended, "远端启动命令已退出。");
+          break;
+        default: break;
+      }
+    }
+    String result = title + DiagnosticText.text(localized, R.string.diagnostic_connection_reason, "\n\n原因：") + reason;
+    if (upstreamForbidden(stderr)) result += DiagnosticText.text(localized, R.string.diagnostic_upstream_guidance, "\n\n远端 Codex 连接模型服务时收到 HTTP 403。请在相同远端账号下检查 Codex 登录状态、账户访问权限及代理或网络策略。");
+    else if (established && hosted) result += DiagnosticText.text(localized, R.string.diagnostic_hosted_reconnect, "\n\n重连会尝试恢复仍在远端运行的会话。");
     if (phase.contains("TCP") || reason(error).contains("ConnectException") || reason(error).contains("UnknownHostException"))
       result += DiagnosticText.text(localized, R.string.diagnostic_tcp_guidance, "\n\n尚未进入 SSH 身份认证。请核对目标地址和端口；若同手机其他 SSH 客户端能连接同一地址，检查 Tailscale → 头像 → 按应用分流，确保 Remote（app.remotessh）未被排除，并检查系统是否禁止本应用联网。也可重新连接 Tailscale 后重试。");
     else if (phase.contains("SSH")) result += DiagnosticText.text(localized, R.string.diagnostic_ssh_guidance, "\n\n如使用 Tailscale：确认手机 VPN 已连接、主机在线、访问规则允许目标端口。MagicDNS 解析失败可改填 100.x 地址；普通 SSH 用密码/私钥，Tailscale SSH 用免密码方式。若要求重新验证，请打开 Tailscale App 完成验证后重试。");

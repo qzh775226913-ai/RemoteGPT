@@ -494,6 +494,12 @@
     <string name="diagnostic_resume_guidance">"\n\nЭтот разговор сохранен. Обновите список и повторите попытку или начните новый разговор в том же проекте."</string>
     <string name="diagnostic_main_thread">"Не удалось инициализировать соединение: сетевая операция выполнялась в основном потоке (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Соединение не удалось · "</string>
+    <string name="diagnostic_connection_interrupted">Соединение прервано · Удалённый сеанс</string>
+    <string name="diagnostic_stream_end">Поток связи с удалённым узлом закрылся без указания причины.</string>
+    <string name="diagnostic_ssh_session_ended">Сеанс SSH прервался до получения кода завершения.</string>
+    <string name="diagnostic_hosted_channel_ended">Канал связи с узлом удалённых сеансов закрылся.</string>
+    <string name="diagnostic_remote_command_ended">Удалённая команда запуска завершилась.</string>
+    <string name="diagnostic_hosted_reconnect">При повторном подключении приложение попытается восстановить сеансы, которые ещё выполняются на удалённом узле.</string>
     <string name="diagnostic_connection_reason">"\n\nПричина: "</string>
     <string name="diagnostic_upstream_guidance">"\n\nУдалённый Codex получил HTTP 403 от службы модели. Проверьте вход в Codex, доступ к учётной записи и настройки прокси или сети для того же удалённого пользователя."</string>
     <string name="diagnostic_tcp_guidance">"\n\nАутентификация SSH не началась. Проверьте адрес хоста и порт. Если другой SSH-клиент на этом телефоне может подключиться к тому же хосту, проверьте Tailscale → профиль → разделенное туннелирование на основе приложений, убедитесь, что RemoteGPT (app.remotessh) не исключен, и проверьте, блокирует ли телефон доступ к сети этого приложения. Вы также можете повторно подключить Tailscale и повторить попытку."</string>

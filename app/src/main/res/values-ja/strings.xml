@@ -476,6 +476,12 @@
     <string name="diagnostic_resume_guidance">"\n\nこの会話は保存されています。リストを更新して再試行するか、同じプロジェクトで新しい会話を開始してください。"</string>
     <string name="diagnostic_main_thread">"接続の初期化に失敗しました: ネットワーク操作がメインスレッドで実行されました (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"接続に失敗しました・ "</string>
+    <string name="diagnostic_connection_interrupted">接続が中断されました · リモートセッション</string>
+    <string name="diagnostic_stream_end">リモート通信ストリームが理由を報告せずに閉じました。</string>
+    <string name="diagnostic_ssh_session_ended">リモートコマンドの終了コードを受信する前に SSH セッションが切断されました。</string>
+    <string name="diagnostic_hosted_channel_ended">リモートセッションホストへの接続チャネルが閉じました。</string>
+    <string name="diagnostic_remote_command_ended">リモートの起動コマンドが終了しました。</string>
+    <string name="diagnostic_hosted_reconnect">再接続すると、リモートホストで実行中のセッションの復元を試みます。</string>
     <string name="diagnostic_connection_reason">"\n\n理由: "</string>
     <string name="diagnostic_upstream_guidance">"\n\nリモートの Codex がモデルサービスから HTTP 403 を受信しました。同じリモートユーザーで Codex のログイン、アカウント権限、プロキシまたはネットワークのポリシーを確認してください。"</string>
     <string name="diagnostic_tcp_guidance">"\n\nSSH 認証が開始されていません。ホストアドレスとポートを確認してください。この電話機上の別の SSH クライアントが同じホストに到達できる場合は、Tailscale → プロファイル → アプリベースのスプリット トンネリングを確認し、RemoteGPT (app.remotessh) が除外されていないことを確認し、電話機がこのアプリのネットワーク アクセスをブロックしているかどうかを確認します。 Tailscale に再接続して再試行することもできます。"</string>

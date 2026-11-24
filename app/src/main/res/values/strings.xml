@@ -492,6 +492,12 @@
     <string name="diagnostic_resume_guidance">"\n\nThis conversation has been kept. Refresh the list and retry, or start a new conversation in the same project."</string>
     <string name="diagnostic_main_thread">"Connection initialization failed: a network operation ran on the main thread (NetworkOnMainThreadException)"</string>
     <string name="diagnostic_connection_failed">"Connection failed · "</string>
+    <string name="diagnostic_connection_interrupted">Connection interrupted · Remote session</string>
+    <string name="diagnostic_stream_end">The remote communication stream closed without reporting a cause.</string>
+    <string name="diagnostic_ssh_session_ended">The SSH session disconnected before an exit status was received.</string>
+    <string name="diagnostic_hosted_channel_ended">The connection to the remote session host closed.</string>
+    <string name="diagnostic_remote_command_ended">The remote startup command exited.</string>
+    <string name="diagnostic_hosted_reconnect">Reconnecting will try to recover sessions still running on the remote host.</string>
     <string name="diagnostic_connection_reason">"\n\nReason: "</string>
     <string name="diagnostic_upstream_guidance">"\n\nRemote Codex received HTTP 403 from the model service. Check Codex sign-in, account access, and proxy or network policy for the same remote user."</string>
     <string name="diagnostic_tcp_guidance">"\n\nSSH authentication has not started. Check the host address and port. If another SSH client on this phone can reach the same host, check Tailscale → profile → app-based split tunneling, ensure RemoteGPT (app.remotessh) is not excluded, and check whether the phone blocks this app\'s network access. You can also reconnect Tailscale and retry."</string>

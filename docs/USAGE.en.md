@@ -82,6 +82,7 @@ Use the system picker to attach images and files. Each message supports up to 4 
 | Cannot install Python | Explicitly disable persistent mode in the connection settings; remote execution across disconnects is then not guaranteed and some recovery/maintenance functions are unavailable |
 | SFTP or supervisor write failed | SFTP support, home-directory permissions and disk space |
 | App Server reports no login | Complete Codex account setup as the same SSH user, then reconnect |
+| SSH connection interrupted during use | Keep the app in the foreground while it retries. Reconnection tries to recover any hosted tasks still running. If it recurs, copy the latest diagnostic and record the time |
 | Connected, but model requests fail | Remote model service connectivity, account permissions, quota and configuration |
 
 Persistent recovery depends on the remote supervisor remaining alive. Device notifications, background operation, host reboots and process termination require separate real-device/service validation. See the [acceptance boundaries (Chinese)](ACCEPTANCE.md).

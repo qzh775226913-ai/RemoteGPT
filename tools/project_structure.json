@@ -14,6 +14,7 @@
   "modules": {
     "application": [
       "RemoteApp",
+      "ConnectionRecovery",
       "ConversationStore",
       "ConversationState",
       "QuestionUiState",

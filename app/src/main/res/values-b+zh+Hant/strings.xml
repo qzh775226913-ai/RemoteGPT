@@ -476,6 +476,12 @@
     <string name="diagnostic_resume_guidance">"\n\n這段對話已被保留。刷新清單並重試，或在同一專案中開始新對話。"</string>
     <string name="diagnostic_main_thread">"連線初始化失敗：網路操作在主執行緒上執行（NetworkOnMainThreadException）"</string>
     <string name="diagnostic_connection_failed">"連線失敗· "</string>
+    <string name="diagnostic_connection_interrupted">連線中斷 · 遠端工作階段通訊</string>
+    <string name="diagnostic_stream_end">遠端通訊串流已關閉，未收到結束原因。</string>
+    <string name="diagnostic_ssh_session_ended">SSH 工作階段已中斷，未收到遠端命令的結束代碼。</string>
+    <string name="diagnostic_hosted_channel_ended">遠端託管連線通道已關閉。</string>
+    <string name="diagnostic_remote_command_ended">遠端啟動命令已結束。</string>
+    <string name="diagnostic_hosted_reconnect">重新連線會嘗試恢復仍在遠端執行的工作階段。</string>
     <string name="diagnostic_connection_reason">"\n\n原因： "</string>
     <string name="diagnostic_upstream_guidance">"\n\n遠端 Codex 連線模型服務時收到 HTTP 403。請在相同遠端帳號下檢查 Codex 登入狀態、帳戶存取權限及代理或網路原則。"</string>
     <string name="diagnostic_tcp_guidance">"\n\nSSH 身份驗證尚未啟動。檢查主機位址和連接埠。如果此手機上的另一個 SSH 用戶端可以存取相同主機，請檢查 Tailscale → 設定檔 → 基於應用程式的分割隧道，請確保不排除 RemoteGPT (app.remotessh)，並檢查手機是否封鎖此應用程式的網路存取。您也可以重新連接 Tailscale 並重試。"</string>

@@ -50,4 +50,35 @@ public class ConnectionFailureTest {
     assertTrue(message.contains("Python 3.8"));
     assertFalse(message.contains("command -v codex"));
   }
+
+  @Test public void establishedStreamEndDistinguishesTransportFromCommandExit() {
+    RpcClient.StreamEnded eof = new RpcClient.StreamEnded();
+    String phase = "远端协议握手 / 通信";
+    String unknown = ConnectionFailure.describe(eof, phase, -1, "", true, true,
+        ConnectionFailure.StreamEnd.UNKNOWN, false);
+    assertTrue(unknown.startsWith("连接中断 · 远端会话通信"));
+    assertTrue(unknown.contains("未收到退出原因"));
+    assertTrue(unknown.contains("重连会尝试恢复"));
+    assertFalse(unknown.contains("启动命令已退出"));
+
+    String transport = ConnectionFailure.describe(eof, phase, -1, "", true, true,
+        ConnectionFailure.StreamEnd.SSH_SESSION, false);
+    assertTrue(transport.contains("SSH 会话已断开"));
+    assertFalse(transport.contains("启动命令已退出"));
+
+    String hosted = ConnectionFailure.describe(eof, phase, 0, "", true, true,
+        ConnectionFailure.StreamEnd.HOSTED_CHANNEL, false);
+    assertTrue(hosted.contains("远端托管连接通道已关闭"));
+    assertFalse(hosted.contains("启动命令已退出"));
+
+    String command = ConnectionFailure.describe(eof, phase, 1, "", true, false,
+        ConnectionFailure.StreamEnd.REMOTE_COMMAND, false);
+    assertTrue(command.contains("远端启动命令已退出"));
+    assertFalse(command.contains("重连会尝试恢复"));
+  }
+
+  @Test public void redactedUpstreamForbiddenStillBlocksAutomaticRetry() {
+    assertTrue(ConnectionFailure.upstreamForbidden(SshTransport.DIAGNOSTICS_WITHHELD_403));
+    assertFalse(ConnectionFailure.upstreamForbidden(SshTransport.DIAGNOSTICS_WITHHELD));
+  }
 }

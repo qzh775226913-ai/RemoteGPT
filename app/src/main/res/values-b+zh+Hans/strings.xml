@@ -476,6 +476,12 @@
     <string name="diagnostic_resume_guidance">"\n\n当前对话已保留。可以刷新列表后重试，或在同一项目新建对话。"</string>
     <string name="diagnostic_main_thread">"连接初始化失败：网络操作运行在主线程（NetworkOnMainThreadException）"</string>
     <string name="diagnostic_connection_failed">"连接失败 · "</string>
+    <string name="diagnostic_connection_interrupted">连接中断 · 远端会话通信</string>
+    <string name="diagnostic_stream_end">远端通信流已关闭，未收到退出原因。</string>
+    <string name="diagnostic_ssh_session_ended">SSH 会话已断开，未收到远端命令的退出码。</string>
+    <string name="diagnostic_hosted_channel_ended">远端托管连接通道已关闭。</string>
+    <string name="diagnostic_remote_command_ended">远端启动命令已退出。</string>
+    <string name="diagnostic_hosted_reconnect">重连会尝试恢复仍在远端运行的会话。</string>
     <string name="diagnostic_connection_reason">"\n\n原因："</string>
     <string name="diagnostic_upstream_guidance">"\n\n远端 Codex 连接模型服务时收到 HTTP 403。请在相同远端账号下检查 Codex 登录状态、账户访问权限及代理或网络策略。"</string>
     <string name="diagnostic_tcp_guidance">"\n\n尚未进入 SSH 身份认证。请核对目标地址和端口；若同手机其他 SSH 客户端能连接同一地址，检查 Tailscale → 头像 → 按应用分流，确保 Remote（app.remotessh）未被排除，并检查系统是否禁止本应用联网。也可重新连接 Tailscale 后重试。"</string>

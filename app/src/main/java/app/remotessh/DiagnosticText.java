@@ -9,9 +9,13 @@ final class DiagnosticText {
   private final Supplier<String> localized;
   private DiagnosticText(String raw, Supplier<String> localized) { this.raw=raw; this.localized=localized; }
   static DiagnosticText connection(Throwable error, String phase, int exit, String stderr) {
+    return connection(error, phase, exit, stderr, false, false, ConnectionFailure.StreamEnd.UNKNOWN);
+  }
+  static DiagnosticText connection(Throwable error, String phase, int exit, String stderr,
+      boolean established, boolean hosted, ConnectionFailure.StreamEnd ended) {
     Throwable snapshot = snapshot(error);
-    return new DiagnosticText(ConnectionFailure.describe(snapshot,phase,exit,stderr),
-        () -> ConnectionFailure.describe(snapshot,phase,exit,stderr,true));
+    return new DiagnosticText(ConnectionFailure.describe(snapshot, phase, exit, stderr, established, hosted, ended, false),
+        () -> ConnectionFailure.describe(snapshot, phase, exit, stderr, established, hosted, ended, true));
   }
   static DiagnosticText operation(String method, JSONObject params, Throwable error) {
     JSONObject snapshot;

@@ -68,6 +68,7 @@ final class ConnectionPreflight {
     try { account = rpc.request("account/read", Json.obj("refreshToken", false)).get(12, TimeUnit.SECONDS); }
     catch (java.util.concurrent.ExecutionException e) {
       Throwable cause = ConnectionFailure.unwrap(e);
+      if (cause instanceof RpcClient.StreamEnded) throw (RpcClient.StreamEnded) cause;
       if (cause instanceof RpcException && ((RpcException) cause).code == -32601) return AccountState.UNKNOWN;
       throw failure("ACCOUNT_CHECK_FAILED", "App Server 已启动，但账户检查失败。请检查远端登录和服务版本；环境检查未调用模型。");
     }

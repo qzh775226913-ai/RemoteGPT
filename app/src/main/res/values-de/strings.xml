@@ -482,6 +482,12 @@
     <string name="diagnostic_resume_guidance">"\n\nDiese Konversation wurde geführt. Aktualisieren Sie die Liste und versuchen Sie es erneut, oder starten Sie eine neue Konversation im selben Projekt."</string>
     <string name="diagnostic_main_thread">"Die Verbindungsinitialisierung ist fehlgeschlagen: Im Hauptthread wurde ein Netzwerkvorgang ausgeführt (NetworkOnMainThreadException)."</string>
     <string name="diagnostic_connection_failed">"Verbindung fehlgeschlagen · "</string>
+    <string name="diagnostic_connection_interrupted">Verbindung unterbrochen · Remotesitzung</string>
+    <string name="diagnostic_stream_end">Der Kommunikationsstrom wurde ohne Angabe eines Grundes geschlossen.</string>
+    <string name="diagnostic_ssh_session_ended">Die SSH-Sitzung wurde getrennt, bevor ein Exitcode empfangen wurde.</string>
+    <string name="diagnostic_hosted_channel_ended">Der Verbindungskanal zum Host der Remotesitzung wurde geschlossen.</string>
+    <string name="diagnostic_remote_command_ended">Der Startbefehl auf dem entfernten Host wurde beendet.</string>
+    <string name="diagnostic_hosted_reconnect">Beim erneuten Verbinden wird versucht, noch laufende Sitzungen auf dem entfernten Host wiederherzustellen.</string>
     <string name="diagnostic_connection_reason">"\n\nGrund: "</string>
     <string name="diagnostic_upstream_guidance">"\n\nDer Remote-Codex erhielt HTTP 403 vom Modelldienst. Prüfen Sie die Codex-Anmeldung, den Kontozugriff und die Proxy- oder Netzwerkrichtlinie für denselben Remote-Benutzer."</string>
     <string name="diagnostic_tcp_guidance">"\n\nSSH-Authentifizierung wurde nicht gestartet. Überprüfen Sie die Hostadresse und den Port. Wenn ein anderer SSH-Client auf diesem Telefon denselben Host erreichen kann, überprüfen Sie Tailscale → Profil → App-basiertes Split-Tunneling, stellen Sie sicher, dass RemoteGPT (app.remotessh) nicht ausgeschlossen ist, und prüfen Sie, ob das Telefon den Netzwerkzugriff dieser App blockiert. Sie können Tailscale auch erneut verbinden und es erneut versuchen."</string>

@@ -8,6 +8,9 @@ import org.json.*;
 
 /** Bidirectional JSON-RPC over SSH stdio, with independent request and notification paths. */
 public final class RpcClient implements AutoCloseable {
+  static final class StreamEnded extends EOFException {
+    StreamEnded() { super("远端通信流已关闭"); }
+  }
   static final class MalformedMessage extends JSONException {
     MalformedMessage() { super("远端 JSON-RPC 格式无效"); }
   }
@@ -99,7 +102,7 @@ public final class RpcClient implements AutoCloseable {
   }
 
   private void readLoop() {
-    Exception failure = new EOFException("远端程序已退出，请检查启动命令和远端登录状态");
+    Exception failure = new StreamEnded();
     try {
       InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8);
       StringBuilder line = new StringBuilder();
