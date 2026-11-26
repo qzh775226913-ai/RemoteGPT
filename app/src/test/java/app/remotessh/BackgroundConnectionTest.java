@@ -49,7 +49,11 @@ public class BackgroundConnectionTest {
   @Test public void backgroundingDoesNotDisconnectOrDiscardActiveTurn() {
     RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
     app.connected = true; app.busy = true; app.threadId = "active"; app.turnId = "turn";
+    app.setForeground(true);
     app.setForeground(false);
+    assertTrue(app.connected); assertTrue(app.busy); assertEquals("turn", app.turnId);
+    app.setForeground(true);
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
     assertTrue(app.connected); assertTrue(app.busy); assertEquals("turn", app.turnId);
     assertTrue(app.threadRunning(Json.obj("id", "active")));
     assertTrue(app.threadRunning(Json.obj("id", "other", "status", Json.obj("type", "active"))));
@@ -112,7 +116,7 @@ public class BackgroundConnectionTest {
     recovery.cancel();
   }
 
-  @Test public void backgroundReconnectWaitsForTheAppAndForbiddenFailureDoesNotRetry() {
+  @Test public void backgroundReconnectWithoutServiceWaitsForTheAppAndForbiddenFailureDoesNotRetry() {
     RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
     app.profile = new Profile();
     var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
@@ -133,5 +137,94 @@ public class BackgroundConnectionTest {
     clock.idleFor(java.time.Duration.ofSeconds(10));
     assertEquals(1, attempted[0]);
     recovery.cancel();
+  }
+
+  @Test public void backgroundRetryLimitLeavesOneBoundedForegroundRecovery() {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    app.profile = new Profile();
+    var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
+    int[] attempted = {0};
+    ConnectionRecovery recovery = new ConnectionRecovery(app, () -> {
+      attempted[0]++;
+      app.connecting = true;
+    });
+    recovery.serviceStarted(Robolectric.buildService(ConnectionService.class).get());
+    app.connected = true;
+    recovery.connected();
+    for (int attempt = 1; attempt <= 3; attempt++) {
+      recovery.lost(true);
+      clock.idleFor(java.time.Duration.ofMillis(2000L * attempt - 1));
+      assertEquals(attempt - 1, attempted[0]);
+      clock.idleFor(java.time.Duration.ofMillis(1));
+      assertEquals(attempt, attempted[0]);
+    }
+    recovery.lost(true);
+    clock.idleFor(java.time.Duration.ofSeconds(15));
+    assertEquals(3, attempted[0]);
+    recovery.setForeground(true);
+    clock.idle();
+    assertEquals(4, attempted[0]);
+    recovery.lost(true);
+    clock.idleFor(java.time.Duration.ofSeconds(4));
+    recovery.lost(true);
+    clock.idleFor(java.time.Duration.ofSeconds(6));
+    assertEquals(6, attempted[0]);
+    recovery.setForeground(false);
+    recovery.lost(true);
+    recovery.setForeground(true);
+    clock.idleFor(java.time.Duration.ofSeconds(15));
+    assertEquals(6, attempted[0]);
+  }
+
+  @Test public void droppedSshRecoversWhileBackgroundedUsingTheExistingService() throws Exception {
+    org.junit.Assume.assumeTrue(Boolean.getBoolean("remote.ssh.fixture"));
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    Profile profile = new Profile();
+    profile.persistent = false;
+    profile.host = "127.0.0.1";
+    profile.port = 22228;
+    profile.user = "fixture";
+    profile.password = "test-only";
+    profile.command = "fixture-server";
+    // Collect only the loopback fixture's pin in memory, since Robolectric has no Android Keystore.
+    try (SshTransport probe = new SshTransport()) {
+      probe.connect(profile, new HostPins() {
+        public String getPin(String target) { return null; }
+        public void rememberPin(String target, String fingerprint) { app.vault.pins.put(target, fingerprint); }
+      }, (target, fingerprint) -> true, new RpcClient.Events() {
+        public void onEvent(org.json.JSONObject event) {}
+        public void onClosed(Exception failure) {}
+      }).close();
+    }
+    var appShadow = Shadows.shadowOf(app);
+    var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
+    app.setForeground(true);
+    app.connect(profile);
+    assertNotNull(appShadow.getNextStartedService());
+    appShadow.getNextStoppedService();
+    var service = Robolectric.buildService(ConnectionService.class).create();
+    try {
+      waitFor(() -> app.connected);
+      app.draftText = "Unsent draft";
+      app.setForeground(false);
+      java.lang.reflect.Field field = RemoteApp.class.getDeclaredField("rpc");
+      field.setAccessible(true);
+      RpcClient first = (RpcClient) field.get(app);
+      first.request("fixture/drop-transport", Json.obj());
+      waitFor(() -> !app.connected);
+      clock.idleFor(java.time.Duration.ofSeconds(2));
+      waitFor(() -> app.connected);
+      assertNotSame(first, field.get(app));
+      assertEquals("Unsent draft", app.draftText);
+      assertNull(appShadow.getNextStartedService());
+      assertNull(appShadow.getNextStoppedService());
+      app.setForeground(true);
+      clock.idle();
+      assertTrue(app.connected);
+      assertNull(appShadow.getNextStartedService());
+    } finally {
+      app.disconnect();
+      service.destroy();
+    }
   }
 }

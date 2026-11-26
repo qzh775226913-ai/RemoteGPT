@@ -146,6 +146,7 @@ public final class ConnectionService extends Service {
   };
 
   @Override public void onDestroy() {
+    if (app != null) app.connectionRecovery.serviceStopped(this);
     handler.removeCallbacks(renew);
     handler.removeCallbacks(pollStatus);
     handler.removeCallbacks(refresh);
@@ -197,6 +198,7 @@ public final class ConnectionService extends Service {
             .setOngoing(true)
             .addAction(new Notification.Action.Builder(null, UiText.get(R.string.ui_disconnect_365), stop).build())
             .build());
+    app.connectionRecovery.serviceStarted(this);
     updateNotification();
   }
 

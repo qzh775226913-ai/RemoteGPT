@@ -89,7 +89,7 @@ public final class RemoteApp extends Application {
   private final Set<JSONObject> answering = Collections.newSetFromMap(new IdentityHashMap<>());
   boolean stopping;
   private boolean readPolling;
-  final ConnectionRecovery connectionRecovery = new ConnectionRecovery(this, () -> reconnect(false));
+  final ConnectionRecovery connectionRecovery = new ConnectionRecovery(this, () -> reconnect(false, true));
 
   private final ConversationPreferences preferences = new ConversationPreferences(this);
   final ConversationStore conversationStore = new ConversationStore(this);
@@ -498,13 +498,13 @@ public final class RemoteApp extends Application {
     }
   }
 
-  public void connect(Profile p) { connect(p, p.lastThread); }
+  public void connect(Profile p) { connect(p, p.lastThread, false); }
 
-  private void connect(Profile p, String targetThread) {
+  private void connect(Profile p, String targetThread, boolean automatic) {
     HostedSessionLaunch.Handoff handoff = HostedSessionLaunch.capture(this, p, lastHostedLaunch);
     String previousProfileId = profile == null ? "" : profile.id;
     boolean sameHost = profile != null && profile.id.equals(p.id);
-    disconnect();
+    if (automatic) clearConnection(); else disconnect();
     conversationStore.clear();
     if (!sameHost) permissionMode = PermissionMode.INHERIT;
     profile = p;
@@ -535,7 +535,7 @@ public final class RemoteApp extends Application {
     connecting = true;
     state = "正在连接…";
     error = "";
-    startForegroundService(new Intent(this, ConnectionService.class));
+    connectionRecovery.ensureService();
     changed();
     int g = generation;
     SshTransport t = new SshTransport(phase -> main.post(() -> {
@@ -948,6 +948,12 @@ public final class RemoteApp extends Application {
   }
 
   public void disconnect() {
+    connectionRecovery.cancel();
+    connectionRecovery.stopService();
+    clearConnection();
+  }
+
+  void clearConnection() {
     modelRefresh.stop();
     providers.clear();
     threadDirectory.providerFilter = null;
@@ -963,7 +969,6 @@ public final class RemoteApp extends Application {
     generation++;
     approvalTokens.clear();
     answering.clear();
-    connectionRecovery.cancel();
     readPolling = false;
     replaying = false;
     turns.clearReady();
@@ -1004,7 +1009,6 @@ public final class RemoteApp extends Application {
     turnId = "";
     state = "未连接";
     approvals.clear();
-    stopService(new Intent(this, ConnectionService.class));
     changed();
   }
 
@@ -1122,14 +1126,14 @@ public final class RemoteApp extends Application {
 
   void resumeHostedWriter() { resumeAfterReconnect = true; }
 
-  public void reconnectAndResume() { reconnect(true); }
+  public void reconnectAndResume() { reconnect(true, false); }
 
-  private void reconnect(boolean resume) {
+  private void reconnect(boolean resume, boolean automatic) {
     if (profile == null || connecting || attaching || busy) return;
     String id = threadId.isEmpty() && modelProvider.isEmpty() ? profile.lastThread : threadId;
     checkpoint();
     ConversationState draft = conversationStore.get(threadId);
-    connect(profile, id);
+    connect(profile, id, automatic);
     resumeAfterReconnect = resume && !id.isEmpty();
     conversationStore.restoreDraftAfterReconnect(id, draft);
     changed();
@@ -1205,7 +1209,7 @@ public final class RemoteApp extends Application {
         if (g != generation) return;
         if (alternate && id.equals(threadId) && id.equals(loadingThread) && !attaching) {
           busy = false;
-          reconnect(true);
+          reconnectAndResume();
         } else inConversation(id, () -> readThread(id));
       });
     });
@@ -1644,7 +1648,7 @@ public final class RemoteApp extends Application {
       if (stopping) interrupt();
     } else if (method.equals("turn/completed")) {
       if (!historical && "completed".equals(Json.object(p, "turn").optString("status")))
-        connectionRecovery.liveTurnCompleted();
+        connectionRecovery.resetBudget();
       remoteRunning = false;
       busy = false;
       stopping = false;

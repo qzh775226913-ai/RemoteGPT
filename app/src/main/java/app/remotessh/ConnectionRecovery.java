@@ -1,5 +1,6 @@
 package app.remotessh;
 
+import android.content.Intent;
 import android.os.SystemClock;
 
 /** Bounded automatic reattachment for the currently selected connection. */
@@ -8,7 +9,8 @@ final class ConnectionRecovery {
   private final RemoteApp app;
   private final Runnable reconnect;
   private final Runnable retry = this::retry;
-  private boolean foreground, eligible;
+  private ConnectionService service;
+  private boolean foreground, eligible, retryOnReturn, usedReturnBudget;
   private int attempts;
   private long connectedAt = -1;
 
@@ -18,42 +20,82 @@ final class ConnectionRecovery {
   }
 
   void setForeground(boolean visible) {
+    if (foreground == visible) return;
     foreground = visible;
-    app.main.removeCallbacks(retry);
-    if (canRetry()) app.main.post(retry);
+    if (visible) {
+      if (retryOnReturn) {
+        attempts = 0;
+        usedReturnBudget = true;
+      }
+      retryOnReturn = false;
+      schedule(0);
+    } else if (service == null) {
+      app.main.removeCallbacks(retry);
+    }
+  }
+
+  void ensureService() {
+    if (service == null) app.startForegroundService(new Intent(app, ConnectionService.class));
+  }
+
+  void serviceStarted(ConnectionService active) {
+    service = active;
+    if (!foreground) schedule(backoff());
+  }
+
+  void serviceStopped(ConnectionService stopped) {
+    if (service != stopped) return;
+    service = null;
+    if (!foreground) app.main.removeCallbacks(retry);
+  }
+
+  void stopService() {
+    service = null;
+    app.stopService(new Intent(app, ConnectionService.class));
   }
 
   void connected() { connectedAt = SystemClock.elapsedRealtime(); }
 
-  void liveTurnCompleted() { attempts = 0; }
+  void resetBudget() {
+    attempts = 0;
+    usedReturnBudget = false;
+  }
 
   void lost(boolean retryable) {
-    boolean retryThisConnection = retryable && (app.connected || attempts > 0);
+    eligible = retryable && app.profile != null && (app.connected || attempts > 0);
     boolean stable = app.connected && connectedAt >= 0
         && SystemClock.elapsedRealtime() - connectedAt >= SshTransport.KEEPALIVE_INTERVAL_MS;
-    int previousAttempts = stable ? 0 : attempts;
-    app.disconnect();
-    eligible = retryThisConnection;
-    attempts = previousAttempts;
-    if (canRetry()) app.main.postDelayed(retry, 2000L * (attempts + 1));
+    if (stable || !eligible) resetBudget();
+    connectedAt = -1;
+    retryOnReturn = eligible && !foreground && !usedReturnBudget && attempts >= MAX_ATTEMPTS;
+    app.clearConnection();
+    if (!eligible || attempts >= MAX_ATTEMPTS) stopService();
+    schedule(backoff());
   }
 
   void cancel() {
     app.main.removeCallbacks(retry);
     eligible = false;
-    attempts = 0;
+    retryOnReturn = false;
+    resetBudget();
     connectedAt = -1;
   }
 
   private boolean canRetry() {
-    return foreground && eligible && !app.connected && !app.connecting && app.profile != null
+    return (foreground || service != null) && eligible && !app.connected && !app.connecting
         && attempts < MAX_ATTEMPTS;
+  }
+
+  private long backoff() { return 2000L * (attempts + 1); }
+
+  private void schedule(long delay) {
+    app.main.removeCallbacks(retry);
+    if (canRetry()) app.main.postDelayed(retry, delay);
   }
 
   private void retry() {
     if (!canRetry()) return;
-    int next = attempts + 1;
-    reconnect.run(); // Opening the new transport cancels timers from the old generation.
-    attempts = next;
+    attempts++;
+    reconnect.run();
   }
 }
