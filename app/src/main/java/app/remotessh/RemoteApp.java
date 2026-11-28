@@ -26,6 +26,7 @@ public final class RemoteApp extends Application {
   TurnController.ProviderAttempt providerAttempt;
   ProviderCatalog.Models providerConfig;
   final ProviderCatalog providers = new ProviderCatalog(this);
+  final GatewayKeyManager gatewayKeys = new GatewayKeyManager(this, worker);
   private int settingsRevision;
   private boolean serviceTierProtocol;
   public PermissionMode permissionMode = PermissionMode.INHERIT;
@@ -1032,9 +1033,18 @@ public final class RemoteApp extends Application {
   }
 
   void request(String method,JSONObject params,java.util.function.Consumer<JSONObject> success,java.util.function.Consumer<Throwable> failure) {
+    request(method,params,success,failure,false);
+  }
+
+  void requestQuiet(String method,JSONObject params,java.util.function.Consumer<JSONObject> success,java.util.function.Consumer<Throwable> failure) {
+    request(method,params,success,failure,true);
+  }
+
+  private void request(String method,JSONObject params,java.util.function.Consumer<JSONObject> success,java.util.function.Consumer<Throwable> failure, boolean quiet) {
     RpcClient c = rpc;
     if (c == null) {
       if(failure!=null)failure.accept(new java.io.IOException("SSH 未连接"));
+      if (quiet) return;
       if (method.equals("thread/resume")
           || method.equals("thread/read")
           || method.equals("thread/start")
@@ -1063,7 +1073,7 @@ public final class RemoteApp extends Application {
                               Runnable completion = () -> {
                               if (e != null) {
                                 if(failure!=null)failure.accept(e);
-                                if (method.startsWith("modelProvider/") && failure != null) return;
+                                if (quiet || method.startsWith("modelProvider/") && failure != null) return;
                                 if (method.equals("account/rateLimits/read")) {
                                   usage.loading = false;
                                   usage.status = "用量暂不可用：" + message(e);

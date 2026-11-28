@@ -617,4 +617,16 @@
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>
     <string name="ui_other_models">Andere Modelle</string>
     <string name="ui_edit_remote_providers">Anbieter bearbeiten</string>
+    <string name="ui_gateway_key">API-Schlüssel</string>
+    <string name="ui_gateway_key_help">Der Schlüssel liegt in einer privaten Datei auf dem SSH-Host. Neue Chats verwenden ihn nach dem Speichern. Chats mit einem von der App verwalteten Schlüssel lesen Änderungen bei den folgenden Anfragen.</string>
+    <string name="ui_gateway_key_remove">Schlüssel entfernen</string>
+    <string name="ui_gateway_key_remove_help">Den in der App gespeicherten Schlüssel entfernen und die bisherige Gateway-Anmeldung wiederherstellen? Ohne früheren Schlüssel kann ein neuer Chat erforderlich sein.</string>
+    <string name="ui_gateway_key_saved">API-Schlüssel auf dem SSH-Host gespeichert.</string>
+    <string name="ui_gateway_key_empty">Die App hat keinen API-Schlüssel gespeichert.</string>
+    <string name="ui_gateway_key_invalid">Gib den API-Schlüssel in einer Zeile ein.</string>
+    <string name="ui_gateway_key_external">Die Anmeldung dieses Gateways wird auf dem Server verwaltet oder die Einstellungen sind schreibgeschützt.</string>
+    <string name="ui_gateway_key_failed">Auf den Gateway-Schlüssel konnte nicht zugegriffen werden. Prüfe die SSH-Verbindung und die Berechtigungen auf dem Server.</string>
+    <string name="ui_gateway_key_activation_pending">Der Schlüssel ist gespeichert. Tippe auf Speichern, um ihn für das Gateway zu aktivieren.</string>
+    <string name="ui_gateway_key_restore_pending">Die Schlüsseldatei fehlt. Tippe auf Schlüssel entfernen, um die bisherige Anmeldung wiederherzustellen.</string>
+    <string name="ui_gateway_key_remove_before_endpoint">Entferne den von der App verwalteten API-Schlüssel, bevor du die URL dieses Gateways änderst.</string>
 </resources>

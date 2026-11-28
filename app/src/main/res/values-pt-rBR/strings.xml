@@ -623,4 +623,16 @@
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>
     <string name="ui_other_models">Outros modelos</string>
     <string name="ui_edit_remote_providers">Editar provedores</string>
+    <string name="ui_gateway_key">Chave de API</string>
+    <string name="ui_gateway_key_help">A chave fica em um arquivo privado no host SSH. Novos chats passam a usá-la após salvar. Chats que já usam uma chave gerenciada pelo app leem as atualizações nas próximas solicitações.</string>
+    <string name="ui_gateway_key_remove">Remover chave</string>
+    <string name="ui_gateway_key_remove_help">Remover a chave salva pelo app e restaurar a autenticação anterior do gateway? Pode ser necessário abrir um novo chat se não havia uma chave anterior.</string>
+    <string name="ui_gateway_key_saved">Chave de API salva no host SSH.</string>
+    <string name="ui_gateway_key_empty">Nenhuma chave de API salva pelo app.</string>
+    <string name="ui_gateway_key_invalid">Informe uma chave de API em uma única linha.</string>
+    <string name="ui_gateway_key_external">A autenticação deste gateway é gerenciada no servidor ou suas configurações são somente leitura.</string>
+    <string name="ui_gateway_key_failed">Não foi possível acessar a chave do gateway. Verifique a conexão SSH e as permissões remotas.</string>
+    <string name="ui_gateway_key_activation_pending">A chave está salva. Toque em Salvar para concluir a aplicação ao gateway.</string>
+    <string name="ui_gateway_key_restore_pending">O arquivo da chave está ausente. Toque em Remover chave para concluir a restauração da autenticação anterior.</string>
+    <string name="ui_gateway_key_remove_before_endpoint">Remova a chave de API gerenciada pelo app antes de alterar a URL deste gateway.</string>
 </resources>

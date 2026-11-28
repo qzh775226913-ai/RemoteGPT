@@ -22,6 +22,7 @@ final class ProviderSettingsDialog {
   private final RemoteApp app;
   private final RemoteScreens screen;
   private final DialogUi ui;
+  private final GatewayKeyDialog keys;
   private final BiPredicate<String, String> useProvider;
   private Dialog directory;
   private AlertDialog editor;
@@ -36,9 +37,11 @@ final class ProviderSettingsDialog {
     this.screen = screen;
     this.useProvider = useProvider;
     ui = new DialogUi(screen.activity, screen.bg, screen.fg, screen.muted, screen.panel, screen.muted);
+    keys = new GatewayKeyDialog(app, ui);
   }
 
   void dismiss() {
+    keys.dismiss();
     if (editor != null) editor.dismiss();
     if (directory != null) directory.dismiss();
   }
@@ -79,6 +82,7 @@ final class ProviderSettingsDialog {
       app.stateListeners.remove(listener);
       listener = null;
       directory = null;
+      keys.dismiss();
       if (editor != null) editor.dismiss();
     });
     screen.show(window);
@@ -148,6 +152,11 @@ final class ProviderSettingsDialog {
       LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
       size.topMargin = ui.dp(8);
       card.addView(actions, size);
+    }
+    if (editable && entry.isGateway()) {
+      LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, -2);
+      size.topMargin = ui.dp(8);
+      card.addView(action(R.string.ui_gateway_key, false, () -> keys.show(entry)), size);
     }
     LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-1, -2);
     placement.bottomMargin = ui.dp(10);

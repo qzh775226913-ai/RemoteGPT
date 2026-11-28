@@ -242,7 +242,8 @@ final class ProviderCatalog {
   void save(JSONObject patch, Consumer<Entry> success, Consumer<String> failure) {
     if (!canWrite()) return;
     String target = id(patch, "providerId");
-    if (!target.isEmpty() && (!entries.containsKey(target) || !entries.get(target).canEdit)) return;
+    Entry entry = entries.get(target);
+    if (!target.isEmpty() && (entry == null || !entry.canEdit)) return;
     saving = true;
     loading = false;
     listRevision++;
@@ -260,6 +261,8 @@ final class ProviderCatalog {
         return;
       }
       write(patch, add, success, failure);
+    } else if (entry.isGateway() && patch.has("baseUrl")) {
+      app.gatewayKeys.allowEndpointChange(target, () -> write(patch, null, success, failure), error -> failSave(failure, error));
     } else write(patch, null, success, failure);
     publish();
   }
@@ -371,6 +374,17 @@ final class ProviderCatalog {
       snapshot.missingKey = variable;
     }
     presentationRevision++;
+  }
+
+  void credentialsChanged(String provider) {
+    Models previous = catalogs.remove(provider);
+    Models current = models(provider);
+    current.saved = true;
+    if (previous != null) { current.data = previous.data; current.ready = previous.ready; }
+    loading = false;
+    listRevision++;
+    publish();
+    discover();
   }
 
   private static boolean notConfigured(Throwable failure) {

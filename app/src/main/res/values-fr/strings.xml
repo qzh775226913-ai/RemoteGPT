@@ -623,4 +623,16 @@
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>
     <string name="ui_other_models">Autres modèles</string>
     <string name="ui_edit_remote_providers">Modifier les fournisseurs</string>
+    <string name="ui_gateway_key">Clé API</string>
+    <string name="ui_gateway_key_help">La clé est conservée dans un fichier privé sur l’hôte SSH. Les nouvelles conversations l’utilisent dès son enregistrement. Les conversations qui utilisent déjà une clé gérée par l’application lisent les mises à jour lors des demandes suivantes.</string>
+    <string name="ui_gateway_key_remove">Supprimer la clé</string>
+    <string name="ui_gateway_key_remove_help">Supprimer la clé enregistrée par l’application et rétablir l’authentification précédente de la passerelle ? Une nouvelle conversation peut être nécessaire en l’absence de clé précédente.</string>
+    <string name="ui_gateway_key_saved">Clé API enregistrée sur l’hôte SSH.</string>
+    <string name="ui_gateway_key_empty">Aucune clé API enregistrée par l’application.</string>
+    <string name="ui_gateway_key_invalid">Saisissez une clé API sur une seule ligne.</string>
+    <string name="ui_gateway_key_external">L’authentification de cette passerelle est gérée sur le serveur ou ses paramètres sont en lecture seule.</string>
+    <string name="ui_gateway_key_failed">Impossible d’accéder à la clé de la passerelle. Vérifiez la connexion SSH et les autorisations distantes.</string>
+    <string name="ui_gateway_key_activation_pending">La clé est enregistrée. Touchez Enregistrer pour terminer son activation sur la passerelle.</string>
+    <string name="ui_gateway_key_restore_pending">Le fichier de clé est absent. Touchez Supprimer la clé pour terminer le rétablissement de l’authentification précédente.</string>
+    <string name="ui_gateway_key_remove_before_endpoint">Supprimez la clé API gérée par l’application avant de modifier l’URL de cette passerelle.</string>
 </resources>

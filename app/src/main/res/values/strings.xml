@@ -627,4 +627,16 @@
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>
     <string name="ui_other_models">Other models</string>
     <string name="ui_edit_remote_providers">Edit providers</string>
+    <string name="ui_gateway_key">API Key</string>
+    <string name="ui_gateway_key_help">The key is stored in a private file on the SSH host. New chats use it once saved. Chats already using an app-managed key read updates on subsequent requests.</string>
+    <string name="ui_gateway_key_remove">Remove key</string>
+    <string name="ui_gateway_key_remove_help">Remove the app-managed key and restore the gateway’s previous authentication? A chat with no previous key may need to be opened as a new chat.</string>
+    <string name="ui_gateway_key_saved">API key saved on the SSH host.</string>
+    <string name="ui_gateway_key_empty">No API key saved through the app.</string>
+    <string name="ui_gateway_key_invalid">Enter a single-line API key.</string>
+    <string name="ui_gateway_key_external">This gateway’s authentication is managed on the server or its settings are read-only.</string>
+    <string name="ui_gateway_key_failed">Could not access the gateway key. Check the SSH connection and remote permissions.</string>
+    <string name="ui_gateway_key_activation_pending">The key is stored. Tap Save to finish applying it to the gateway.</string>
+    <string name="ui_gateway_key_restore_pending">The key file is absent. Tap Remove key to finish restoring the previous authentication.</string>
+    <string name="ui_gateway_key_remove_before_endpoint">Remove the app-managed API key before changing this gateway’s endpoint.</string>
 </resources>

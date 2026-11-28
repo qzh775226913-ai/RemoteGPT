@@ -232,6 +232,18 @@ public class ModelRefreshTest {
       try (FileOutputStream image = new FileOutputStream(preview)) {
         assertTrue(frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, image));
       } finally { frame.recycle(); }
+      var keys = findControl(root, UiText.get(R.string.ui_gateway_key), false);
+      assertNotNull(keys);
+      int listeners = app.stateListeners.size();
+      assertTrue(keys.performClick());
+      var keyWindow = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+      assertTrue((keyWindow.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0);
+      var input = (android.widget.EditText) findControl(keyWindow.getWindow().getDecorView(), UiText.get(R.string.ui_gateway_key), true);
+      assertFalse(input.isSaveEnabled());
+      assertTrue(input.getTransformationMethod() instanceof android.text.method.PasswordTransformationMethod);
+      keyWindow.dismiss();
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      assertEquals(listeners, app.stateListeners.size());
     } finally {
       manager.dismiss();
       owner.pause().stop().destroy();
@@ -534,7 +546,8 @@ public class ModelRefreshTest {
     app.providers.save(Json.obj("type", "customGateway", "providerId", "deepseek",
         "baseUrl", "https://gateway.example"), entry -> {}, error -> fail(error));
     JSONObject edited = deepSeekRow().put("baseUrl", "https://gateway.example");
-    reply(request(0), "result", Json.obj("provider", edited));
+    reply(request(0), "result", Json.obj("config", Json.obj()));
+    reply(request(1), "result", Json.obj("provider", edited));
     waitFor(() -> app.providers.models("deepseek") != original);
     app.providers.noteTurnResult("deepseek", original, "completed", "");
     assertFalse(app.providers.models("deepseek").verified);

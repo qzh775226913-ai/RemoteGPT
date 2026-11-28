@@ -611,4 +611,16 @@
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>
     <string name="ui_other_models">其他模型</string>
     <string name="ui_edit_remote_providers">編輯服務商</string>
+    <string name="ui_gateway_key">API 金鑰</string>
+    <string name="ui_gateway_key_help">金鑰儲存在 SSH 主機的私有檔案中。新對話儲存後即可使用，已使用 App 管理金鑰的對話會在後續請求中讀取更新值。</string>
+    <string name="ui_gateway_key_remove">移除金鑰</string>
+    <string name="ui_gateway_key_remove_help">要移除 App 儲存的金鑰並恢復閘道原有驗證嗎？原先沒有金鑰的已開啟對話可能需要重新建立。</string>
+    <string name="ui_gateway_key_saved">API 金鑰已儲存在 SSH 主機。</string>
+    <string name="ui_gateway_key_empty">目前沒有透過 App 儲存的 API 金鑰。</string>
+    <string name="ui_gateway_key_invalid">請輸入單行 API 金鑰。</string>
+    <string name="ui_gateway_key_external">此閘道的驗證由伺服器管理，或設定為唯讀。</string>
+    <string name="ui_gateway_key_failed">無法存取閘道金鑰。請檢查 SSH 連線和遠端權限。</string>
+    <string name="ui_gateway_key_activation_pending">金鑰已儲存。點一下「儲存」完成閘道設定。</string>
+    <string name="ui_gateway_key_restore_pending">金鑰檔案已不存在。點一下「移除金鑰」完成原驗證設定的恢復。</string>
+    <string name="ui_gateway_key_remove_before_endpoint">請先移除 App 管理的 API 金鑰，再修改此閘道的介面網址。</string>
 </resources>

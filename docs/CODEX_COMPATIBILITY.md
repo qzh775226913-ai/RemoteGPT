@@ -43,6 +43,8 @@ R-34 实现原生目录、配置管理、新对话选择与历史筛选。分叉
 | 从现有历史跨 Provider 分叉、接续和重连 | 追加 2–4 个工作日。涉及线程身份、快照和 Python 托管基线，需验证双会话并行与失败恢复。 |
 | 设默认与认证引导 | 需单独核对各原生设置和登录接口，以及对应账户的实际服务。 |
 
+R-35 核对 0.172.0 的网关命令认证。`account/login/start` 的 `apiKey` 分支处理主账户。网关安全补丁只提供 `envKey`。App 密钥管理因此通过带 `expectedVersion` 的原生用户层事务切换目标网关的 `auth` 和 `env_key`。事务参数只包含读取路径和原有环境变量名，具体密钥值经 SFTP 写入。认证命令配置短刷新间隔，已加载该命令的会话可在后续请求使用更新值。原有会话继续使用其加载时的认证方式。参见 [Codex 认证配置](https://learn.chatgpt.com/docs/config-file/config-reference#model_providersid-auth) 和 [App Server 0.172.0](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/app-server/README.md)。
+
 验收矩阵至少覆盖重名模型、A/B 会话不同 Provider、目录迟到响应、配置删除／政策拒绝、旧版方法不支持和分叉后断线恢复。上游依据见 [目录查询](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/app-server/README.md#model-catalog-provider-requirements)、[已有会话的 Provider 约束](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/app-server/README.md#model-provider-admission)、[配置 RPC](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/app-server/README.md#model-provider-configuration) 和 [会话分叉、列表实现](https://github.com/openai/codex/blob/rust-v0.169.1/codex-rs/app-server/src/request_processors/thread_processor.rs)。
 
 ## 子智能体

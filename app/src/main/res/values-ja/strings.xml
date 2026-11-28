@@ -611,4 +611,16 @@
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>
     <string name="ui_other_models">その他のモデル</string>
     <string name="ui_edit_remote_providers">プロバイダーを編集</string>
+    <string name="ui_gateway_key">API キー</string>
+    <string name="ui_gateway_key_help">キーは SSH ホストの非公開ファイルに保存されます。新しい会話は保存後に使用でき、アプリで管理するキーを使用中の会話は後続のリクエストで更新を読み取ります。</string>
+    <string name="ui_gateway_key_remove">キーを削除</string>
+    <string name="ui_gateway_key_remove_help">アプリで保存したキーを削除し、ゲートウェイの以前の認証設定を復元しますか？以前のキーがない場合は新しい会話が必要になることがあります。</string>
+    <string name="ui_gateway_key_saved">API キーを SSH ホストに保存しました。</string>
+    <string name="ui_gateway_key_empty">アプリで保存した API キーはありません。</string>
+    <string name="ui_gateway_key_invalid">API キーを 1 行で入力してください。</string>
+    <string name="ui_gateway_key_external">このゲートウェイの認証はサーバーで管理されているか、設定が読み取り専用です。</string>
+    <string name="ui_gateway_key_failed">ゲートウェイのキーにアクセスできません。SSH 接続とリモートの権限を確認してください。</string>
+    <string name="ui_gateway_key_activation_pending">キーは保存済みです。「保存」をタップしてゲートウェイへの適用を完了してください。</string>
+    <string name="ui_gateway_key_restore_pending">キーファイルがありません。「キーを削除」をタップして以前の認証設定を復元してください。</string>
+    <string name="ui_gateway_key_remove_before_endpoint">このゲートウェイの URL を変更する前に、アプリで管理する API キーを削除してください。</string>
 </resources>

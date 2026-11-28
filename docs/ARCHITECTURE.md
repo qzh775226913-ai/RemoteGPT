@@ -19,6 +19,7 @@
 | 连接诊断 | `ConnectionPreflight` 生成有界无凭据探测、检查公开账户状态；`ConnectionFailure` 根据 SSH 状态与退出码分类流关闭；`DiagnosticText` 保留客户端诊断的显示来源；应用级 `ConnectionRecovery` 根据页面与前台服务生命周期调度同一连接的有界重试，复用已有历史和托管恢复入口；`ConnectionSetupUi` 拥有关闭持久模式的确认窗口 |
 | 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ProviderCatalog` 持有原生摘要、局部写入、分目录和配置验证状态；`ProviderModels` 识别目录来源并从同一 DeepSeek 资产提供能力与内置目录。`ProviderThreadCatalog` 在 worker 上准备目标会话的目录覆盖，复用 `RemoteApp.request` 的回调和连接代次检查。`ProviderSettingsDialog` 拥有添加、编辑和选用窗口，由 `ProviderCatalog` 保存每连接、每网关的非凭据偏好；`TurnController` 核对创建结果再发送，同配置的首轮与恢复数据随会话快照隔离；`ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
 | 独立窗口 | `ProfileEditor` 拥有连接草稿和私钥导入；`ModelPicker`／`PermissionPicker` 拥有各自窗口与监听器；`DialogUi` 提供统一窗口、点击反馈和有界说明区 |
+| 网关凭据 | `GatewayKeyDialog` 拥有遮挡的只写编辑窗。`GatewayKeyManager` 在连接代次内协调 SFTP 与原生 RPC，`GatewayKeyConfig` 管理选中网关有限的认证字段和版本校验，`GatewayKeyFiles` 通过独立 SFTP 通道原子保存及移除私有文件。`ProviderCatalog` 刷新认证状态并隔离旧轮次确认。 |
 | 导航与上下文 | `RemoteBrowser`／`DirectoryPicker`／`RemoteScreens` 组合导航。`ProviderHistoryFilter` 负责项目标题行上的筛选状态和选项窗口。`ConversationHub`、`CapabilityDirectoryDialog`、`McpServerDetail` 拥有详情与只读能力查询。`ContextUsage` 经会话快照隔离，`ContextCompactionController` 管理待发压缩，`ContextMenuPanel` 拥有确认窗口 |
 | 输入区与滚动 | `ConversationChromeController` 协调顶部与输入区目标。HeaderMotion／FooterMotion 负责动画与留白，HeaderOverlay／ConversationOverlayLayout 管理覆盖层及接续入口。ConversationGlass／ComposerButtonGlass 负责采样和模糊，ComposerSurface 提供回退。ConversationScrollView／EmbeddedHorizontalScrollView 协调跟随与手势，ComposerRenderCache 复用不变的控件。 |
 | 结构化问题 | `QuestionForm` 显示表单并过滤秘密快照；`QuestionBubbleController` 拥有窗口、作用域校验和输入框定位；`QuestionBubbleMotion` 拥有有界动画快照并释放 |
@@ -74,5 +75,7 @@ DiagnosticText 随会话错误快照保存构造来源，最近错误来源随�
 保留 Vault 加密格式、SharedPreferences 名称／键、包名和签名。可能含私人值的启动身份只用于哈希键，不直接记录命令或凭据。数据格式变化需另行授权迁移和恢复方案。独立的 `gateway_models` 偏好只保存连接与网关对应的模型 ID 和目录路径。`RemoteAsset` 复用 SFTP 临时文件和原子重命名，将托管脚本及内置模型目录按内容哈希安装到 `~/.remote-gpt`，目录 0700、文件 0600。
 
 许可证与第三方字体声明是分发必需资产，不能按未使用资源删除。图标／数学字形由生成器维护，生成检查属于完整验证。Python 开发检查不应向资产目录写入字节码缓存。
+
+网关密钥的目录为 `~/.remote-gpt/gateway-keys`。文件路径按远端用户配置文件、服务商 ID 和接口地址哈希。密钥仅在输入窗口和 SFTP 写入期间经过 Android 内存；原生认证命令通过管道读取远端文件，缺文件时查找原有的环境变量。首次注册与恢复用 App Server 的版本化事务提交目标网关的 `auth` 和 `env_key`。这项事务由密钥管理使用；其余服务商设置沿用原生服务商补丁。轮次请求、配置 RPC、日志、Vault、SharedPreferences 和会话历史均不保存密钥值。
 
 常规 Verify 只用合成回环 SSH。构建、制品签名和显式发布见 [开发手册](DEVELOPMENT.md)。

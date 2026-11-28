@@ -629,4 +629,16 @@
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>
     <string name="ui_other_models">Другие модели</string>
     <string name="ui_edit_remote_providers">Изменить провайдеров</string>
+    <string name="ui_gateway_key">Ключ API</string>
+    <string name="ui_gateway_key_help">Ключ хранится в закрытом файле на SSH-хосте. Новые чаты используют его после сохранения. Чаты с ключом из приложения читают обновление при следующих запросах.</string>
+    <string name="ui_gateway_key_remove">Удалить ключ</string>
+    <string name="ui_gateway_key_remove_help">Удалить ключ, сохранённый в приложении, и восстановить прежнюю аутентификацию шлюза? Если прежнего ключа не было, может потребоваться новый чат.</string>
+    <string name="ui_gateway_key_saved">Ключ API сохранён на SSH-хосте.</string>
+    <string name="ui_gateway_key_empty">В приложении нет сохранённого ключа API.</string>
+    <string name="ui_gateway_key_invalid">Введите ключ API в одну строку.</string>
+    <string name="ui_gateway_key_external">Аутентификация этого шлюза управляется на сервере или настройки доступны только для чтения.</string>
+    <string name="ui_gateway_key_failed">Не удалось обратиться к ключу шлюза. Проверьте SSH-подключение и права на сервере.</string>
+    <string name="ui_gateway_key_activation_pending">Ключ сохранён. Нажмите «Сохранить», чтобы завершить настройку шлюза.</string>
+    <string name="ui_gateway_key_restore_pending">Файла ключа нет. Нажмите «Удалить ключ», чтобы завершить восстановление прежней аутентификации.</string>
+    <string name="ui_gateway_key_remove_before_endpoint">Удалите ключ API, сохранённый приложением, перед изменением URL этого шлюза.</string>
 </resources>

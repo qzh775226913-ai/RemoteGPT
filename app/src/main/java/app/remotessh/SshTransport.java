@@ -277,7 +277,7 @@ public final class SshTransport implements AutoCloseable {
     } finally { exec.disconnect(); }
   }
 
-  private ChannelSftp sftp() throws Exception {
+  ChannelSftp sftp() throws Exception {
     Session current = session;
     for (int attempt = 0; attempt < 2; attempt++) {
       if (closed || current == null || !current.isConnected()) throw new IOException("SSH 未连接，请重新连接后重试");

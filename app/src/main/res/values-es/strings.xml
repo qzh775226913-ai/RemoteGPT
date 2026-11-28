@@ -623,4 +623,16 @@
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>
     <string name="ui_other_models">Otros modelos</string>
     <string name="ui_edit_remote_providers">Editar proveedores</string>
+    <string name="ui_gateway_key">Clave de API</string>
+    <string name="ui_gateway_key_help">La clave se guarda en un archivo privado del host SSH. Los chats nuevos la usan al guardarla. Los chats que ya usan una clave gestionada por la app leen los cambios en sus siguientes solicitudes.</string>
+    <string name="ui_gateway_key_remove">Quitar clave</string>
+    <string name="ui_gateway_key_remove_help">¿Quitar la clave guardada por la app y restaurar la autenticación anterior de la pasarela? Puede ser necesario abrir un chat nuevo si antes no había clave.</string>
+    <string name="ui_gateway_key_saved">Clave de API guardada en el host SSH.</string>
+    <string name="ui_gateway_key_empty">No hay una clave de API guardada por la app.</string>
+    <string name="ui_gateway_key_invalid">Introduce la clave de API en una sola línea.</string>
+    <string name="ui_gateway_key_external">La autenticación de esta pasarela se gestiona en el servidor o su configuración es de solo lectura.</string>
+    <string name="ui_gateway_key_failed">No se pudo acceder a la clave de la pasarela. Comprueba la conexión SSH y los permisos remotos.</string>
+    <string name="ui_gateway_key_activation_pending">La clave está guardada. Pulsa Guardar para terminar de aplicarla a la pasarela.</string>
+    <string name="ui_gateway_key_restore_pending">Falta el archivo de la clave. Pulsa Quitar clave para terminar de restaurar la autenticación anterior.</string>
+    <string name="ui_gateway_key_remove_before_endpoint">Quita la clave de API gestionada por la app antes de cambiar la URL de esta pasarela.</string>
 </resources>

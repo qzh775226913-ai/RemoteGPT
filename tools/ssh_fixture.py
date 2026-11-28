@@ -85,6 +85,13 @@ class Files(paramiko.SFTPServerInterface):
         except OSError as error:
             return paramiko.SFTPServer.convert_errno(error.errno)
 
+    def remove(self, path):
+        try:
+            os.remove(self.local(path))
+            return paramiko.SFTP_OK
+        except OSError as error:
+            return paramiko.SFTPServer.convert_errno(error.errno)
+
     def mkdir(self, path, attr):
         try:
             os.mkdir(self.local(path))
