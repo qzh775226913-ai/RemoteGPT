@@ -2,8 +2,6 @@ package app.remotessh;
 
 import android.content.res.AssetManager;
 import com.jcraft.jsch.ChannelSftp;
-import com.jcraft.jsch.SftpException;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,7 +9,6 @@ import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.UUID;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -96,7 +93,7 @@ final class HostedSessionLaunch {
 
   String command(ChannelSftp files) throws Exception {
     String root = files.getHome() + "/.remote-gpt";
-    privateDirectory(files, root);
+    RemoteAsset.privateDirectory(files, root);
     MessageDigest digest = MessageDigest.getInstance("SHA-256");
     byte[] hostHash = digest.digest(hostScript);
     byte[] routeHash = digest.digest(routeScript);
@@ -104,11 +101,11 @@ final class HostedSessionLaunch {
     digest.update(routeHash);
     String hash = Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest(writerScript));
     String directory = root + "/host-" + hash;
-    privateDirectory(files, directory);
-    install(files, directory + "/" + ROUTE, routeScript);
-    install(files, directory + "/" + WRITER, writerScript);
+    RemoteAsset.privateDirectory(files, directory);
+    RemoteAsset.install(files, directory + "/" + ROUTE, routeScript);
+    RemoteAsset.install(files, directory + "/" + WRITER, writerScript);
     String host = directory + "/" + HOST;
-    install(files, host, hostScript);
+    RemoteAsset.install(files, host, hostScript);
     deployedHost = host;
     String thread = handoff != null && handoff.conversation != null ? handoff.conversation.threadId : targetThread;
     JSONObject args = Json.obj("identities", identities(), "threadId", thread);
@@ -122,35 +119,6 @@ final class HostedSessionLaunch {
     if (deployedHost.isEmpty() || !folder.matches("[0-9a-f]{24}")) return "";
     return "python3 " + SshTransport.quote(deployedHost) + " --alternate-writer "
         + SshTransport.quote(folder) + " " + SshTransport.quote(thread);
-  }
-
-  private static void privateDirectory(ChannelSftp files, String path) throws SftpException {
-    try { files.stat(path); }
-    catch (SftpException missing) {
-      if (missing.id != ChannelSftp.SSH_FX_NO_SUCH_FILE) throw missing;
-      try { files.mkdir(path); }
-      catch (SftpException concurrentCreate) {
-        if (!files.stat(path).isDir()) throw concurrentCreate;
-      }
-    }
-    files.chmod(0700, path);
-  }
-
-  private static void install(ChannelSftp files, String path, byte[] content) throws SftpException {
-    try { files.stat(path); return; }
-    catch (SftpException missing) {
-      if (missing.id != ChannelSftp.SSH_FX_NO_SUCH_FILE) throw missing;
-    }
-    String temporary = path + "." + UUID.randomUUID();
-    try {
-      files.put(new ByteArrayInputStream(content), temporary);
-      files.chmod(0600, temporary);
-      try { files.rename(temporary, path); }
-      catch (SftpException concurrentInstall) { files.stat(path); }
-    } finally {
-      try { files.rm(temporary); }
-      catch (SftpException ignored) { }
-    }
   }
 
   boolean acceptAttachment(JSONObject event) {

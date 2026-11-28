@@ -1,0 +1,74 @@
+{
+  "models": [
+    {
+      "slug": "deepseek-flash",
+      "display_name": "DeepSeek-V4.1-Flash",
+      "priority": 1,
+      "model_messages": {
+        "instructions_template": "You are Codex, a coding assistant working in the user's project. Follow project instructions, preserve unrelated changes, and verify the work you complete. Report your changes and any verification limits clearly."
+      },
+      "shell_type": "shell_command",
+      "visibility": "list",
+      "supported_in_api": true,
+      "minimal_client_version": "0.164.0",
+      "input_modalities": ["text", "image"],
+      "supports_image_detail_original": true,
+      "default_reasoning_level": "high",
+      "supported_reasoning_levels": [
+        {"effort": "low", "description": "Lighter reasoning"},
+        {"effort": "high", "description": "Deeper reasoning"},
+        {"effort": "max", "description": "Maximum reasoning"}
+      ],
+      "default_reasoning_summary": "none",
+      "supports_reasoning_summary_parameter": false,
+      "reasoning_summary_format": "experimental",
+      "support_verbosity": true,
+      "default_verbosity": "low",
+      "apply_patch_tool_type": "freeform",
+      "web_search_tool_type": "text",
+      "supports_parallel_tool_calls": true,
+      "prefer_websockets": false,
+      "use_responses_lite": false,
+      "experimental_supported_tools": [],
+      "context_window": 1048576,
+      "max_context_window": 1048576,
+      "effective_context_window_percent": 95,
+      "truncation_policy": {"mode": "tokens", "limit": 10000}
+    },
+    {
+      "slug": "deepseek-v4-pro",
+      "display_name": "DeepSeek-V4-Pro",
+      "priority": 2,
+      "model_messages": {
+        "instructions_template": "You are Codex, a coding assistant working in the user's project. Follow project instructions, preserve unrelated changes, and verify the work you complete. Report your changes and any verification limits clearly."
+      },
+      "shell_type": "shell_command",
+      "visibility": "list",
+      "supported_in_api": true,
+      "minimal_client_version": "0.164.0",
+      "input_modalities": ["text"],
+      "supports_image_detail_original": false,
+      "default_reasoning_level": "high",
+      "supported_reasoning_levels": [
+        {"effort": "low", "description": "Lighter reasoning"},
+        {"effort": "high", "description": "Deeper reasoning"},
+        {"effort": "max", "description": "Maximum reasoning"}
+      ],
+      "default_reasoning_summary": "none",
+      "supports_reasoning_summary_parameter": false,
+      "reasoning_summary_format": "experimental",
+      "support_verbosity": true,
+      "default_verbosity": "low",
+      "apply_patch_tool_type": "freeform",
+      "web_search_tool_type": "text",
+      "supports_parallel_tool_calls": true,
+      "prefer_websockets": false,
+      "use_responses_lite": false,
+      "experimental_supported_tools": [],
+      "context_window": 1048576,
+      "max_context_window": 1048576,
+      "effective_context_window_percent": 95,
+      "truncation_policy": {"mode": "tokens", "limit": 10000}
+    }
+  ]
+}

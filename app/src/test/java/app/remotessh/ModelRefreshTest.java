@@ -129,6 +129,7 @@ public class ModelRefreshTest {
 
   @Test public void editingProviderSendsOnlyChangedFieldsAndPreservesServerManagedAuthentication() throws Exception {
     var owner = Robolectric.buildActivity(android.app.Activity.class).setup();
+    app.profile = new Profile();
     ProviderSettingsDialog manager = new ProviderSettingsDialog(app, new RemoteScreens(owner.get(), false));
     try {
       manager.show();
@@ -145,12 +146,26 @@ public class ModelRefreshTest {
       android.widget.EditText name = (android.widget.EditText)
           findControl(content, UiText.get(R.string.ui_provider_name), true);
       name.setText("Team renamed");
-      form.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
-      JSONObject patch = request(1).getJSONObject("params").getJSONObject("settings");
+      ((android.widget.EditText) findControl(content, UiText.get(R.string.ui_provider_model_id), true))
+          .setText("team/model");
+      ((android.widget.EditText) findControl(content, UiText.get(R.string.ui_provider_catalog_path), true))
+          .setText("/srv/models/team.json");
+      form.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick();
+      JSONObject write = request(1);
+      JSONObject patch = write.getJSONObject("params").getJSONObject("settings");
       assertEquals(3, patch.length());
       assertEquals("customGateway", patch.getString("type"));
       assertEquals("team", patch.getString("providerId"));
       assertEquals("Team renamed", patch.getString("name"));
+      reply(write, "result", Json.obj("provider", provider.put("name", "Team renamed")));
+      waitFor(() -> app.providers.defaultModel("team").equals("team/model"));
+      assertEquals("/srv/models/team.json", app.providers.catalogPath("team"));
+      assertTrue(app.modelProvider.isEmpty());
+      Profile original = app.profile;
+      app.profile = new Profile();
+      assertEquals("", app.providers.catalogPath("team"));
+      app.profile = original;
+      assertEquals("", app.providers.catalogPath("unrelated"));
     } finally {
       manager.dismiss();
       owner.pause().stop().destroy();
@@ -170,6 +185,57 @@ public class ModelRefreshTest {
       }
     }
     return null;
+  }
+
+  @Test @Config(qualifiers = "zh-rCN-w240dp-h720dp-mdpi")
+  @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+  public void providerActionsFitBelowTheErrorAtLargeFontSize() throws Exception {
+    var owner = Robolectric.buildActivity(android.app.Activity.class).setup();
+    var resources = owner.get().getResources();
+    var configuration = new android.content.res.Configuration(resources.getConfiguration());
+    configuration.fontScale = 1.3f;
+    resources.updateConfiguration(configuration, resources.getDisplayMetrics());
+    app.language.select("zh-Hans");
+    ProviderSettingsDialog manager = new ProviderSettingsDialog(app, new RemoteScreens(owner.get(), true));
+    try {
+      app.providers.models("deepseek").missingKey = ProviderModels.DEEPSEEK_KEY;
+      manager.show();
+      reply(request(0), "result", Json.obj("defaultProviderId", "openai", "data", new JSONArray().put(deepSeekRow())));
+      waitFor(() -> app.providers.supported);
+      var root = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+      int width = Math.round(240 * resources.getDisplayMetrics().density);
+      int height = Math.round(720 * resources.getDisplayMetrics().density);
+      int exact = android.view.View.MeasureSpec.EXACTLY;
+      root.measure(android.view.View.MeasureSpec.makeMeasureSpec(width, exact),
+          android.view.View.MeasureSpec.makeMeasureSpec(height, exact));
+      root.layout(0, 0, width, height);
+      var error = findControl(root, UiText.get(R.string.ui_provider_missing_key, ProviderModels.DEEPSEEK_KEY), false);
+      var add = findControl(root, UiText.get(R.string.ui_add_provider), false);
+      var edit = findControl(root, UiText.get(R.string.ui_edit_provider), false);
+      var use = findControl(root, UiText.get(R.string.ui_use_provider), false);
+      assertNotNull(error);
+      assertTrue(add.getWidth() < root.getWidth() - Math.round(40 * resources.getDisplayMetrics().density));
+      assertSame(edit.getParent(), use.getParent());
+      assertEquals(edit.getTop(), use.getTop());
+      assertEquals(edit.getHeight(), use.getHeight());
+      assertTrue(edit.getHeight() >= Math.round(48 * resources.getDisplayMetrics().density));
+      assertTrue(edit.getRight() < use.getLeft());
+      assertTrue(((android.view.View) edit.getParent()).getTop() > error.getBottom());
+      for (var control : java.util.List.of(edit, use)) {
+        var label = (android.widget.TextView) control;
+        assertTrue(label.getLayout().getHeight() <= label.getHeight() - label.getPaddingTop() - label.getPaddingBottom());
+      }
+      var frame = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888);
+      root.draw(new android.graphics.Canvas(frame));
+      File preview = new File("build/screenshots/provider-settings-narrow.png");
+      preview.getParentFile().mkdirs();
+      try (FileOutputStream image = new FileOutputStream(preview)) {
+        assertTrue(frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, image));
+      } finally { frame.recycle(); }
+    } finally {
+      manager.dismiss();
+      owner.pause().stop().destroy();
+    }
   }
 
   @Test public void historyFilterUsesRemoteCursorAndDropsPreviousSelection() throws Exception {
@@ -310,12 +376,116 @@ public class ModelRefreshTest {
 
   @Test public void gatewayChoicesDoNotPresentFallbackGptAsDeepSeek() throws Exception {
     JSONArray fallback = new JSONArray().put(Json.obj("model", "gpt-6.2-sol"));
-    JSONArray choices = ProviderModels.choices(new ProviderCatalog.Entry(deepSeekRow()), fallback, fallback);
+    app.providers.supported = true;
+    app.models = fallback;
+    app.providers.entries.put("deepseek", new ProviderCatalog.Entry(deepSeekRow()));
+    app.providers.models("deepseek").data = fallback;
+    JSONArray choices = app.providers.choices("deepseek");
     assertEquals(2, choices.length());
     assertEquals(ProviderModels.DEEPSEEK_DEFAULT, ModelOptions.id(choices.getJSONObject(0)));
     assertEquals("deepseek-v4-pro", ModelOptions.id(choices.getJSONObject(1)));
-    assertEquals(0, ProviderModels.choices(new ProviderCatalog.Entry(Json.obj("id", "generic",
-        "settings", Json.obj("type", "customGateway"))), new JSONArray(fallback.toString()), fallback).length());
+    assertEquals(java.util.List.of("low", "high", "max"), ModelOptions.efforts(choices.getJSONObject(0)));
+    app.providers.entries.put("generic", new ProviderCatalog.Entry(gatewayRow("generic", "https://gateway.invalid/v1")));
+    app.providers.models("generic").data = new JSONArray(fallback.toString());
+    assertEquals(0, app.providers.choices("generic").length());
+  }
+
+  @Test public void gatewayMetadataIsPreparedOverSftpBeforeTheAppSendsAnyContent() throws Exception {
+    Assume.assumeTrue(Boolean.getBoolean("remote.ssh.fixture"));
+    app.profile = new Profile();
+    Profile fixture = new Profile();
+    fixture.host = "127.0.0.1";
+    fixture.port = 22228;
+    fixture.user = "fixture";
+    fixture.password = "test-only";
+    fixture.command = "fixture-server";
+    fixture.persistent = false;
+    Field connection = RemoteApp.class.getDeclaredField("transport");
+    connection.setAccessible(true);
+    File catalog = File.createTempFile("gateway-catalog", ".json");
+    HostPins pins = new HostPins() {
+      public String getPin(String target) { return null; }
+      public void rememberPin(String target, String fingerprint) {}
+    };
+    try (SshTransport ssh = new SshTransport(); RpcClient unused = ssh.connect(fixture, pins, (h, p) -> true,
+        new RpcClient.Events() {
+          public void onEvent(JSONObject event) {}
+          public void onClosed(Exception error) {}
+        })) {
+      connection.set(app, ssh);
+      app.providers.supported = true;
+      app.providers.entries.put("generic", new ProviderCatalog.Entry(gatewayRow("generic", "https://gateway.invalid/v1")));
+      app.providers.entries.put("deepseek", new ProviderCatalog.Entry(deepSeekRow()));
+      app.providers.models("generic").data = app.models;
+      assertTrue(app.providers.selectForNewConversation("generic", "custom"));
+      app.draftImages.add("/draft.png");
+      assertTrue(app.send("keep until prepared"));
+      waitFor(() -> !app.busy && !app.error.isEmpty());
+      assertEquals(0, output.size());
+      assertEquals("keep until prepared", app.draftText);
+      assertEquals(java.util.List.of("/draft.png"), app.draftImages);
+
+      java.nio.file.Files.write(catalog.toPath(), "{\"models\":[{\"slug\":\"wrong-model\"}]}"
+          .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      String wrongPath = ssh.uploadFile(catalog, "wrong-model.json");
+      app.providers.saveModelPreferences("generic", "custom", wrongPath);
+      assertTrue(app.send("keep until prepared"));
+      waitFor(() -> !app.busy && app.error.contains("No Codex model metadata for custom"));
+      assertEquals(0, output.size());
+      app.providers.saveModelPreferences("generic", "custom", wrongPath + ".missing");
+      assertTrue(app.send("keep until prepared"));
+      waitFor(() -> !app.busy && app.error.contains("catalog could not be read"));
+      assertEquals(0, output.size());
+
+      java.nio.file.Files.write(catalog.toPath(), "{\"models\":[{\"slug\":\"custom\"}]}"
+          .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      String customPath = ssh.uploadFile(catalog, "catalog.json");
+      app.providers.saveModelPreferences("generic", "custom", customPath);
+      assertTrue(app.send("keep until prepared"));
+      JSONObject start = request(0);
+      JSONObject params = start.getJSONObject("params");
+      assertEquals("thread/start", start.getString("method"));
+      assertEquals("generic", params.getString("modelProvider"));
+      assertEquals("custom", params.getString("model"));
+      assertEquals(customPath, params.getJSONObject("config").getString("model_catalog_json"));
+      assertFalse(params.has("input"));
+      reply(start, "result", Json.obj("model", "custom", "thread", Json.obj("id", "generic-chat", "modelProvider", "generic")));
+      JSONObject turn = request(1);
+      assertEquals("turn/start", turn.getString("method"));
+      assertFalse(turn.getJSONObject("params").has("summary"));
+
+      assertTrue(app.providers.selectForNewConversation("deepseek", ProviderModels.DEEPSEEK_PRO));
+      assertTrue(app.send("another route"));
+      JSONObject deepSeekStart = request(2);
+      String deepSeekPath = deepSeekStart.getJSONObject("params").getJSONObject("config").getString("model_catalog_json");
+      assertNotEquals(customPath, deepSeekPath);
+      assertTrue(deepSeekPath.startsWith("/.remote-gpt/deepseek-models-"));
+      ByteArrayOutputStream installed = new ByteArrayOutputStream();
+      ssh.download(deepSeekPath, installed, 65536);
+      assertArrayEquals(ProviderModels.bundled(app.getAssets()).content, installed.toByteArray());
+      reply(deepSeekStart, "result", Json.obj("model", ProviderModels.DEEPSEEK_PRO,
+          "thread", Json.obj("id", "deepseek-chat", "modelProvider", "deepseek")));
+      assertEquals("turn/start", request(3).getString("method"));
+      app.request("thread/resume", Json.obj("threadId", "deepseek-chat"), ignored -> {});
+      assertEquals(deepSeekPath, request(4).getJSONObject("params").getJSONObject("config").getString("model_catalog_json"));
+      app.inConversation("generic-chat", () -> app.request("thread/resume", Json.obj("threadId", "generic-chat"), ignored -> {}));
+      assertEquals(customPath, request(5).getJSONObject("params").getJSONObject("config").getString("model_catalog_json"));
+      assertEquals("deepseek-chat", app.threadId);
+      app.remoteRunning = true;
+      app.request("thread/resume", Json.obj("threadId", "deepseek-chat"), ignored -> {});
+      assertFalse(request(6).getJSONObject("params").has("config"));
+
+      app.providers.entries.put("native", new ProviderCatalog.Entry(gatewayRow("native", "https://native.invalid/v1")));
+      app.providers.models("native").data = new JSONArray().put(Json.obj("model", "vendor/model"));
+      assertTrue(app.providers.selectForNewConversation("native", "vendor/model"));
+      assertTrue(app.send("use the server catalog"));
+      JSONObject nativeParams = request(7).getJSONObject("params");
+      assertEquals("native", nativeParams.getString("modelProvider"));
+      assertFalse(nativeParams.has("config"));
+    } finally {
+      connection.set(app, null);
+      java.nio.file.Files.deleteIfExists(catalog.toPath());
+    }
   }
 
   @Test public void onlyLiveTurnConfirmsGateway() throws Exception {
@@ -374,6 +544,11 @@ public class ModelRefreshTest {
     return Json.obj("id", "deepseek", "name", "DeepSeek", "canEdit", true, "baseUrl", ProviderModels.DEEPSEEK_URL,
         "settings", Json.obj("type", "customGateway", "auth", Json.obj("mode", "environmentVariable",
             "envKey", ProviderModels.DEEPSEEK_KEY)));
+  }
+
+  private JSONObject gatewayRow(String id, String url) {
+    return Json.obj("id", id, "name", id, "canEdit", true, "baseUrl", url,
+        "settings", Json.obj("type", "customGateway", "auth", Json.obj("mode", "none")));
   }
 
   private void event(String method, JSONObject params) throws Exception {

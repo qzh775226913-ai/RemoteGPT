@@ -373,6 +373,20 @@ public final class SshTransport implements AutoCloseable {
     download(path,out,limit,()->true);
   }
 
+  String installModelCatalog(byte[] content) throws Exception {
+    String hash = Base64.getUrlEncoder().withoutPadding()
+        .encodeToString(MessageDigest.getInstance("SHA-256").digest(content));
+    ChannelSftp files = sftp();
+    try {
+      String home = files.getHome();
+      String directory = (home.endsWith("/") ? home : home + "/") + ".remote-gpt";
+      RemoteAsset.privateDirectory(files, directory);
+      String path = directory + "/deepseek-models-" + hash + ".json";
+      RemoteAsset.install(files, path, content);
+      return path;
+    } finally { files.disconnect(); }
+  }
+
   public void download(String path, OutputStream out, long limit, java.util.function.BooleanSupplier active) throws Exception {
     MediaFiles.check(active);
     ChannelSftp c = sftp();

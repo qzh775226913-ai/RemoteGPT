@@ -17,7 +17,7 @@
 | 目录与偏好 | `DirectoryController` 负责 SSH 目录 I/O；`ThreadDirectory` 负责标题搜索、分页、重命名、名称通知和本机置顶；`ConversationPreferences` 负责既有权限／速度／问答存储键及快照 |
 | 协议传输 | `SshTransport` 管理 SSH、SFTP 和辅助通道。`HostedSessionLaunch` 安装托管资产、核对两条路由的托管标识，并在确认同一来源后交回原对话及草稿。`RpcClient` 负责 framing、请求匹配和事件分发，不操作 View |
 | 连接诊断 | `ConnectionPreflight` 生成有界无凭据探测、检查公开账户状态；`ConnectionFailure` 根据 SSH 状态与退出码分类流关闭；`DiagnosticText` 保留客户端诊断的显示来源；应用级 `ConnectionRecovery` 根据页面与前台服务生命周期调度同一连接的有界重试，复用已有历史和托管恢复入口；`ConnectionSetupUi` 拥有关闭持久模式的确认窗口 |
-| 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ProviderCatalog` 持有原生摘要、局部写入、分目录和配置验证状态；`ProviderModels` 识别 DeepSeek 预设与无法确认来源的目录。`ProviderSettingsDialog` 拥有添加、编辑和应用窗口；`TurnController` 核对创建结果再发送，同配置的首轮与恢复数据随会话快照隔离；`ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
+| 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ProviderCatalog` 持有原生摘要、局部写入、分目录和配置验证状态；`ProviderModels` 识别目录来源并从同一 DeepSeek 资产提供能力与内置目录。`ProviderThreadCatalog` 在 worker 上准备目标会话的目录覆盖，复用 `RemoteApp.request` 的回调和连接代次检查。`ProviderSettingsDialog` 拥有添加、编辑和选用窗口，由 `ProviderCatalog` 保存每连接、每网关的非凭据偏好；`TurnController` 核对创建结果再发送，同配置的首轮与恢复数据随会话快照隔离；`ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
 | 独立窗口 | `ProfileEditor` 拥有连接草稿和私钥导入；`ModelPicker`／`PermissionPicker` 拥有各自窗口与监听器；`DialogUi` 提供统一窗口、点击反馈和有界说明区 |
 | 导航与上下文 | `RemoteBrowser`／`DirectoryPicker`／`RemoteScreens` 组合导航。`ProviderHistoryFilter` 负责项目标题行上的筛选状态和选项窗口。`ConversationHub`、`CapabilityDirectoryDialog`、`McpServerDetail` 拥有详情与只读能力查询。`ContextUsage` 经会话快照隔离，`ContextCompactionController` 管理待发压缩，`ContextMenuPanel` 拥有确认窗口 |
 | 输入区与滚动 | `ConversationChromeController` 协调顶部与输入区目标。HeaderMotion／FooterMotion 负责动画与留白，HeaderOverlay／ConversationOverlayLayout 管理覆盖层及接续入口。ConversationGlass／ComposerButtonGlass 负责采样和模糊，ComposerSurface 提供回退。ConversationScrollView／EmbeddedHorizontalScrollView 协调跟随与手势，ComposerRenderCache 复用不变的控件。 |
@@ -71,7 +71,7 @@ DiagnosticText 随会话错误快照保存构造来源，最近错误来源随�
 
 ## 持久化、资产与发布
 
-保留 Vault 加密格式、SharedPreferences 名称／键、包名和签名。可能含私人值的启动身份只用于哈希键，不直接记录命令或凭据。数据格式变化需另行授权迁移和恢复方案。远端资产按内容哈希安装到 `~/.remote-gpt`，目录 0700、脚本 0600。
+保留 Vault 加密格式、SharedPreferences 名称／键、包名和签名。可能含私人值的启动身份只用于哈希键，不直接记录命令或凭据。数据格式变化需另行授权迁移和恢复方案。独立的 `gateway_models` 偏好只保存连接与网关对应的模型 ID 和目录路径。`RemoteAsset` 复用 SFTP 临时文件和原子重命名，将托管脚本及内置模型目录按内容哈希安装到 `~/.remote-gpt`，目录 0700、文件 0600。
 
 许可证与第三方字体声明是分发必需资产，不能按未使用资源删除。图标／数学字形由生成器维护，生成检查属于完整验证。Python 开发检查不应向资产目录写入字节码缓存。
 

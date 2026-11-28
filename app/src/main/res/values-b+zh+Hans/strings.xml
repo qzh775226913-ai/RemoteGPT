@@ -568,8 +568,8 @@
     <string name="ui_use_provider">用于新对话</string>
     <string name="ui_provider_saved_unverified">已配置，发送消息后验证</string>
     <string name="ui_provider_verified">连接已验证</string>
-    <string name="ui_provider_missing_key">远端 Codex 进程缺少 %1$s。</string>
-    <string name="ui_provider_preset_setup">默认使用 %1$s，远端 Codex 通过 %2$s 认证。</string>
+    <string name="ui_provider_missing_key">远端 Codex 进程缺少 %1$s。请在它的启动环境中设置该变量，再重启远端 Codex。</string>
+    <string name="ui_provider_preset_setup">已内置 %1$s 和 %2$s 的模型元数据。</string>
     <string name="ui_provider_model_id">模型 ID</string>
     <string name="ui_provider_model_id_value">模型 ID · %1$s</string>
     <string name="ui_provider_save_and_use">保存并用于新对话</string>
@@ -578,7 +578,7 @@
     <string name="ui_provider_select_model">请为此服务商选择模型或填写模型 ID。</string>
     <string name="ui_provider_route_mismatch">远端返回的服务商或模型与选择不一致。消息已保留在草稿中。</string>
     <string name="ui_provider_env_key_invalid">请填写变量名，例如 DEEPSEEK_API_KEY。</string>
-    <string name="ui_provider_endpoint_base">请填写 API 基础地址，省略请求路径。</string>
+    <string name="ui_provider_endpoint_base">请填写 Responses API 的基础地址。Codex 会自动加上 /responses。</string>
     <string name="ui_server_default_provider">服务器默认 · %1$s</string>
     <string name="ui_add_custom_gateway">添加自定义网关</string>
     <string name="ui_edit_provider">编辑</string>
@@ -586,7 +586,13 @@
     <string name="ui_provider_name">服务商名称</string>
     <string name="ui_provider_endpoint">接口地址</string>
     <string name="ui_provider_env_key">远端密钥环境变量名</string>
-    <string name="ui_provider_env_key_help">填服务器上的变量名，例如 GATEWAY_API_KEY。网关无需密钥时留空。</string>
+    <string name="ui_provider_env_key_help">填写远端 Codex 启动环境中的变量名，例如 GATEWAY_API_KEY。网关无需密钥时留空。</string>
+    <string name="ui_provider_catalog_path">远端模型目录路径（选填）</string>
+    <string name="ui_provider_catalog_help">如果远端列表缺少所选模型，请填写 SSH 主机上 Codex 模型目录 JSON 文件的绝对路径。</string>
+    <string name="ui_provider_catalog_absolute_path">请填写 SSH 主机上的绝对路径。</string>
+    <string name="ui_provider_catalog_install_failed">无法安装 DeepSeek 模型目录。请检查 SSH 主机上的 SFTP 和 .remote-gpt 写入权限。</string>
+    <string name="ui_provider_catalog_file_invalid">请检查远端路径，使用可读取的 Codex 模型目录 JSON 文件（最大 16 MiB）。</string>
+    <string name="ui_provider_catalog_model_missing">Codex 缺少 %1$s 的元数据。请在服务商设置中指定包含该模型的远端 Codex 模型目录。</string>
     <string name="ui_provider_remote_auth">认证由服务器管理。</string>
     <string name="ui_provider_aws_profile">AWS 配置档</string>
     <string name="ui_provider_aws_region">AWS 区域</string>
@@ -599,6 +605,7 @@
     <string name="ui_choose_provider">选择服务商</string>
     <string name="ui_choose_provider_value">选择服务商 · %1$s</string>
     <string name="ui_change_provider_new_chat">换服务商并新建对话</string>
+    <string name="ui_change_gateway_model_new_chat">切换模型并新建对话</string>
     <string name="ui_provider_history_filter">筛选</string>
     <string name="ui_provider_history_filter_value">筛选 · %1$s</string>
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>

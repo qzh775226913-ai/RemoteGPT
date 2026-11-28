@@ -30,6 +30,7 @@
     "protocol_transport": [
       "SshTransport",
       "HostedSessionLaunch",
+      "RemoteAsset",
       "RpcClient",
       "RpcException",
       "ConnectionFailure",
@@ -45,6 +46,7 @@
       "ModelCatalog",
       "ProviderCatalog",
       "ProviderModels",
+      "ProviderThreadCatalog",
       "ModelOptions",
       "ModelSettings",
       "ServiceTierOptions",

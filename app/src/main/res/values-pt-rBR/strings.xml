@@ -580,8 +580,8 @@
     <string name="ui_use_provider">Usar em um novo chat</string>
     <string name="ui_provider_saved_unverified">Configurado. Envie uma mensagem para verificar.</string>
     <string name="ui_provider_verified">Conexão verificada</string>
-    <string name="ui_provider_missing_key">O processo remoto do Codex não tem a variável %1$s.</string>
-    <string name="ui_provider_preset_setup">O modelo inicial é %1$s. O Codex remoto usa %2$s para se autenticar.</string>
+    <string name="ui_provider_missing_key">A variável %1$s está ausente no processo remoto do Codex. Configure a variável no ambiente de inicialização e reinicie o Codex remoto.</string>
+    <string name="ui_provider_preset_setup">Os metadados de %1$s e %2$s estão incluídos.</string>
     <string name="ui_provider_model_id">ID do modelo</string>
     <string name="ui_provider_model_id_value">ID do modelo · %1$s</string>
     <string name="ui_provider_save_and_use">Salvar e usar em um novo chat</string>
@@ -590,7 +590,7 @@
     <string name="ui_provider_select_model">Escolha um modelo deste provedor ou informe o ID dele.</string>
     <string name="ui_provider_route_mismatch">O servidor retornou outro provedor ou modelo. Sua mensagem continua no rascunho.</string>
     <string name="ui_provider_env_key_invalid">Informe um nome de variável, como DEEPSEEK_API_KEY.</string>
-    <string name="ui_provider_endpoint_base">Informe a URL base da API sem o caminho da solicitação.</string>
+    <string name="ui_provider_endpoint_base">Informe a URL base da Responses API. O Codex acrescenta /responses.</string>
     <string name="ui_server_default_provider">Padrão do servidor · %1$s</string>
     <string name="ui_add_custom_gateway">Adicionar gateway personalizado</string>
     <string name="ui_edit_provider">Editar</string>
@@ -598,7 +598,13 @@
     <string name="ui_provider_name">Nome do provedor</string>
     <string name="ui_provider_endpoint">URL do endpoint</string>
     <string name="ui_provider_env_key">Nome da variável da chave remota</string>
-    <string name="ui_provider_env_key_help">Informe o nome da variável no servidor, como GATEWAY_API_KEY. Deixe em branco se não precisar de chave.</string>
+    <string name="ui_provider_env_key_help">Informe o nome da variável no ambiente de inicialização do Codex remoto, como GATEWAY_API_KEY. Deixe em branco se nenhuma chave for necessária.</string>
+    <string name="ui_provider_catalog_path">Caminho do catálogo de modelos remoto (opcional)</string>
+    <string name="ui_provider_catalog_help">Se o modelo selecionado não estiver na lista do servidor, informe o caminho absoluto do arquivo JSON do catálogo do Codex no host SSH.</string>
+    <string name="ui_provider_catalog_absolute_path">Informe um caminho absoluto no host SSH.</string>
+    <string name="ui_provider_catalog_install_failed">Não foi possível instalar o catálogo do DeepSeek. Verifique o acesso SFTP e a permissão de gravação em .remote-gpt no host SSH.</string>
+    <string name="ui_provider_catalog_file_invalid">Confira o caminho remoto e use um arquivo JSON legível do catálogo de modelos do Codex de até 16 MiB.</string>
+    <string name="ui_provider_catalog_model_missing">O Codex não tem metadados de %1$s. Nas configurações do provedor, indique um catálogo remoto do Codex que inclua esse modelo.</string>
     <string name="ui_provider_remote_auth">A autenticação é gerenciada no servidor.</string>
     <string name="ui_provider_aws_profile">Perfil da AWS</string>
     <string name="ui_provider_aws_region">Região da AWS</string>
@@ -611,6 +617,7 @@
     <string name="ui_choose_provider">Escolher provedor</string>
     <string name="ui_choose_provider_value">Escolher provedor · %1$s</string>
     <string name="ui_change_provider_new_chat">Nova conversa com outro provedor</string>
+    <string name="ui_change_gateway_model_new_chat">Trocar de modelo e iniciar um novo chat</string>
     <string name="ui_provider_history_filter">Filtrar</string>
     <string name="ui_provider_history_filter_value">Filtrar · %1$s</string>
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>

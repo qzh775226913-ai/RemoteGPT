@@ -574,8 +574,8 @@
     <string name="ui_use_provider">Für neuen Chat verwenden</string>
     <string name="ui_provider_saved_unverified">Konfiguriert. Sende eine Nachricht zur Prüfung.</string>
     <string name="ui_provider_verified">Verbindung bestätigt</string>
-    <string name="ui_provider_missing_key">Dem entfernten Codex-Prozess fehlt %1$s.</string>
-    <string name="ui_provider_preset_setup">Das Startmodell ist %1$s. Der entfernte Codex-Prozess nutzt %2$s zur Anmeldung.</string>
+    <string name="ui_provider_missing_key">Dem entfernten Codex-Prozess fehlt %1$s. Setze die Variable in seiner Startumgebung und starte den entfernten Codex-Prozess neu.</string>
+    <string name="ui_provider_preset_setup">Die Modellmetadaten für %1$s und %2$s sind enthalten.</string>
     <string name="ui_provider_model_id">Modell-ID</string>
     <string name="ui_provider_model_id_value">Modell-ID · %1$s</string>
     <string name="ui_provider_save_and_use">Speichern und für neuen Chat verwenden</string>
@@ -584,7 +584,7 @@
     <string name="ui_provider_select_model">Wähle ein Modell für diesen Anbieter oder gib seine ID ein.</string>
     <string name="ui_provider_route_mismatch">Der Server hat einen anderen Anbieter oder ein anderes Modell zurückgegeben. Deine Nachricht bleibt im Entwurf.</string>
     <string name="ui_provider_env_key_invalid">Gib einen Variablennamen wie DEEPSEEK_API_KEY ein.</string>
-    <string name="ui_provider_endpoint_base">Gib die Basis-URL der API ohne Anfragepfad ein.</string>
+    <string name="ui_provider_endpoint_base">Gib die Basis-URL der Responses API ein. Codex ergänzt /responses.</string>
     <string name="ui_server_default_provider">Serverstandard · %1$s</string>
     <string name="ui_add_custom_gateway">Benutzerdefiniertes Gateway hinzufügen</string>
     <string name="ui_edit_provider">Bearbeiten</string>
@@ -592,7 +592,13 @@
     <string name="ui_provider_name">Anbietername</string>
     <string name="ui_provider_endpoint">Endpunkt-URL</string>
     <string name="ui_provider_env_key">Name der Schlüsselvariable auf dem Server</string>
-    <string name="ui_provider_env_key_help">Geben Sie den Variablennamen auf dem Server ein, etwa GATEWAY_API_KEY. Lassen Sie ihn leer, falls kein Schlüssel nötig ist.</string>
+    <string name="ui_provider_env_key_help">Gib den Variablennamen aus der Startumgebung von Codex auf dem Server ein, etwa GATEWAY_API_KEY. Lass das Feld leer, wenn kein Schlüssel nötig ist.</string>
+    <string name="ui_provider_catalog_path">Pfad zum Modellkatalog auf dem Server (optional)</string>
+    <string name="ui_provider_catalog_help">Fehlt das gewählte Modell in der Serverliste, gib den absoluten Pfad zu einem Codex-Modellkatalog im JSON-Format auf dem SSH-Host an.</string>
+    <string name="ui_provider_catalog_absolute_path">Gib einen absoluten Pfad auf dem SSH-Host an.</string>
+    <string name="ui_provider_catalog_install_failed">Der DeepSeek-Modellkatalog konnte nicht installiert werden. Prüfe den SFTP-Zugriff und die Schreibrechte für .remote-gpt auf dem SSH-Host.</string>
+    <string name="ui_provider_catalog_file_invalid">Prüfe den Pfad auf dem Server und verwende einen lesbaren Codex-Modellkatalog im JSON-Format mit bis zu 16 MiB.</string>
+    <string name="ui_provider_catalog_model_missing">Codex hat keine Metadaten für %1$s. Gib in den Anbietereinstellungen einen Codex-Modellkatalog auf dem Server an, der dieses Modell enthält.</string>
     <string name="ui_provider_remote_auth">Die Authentifizierung wird auf dem Server verwaltet.</string>
     <string name="ui_provider_aws_profile">AWS-Profil</string>
     <string name="ui_provider_aws_region">AWS-Region</string>
@@ -605,6 +611,7 @@
     <string name="ui_choose_provider">Anbieter wählen</string>
     <string name="ui_choose_provider_value">Anbieter wählen · %1$s</string>
     <string name="ui_change_provider_new_chat">Neuer Chat mit anderem Anbieter</string>
+    <string name="ui_change_gateway_model_new_chat">Modell wechseln und neuen Chat starten</string>
     <string name="ui_provider_history_filter">Filter</string>
     <string name="ui_provider_history_filter_value">Filter · %1$s</string>
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>

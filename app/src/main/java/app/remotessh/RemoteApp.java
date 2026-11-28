@@ -196,6 +196,9 @@ public final class RemoteApp extends Application {
       busy=true;changed();
       request("thread/read", Json.obj("threadId", id, "includeTurns", false), snapshot -> {
         if (Json.object(Json.object(snapshot, "thread"), "status").optString("type").equals("active")) {
+          String provider = ProviderCatalog.threadProvider(snapshot);
+          if (!provider.isEmpty()) modelProvider = provider;
+          remoteRunning = true;
           requestResume(id);
         } else {
           loadingStage="正在获取对话历史…";changed();
@@ -835,6 +838,7 @@ public final class RemoteApp extends Application {
         }
         if (!refreshed.configKnown && modelSettings.configKnown && modelSettings.cwd.equals(cwd)) {
           refreshed.model = modelSettings.model; refreshed.managedModel = modelSettings.managedModel;
+          refreshed.explicitCatalog = modelSettings.explicitCatalog;
           refreshed.tier = modelSettings.tier; refreshed.configKnown = true;
           refreshed.developerInstructions = modelSettings.developerInstructions;
           refreshed.questionToolAllowed &= modelSettings.questionToolAllowed;
@@ -1044,9 +1048,10 @@ public final class RemoteApp extends Application {
     String requestThread = params.optString("threadId", threadId);
     boolean threadRequest = method.startsWith("thread/") && !method.equals("thread/list")
         || method.startsWith("turn/");
+    ProviderThreadCatalog catalog = providers.threadCatalog(method, params, transport);
     worker.execute(
         () ->
-            c.request(method, params,
+            ProviderThreadCatalog.request(catalog, c, method, params, () -> g == generation,
                     (r, failureCause) -> {
                         ThreadSnapshot snapshot=failureCause==null && (method.equals("thread/resume") || (method.equals("thread/read") && params.optBoolean("includeTurns"))) ? new ThreadSnapshot(r) : null;
                         Throwable e=failureCause!=null?failureCause:snapshot==null?null:snapshot.failure;

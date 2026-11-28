@@ -568,8 +568,8 @@
     <string name="ui_use_provider">新しい会話に使用</string>
     <string name="ui_provider_saved_unverified">設定済み。メッセージを送信して確認してください。</string>
     <string name="ui_provider_verified">接続を確認済み</string>
-    <string name="ui_provider_missing_key">リモートの Codex プロセスに %1$s がありません。</string>
-    <string name="ui_provider_preset_setup">既定のモデルは %1$s です。リモートの Codex は %2$s で認証します。</string>
+    <string name="ui_provider_missing_key">リモートの Codex プロセスに %1$s がありません。起動環境で変数を設定し、リモートの Codex を再起動してください。</string>
+    <string name="ui_provider_preset_setup">%1$s と %2$s のモデルメタデータが組み込まれています。</string>
     <string name="ui_provider_model_id">モデル ID</string>
     <string name="ui_provider_model_id_value">モデル ID · %1$s</string>
     <string name="ui_provider_save_and_use">保存して新しい会話に使用</string>
@@ -578,7 +578,7 @@
     <string name="ui_provider_select_model">このプロバイダーのモデルを選択するか、モデル ID を入力してください。</string>
     <string name="ui_provider_route_mismatch">サーバーが異なるプロバイダーまたはモデルを返しました。メッセージは下書きに残っています。</string>
     <string name="ui_provider_env_key_invalid">DEEPSEEK_API_KEY などの変数名を入力してください。</string>
-    <string name="ui_provider_endpoint_base">リクエストパスを除いた API のベース URL を入力してください。</string>
+    <string name="ui_provider_endpoint_base">Responses API のベース URL を入力してください。/responses は Codex が追加します。</string>
     <string name="ui_server_default_provider">サーバー既定 · %1$s</string>
     <string name="ui_add_custom_gateway">カスタムゲートウェイを追加</string>
     <string name="ui_edit_provider">編集</string>
@@ -586,7 +586,13 @@
     <string name="ui_provider_name">プロバイダー名</string>
     <string name="ui_provider_endpoint">エンドポイント URL</string>
     <string name="ui_provider_env_key">リモートのキー環境変数名</string>
-    <string name="ui_provider_env_key_help">サーバーの変数名（例 GATEWAY_API_KEY）を入力します。キーが不要なら空欄にします。</string>
+    <string name="ui_provider_env_key_help">リモート Codex の起動環境にある変数名（例 GATEWAY_API_KEY）を入力します。キーが不要なら空欄にします。</string>
+    <string name="ui_provider_catalog_path">リモートのモデルカタログのパス（任意）</string>
+    <string name="ui_provider_catalog_help">サーバーの一覧にモデルがない場合は、SSH ホスト上の Codex モデルカタログ JSON ファイルの絶対パスを入力してください。</string>
+    <string name="ui_provider_catalog_absolute_path">SSH ホスト上の絶対パスを入力してください。</string>
+    <string name="ui_provider_catalog_install_failed">DeepSeek モデルカタログをインストールできません。SSH ホストの SFTP と .remote-gpt への書き込み権限を確認してください。</string>
+    <string name="ui_provider_catalog_file_invalid">リモートのパスを確認し、読み取り可能な Codex モデルカタログ JSON ファイル（最大 16 MiB）を指定してください。</string>
+    <string name="ui_provider_catalog_model_missing">Codex に %1$s のメタデータがありません。プロバイダー設定で、このモデルを含むリモートの Codex モデルカタログを指定してください。</string>
     <string name="ui_provider_remote_auth">認証はサーバーで管理されます。</string>
     <string name="ui_provider_aws_profile">AWS プロファイル</string>
     <string name="ui_provider_aws_region">AWS リージョン</string>
@@ -599,6 +605,7 @@
     <string name="ui_choose_provider">プロバイダーを選択</string>
     <string name="ui_choose_provider_value">プロバイダーを選択 · %1$s</string>
     <string name="ui_change_provider_new_chat">別のプロバイダーで新規チャット</string>
+    <string name="ui_change_gateway_model_new_chat">モデルを切り替えて新しい会話を開始</string>
     <string name="ui_provider_history_filter">絞り込み</string>
     <string name="ui_provider_history_filter_value">絞り込み · %1$s</string>
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>

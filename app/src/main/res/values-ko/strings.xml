@@ -568,8 +568,8 @@
     <string name="ui_use_provider">새 대화에 사용</string>
     <string name="ui_provider_saved_unverified">구성됨. 메시지를 보내 확인하세요.</string>
     <string name="ui_provider_verified">연결 확인됨</string>
-    <string name="ui_provider_missing_key">원격 Codex 프로세스에 %1$s 변수가 없습니다.</string>
-    <string name="ui_provider_preset_setup">기본 모델은 %1$s입니다. 원격 Codex는 %2$s로 인증합니다.</string>
+    <string name="ui_provider_missing_key">원격 Codex 프로세스에 %1$s 변수가 없습니다. 시작 환경에 변수를 설정한 후 원격 Codex를 다시 시작하세요.</string>
+    <string name="ui_provider_preset_setup">%1$s 및 %2$s의 모델 메타데이터가 포함되어 있습니다.</string>
     <string name="ui_provider_model_id">모델 ID</string>
     <string name="ui_provider_model_id_value">모델 ID · %1$s</string>
     <string name="ui_provider_save_and_use">저장하고 새 대화에 사용</string>
@@ -578,7 +578,7 @@
     <string name="ui_provider_select_model">이 제공업체의 모델을 선택하거나 모델 ID를 입력하세요.</string>
     <string name="ui_provider_route_mismatch">서버가 다른 제공업체 또는 모델을 반환했습니다. 메시지는 초안에 남아 있습니다.</string>
     <string name="ui_provider_env_key_invalid">DEEPSEEK_API_KEY 같은 변수 이름을 입력하세요.</string>
-    <string name="ui_provider_endpoint_base">요청 경로를 제외한 API 기본 URL을 입력하세요.</string>
+    <string name="ui_provider_endpoint_base">Responses API 기본 URL을 입력하세요. Codex가 /responses를 추가합니다.</string>
     <string name="ui_server_default_provider">서버 기본값 · %1$s</string>
     <string name="ui_add_custom_gateway">사용자 지정 게이트웨이 추가</string>
     <string name="ui_edit_provider">편집</string>
@@ -586,7 +586,13 @@
     <string name="ui_provider_name">제공업체 이름</string>
     <string name="ui_provider_endpoint">엔드포인트 URL</string>
     <string name="ui_provider_env_key">원격 키 환경 변수 이름</string>
-    <string name="ui_provider_env_key_help">서버 변수 이름(예 GATEWAY_API_KEY)을 입력하세요. 키가 필요 없으면 비워 두세요.</string>
+    <string name="ui_provider_env_key_help">원격 Codex 시작 환경의 변수 이름(예 GATEWAY_API_KEY)을 입력하세요. 키가 필요 없으면 비워 두세요.</string>
+    <string name="ui_provider_catalog_path">원격 모델 카탈로그 경로(선택 사항)</string>
+    <string name="ui_provider_catalog_help">서버 목록에 선택한 모델이 없으면 SSH 호스트에 있는 Codex 모델 카탈로그 JSON 파일의 절대 경로를 입력하세요.</string>
+    <string name="ui_provider_catalog_absolute_path">SSH 호스트의 절대 경로를 입력하세요.</string>
+    <string name="ui_provider_catalog_install_failed">DeepSeek 모델 카탈로그를 설치할 수 없습니다. SSH 호스트에서 SFTP와 .remote-gpt 쓰기 권한을 확인하세요.</string>
+    <string name="ui_provider_catalog_file_invalid">원격 경로를 확인하고 읽을 수 있는 Codex 모델 카탈로그 JSON 파일(최대 16 MiB)을 지정하세요.</string>
+    <string name="ui_provider_catalog_model_missing">Codex에 %1$s 메타데이터가 없습니다. 제공업체 설정에서 해당 모델이 포함된 원격 Codex 모델 카탈로그를 지정하세요.</string>
     <string name="ui_provider_remote_auth">인증은 서버에서 관리합니다.</string>
     <string name="ui_provider_aws_profile">AWS 프로필</string>
     <string name="ui_provider_aws_region">AWS 리전</string>
@@ -599,6 +605,7 @@
     <string name="ui_choose_provider">제공업체 선택</string>
     <string name="ui_choose_provider_value">제공업체 선택 · %1$s</string>
     <string name="ui_change_provider_new_chat">다른 제공업체로 새 대화 시작</string>
+    <string name="ui_change_gateway_model_new_chat">모델을 변경하고 새 대화 시작</string>
     <string name="ui_provider_history_filter">필터</string>
     <string name="ui_provider_history_filter_value">필터 · %1$s</string>
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>

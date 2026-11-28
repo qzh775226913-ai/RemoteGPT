@@ -57,6 +57,10 @@ final class ConversationStore {
   void restoreDraftAfterReconnect(String id, ConversationState draft) {
     select(id);
     draft.applyDraft(app);
+    if (!id.isEmpty() && id.equals(draft.threadId) && !draft.modelProvider.isEmpty()) {
+      app.modelProvider = draft.modelProvider;
+      app.effectiveModel = draft.effectiveModel;
+    }
     if (id.isEmpty() && draft.threadId.isEmpty() && !draft.modelProvider.isEmpty()) {
       app.modelProvider = draft.modelProvider;
       app.model = draft.model;

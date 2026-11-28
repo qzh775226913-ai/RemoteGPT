@@ -586,8 +586,8 @@
     <string name="ui_use_provider">Использовать в новом чате</string>
     <string name="ui_provider_saved_unverified">Настроено. Отправьте сообщение для проверки.</string>
     <string name="ui_provider_verified">Подключение проверено</string>
-    <string name="ui_provider_missing_key">В удалённом процессе Codex нет переменной %1$s.</string>
-    <string name="ui_provider_preset_setup">Начальная модель — %1$s. Для аутентификации удалённый Codex использует %2$s.</string>
+    <string name="ui_provider_missing_key">В удалённом процессе Codex нет переменной %1$s. Задайте её в окружении запуска и перезапустите удалённый Codex.</string>
+    <string name="ui_provider_preset_setup">Включены метаданные моделей %1$s и %2$s.</string>
     <string name="ui_provider_model_id">ID модели</string>
     <string name="ui_provider_model_id_value">ID модели · %1$s</string>
     <string name="ui_provider_save_and_use">Сохранить и использовать в новом чате</string>
@@ -596,7 +596,7 @@
     <string name="ui_provider_select_model">Выберите модель этого провайдера или введите её ID.</string>
     <string name="ui_provider_route_mismatch">Сервер вернул другого провайдера или модель. Сообщение осталось в черновике.</string>
     <string name="ui_provider_env_key_invalid">Введите имя переменной, например DEEPSEEK_API_KEY.</string>
-    <string name="ui_provider_endpoint_base">Введите базовый URL API без пути запроса.</string>
+    <string name="ui_provider_endpoint_base">Введите базовый URL Responses API. Codex добавит /responses.</string>
     <string name="ui_server_default_provider">По умолчанию на сервере · %1$s</string>
     <string name="ui_add_custom_gateway">Добавить шлюз</string>
     <string name="ui_edit_provider">Изменить</string>
@@ -604,7 +604,13 @@
     <string name="ui_provider_name">Имя провайдера</string>
     <string name="ui_provider_endpoint">URL сервиса</string>
     <string name="ui_provider_env_key">Имя переменной ключа на сервере</string>
-    <string name="ui_provider_env_key_help">Укажите имя переменной на сервере, например GATEWAY_API_KEY. Если ключ не нужен, оставьте поле пустым.</string>
+    <string name="ui_provider_env_key_help">Укажите имя переменной окружения запуска удалённого Codex, например GATEWAY_API_KEY. Если ключ не нужен, оставьте поле пустым.</string>
+    <string name="ui_provider_catalog_path">Путь к удалённому каталогу моделей (необязательно)</string>
+    <string name="ui_provider_catalog_help">Если выбранной модели нет в списке сервера, укажите абсолютный путь к JSON-файлу каталога моделей Codex на SSH-хосте.</string>
+    <string name="ui_provider_catalog_absolute_path">Введите абсолютный путь на SSH-хосте.</string>
+    <string name="ui_provider_catalog_install_failed">Не удалось установить каталог DeepSeek. Проверьте доступ по SFTP и право на запись в .remote-gpt на SSH-хосте.</string>
+    <string name="ui_provider_catalog_file_invalid">Проверьте путь на сервере и выберите доступный для чтения JSON-файл каталога моделей Codex размером до 16 МиБ.</string>
+    <string name="ui_provider_catalog_model_missing">В Codex нет метаданных для %1$s. В настройках провайдера укажите удалённый каталог моделей Codex, содержащий эту модель.</string>
     <string name="ui_provider_remote_auth">Настройка аутентификации выполняется на сервере.</string>
     <string name="ui_provider_aws_profile">Профиль AWS</string>
     <string name="ui_provider_aws_region">Регион AWS</string>
@@ -617,6 +623,7 @@
     <string name="ui_choose_provider">Выбрать провайдера</string>
     <string name="ui_choose_provider_value">Выбрать провайдера · %1$s</string>
     <string name="ui_change_provider_new_chat">Новый чат с другим провайдером</string>
+    <string name="ui_change_gateway_model_new_chat">Сменить модель и начать новый чат</string>
     <string name="ui_provider_history_filter">Фильтр</string>
     <string name="ui_provider_history_filter_value">Фильтр · %1$s</string>
     <string name="ui_model_status_with_provider">%1$s · %2$s</string>

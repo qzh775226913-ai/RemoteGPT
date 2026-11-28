@@ -26,12 +26,14 @@ R-34 实现原生目录、配置管理、新对话选择与历史筛选。分叉
 | --- | --- |
 | 查看可选 Provider | `modelProvider/list` 返回安全摘要、`defaultProviderId` 和 `canChangeDefault`。`model/list` 带 `modelProvider` 可查指定目录。按连接 generation 和 Provider ID 分开目录、游标和刷新结果，同名模型按 Provider 区分。查询失败时保留上次成功目录并显示远端原因。 |
 | 新对话选 Provider | `thread/start` 同时提交 `modelProvider` 和选定 `model`，回填服务器确认的值。未指定则沿用远端。扩展 `ModelCatalog`、`ModelPicker`、`TurnController`、`ConversationState.capture/apply`，新增聚焦的目录控制器管理 UI 和异步切换。旧版本对 Provider RPC 返回方法不支持时保留现有单目录流程。 |
-| 已有对话换模型 | 同一个 Provider 内可继续用 `turn/start.model`。已保存的 Provider 随会话固定，`turn/start` 没有切换 Provider 的字段。显式指定不同 Provider 的 `thread/resume` 也无法改写现有会话。 |
+| 已有对话换模型 | 协议支持在同一 Provider 内用 `turn/start.model`。应用对网关模型变更请求确认并新建对话，使新模型使用对应目录。已保存的 Provider 随会话固定，`turn/start` 没有切换 Provider 的字段。显式指定不同 Provider 的 `thread/resume` 也无法改写现有会话。 |
 | 从旧对话跨 Provider 继续 | `thread/fork` 接受 `modelProvider` 和 `model`，上游实现将它们传入新会话配置。由用户明确选择分叉，产生新 ID。确认前说明从源会话复制的历史会由目标 Provider 处理。旧会话继续使用旧 Provider。客户端需为 `thread/fork` 接入快照、加载订阅与托管重放基线，保留源会话的待发消息、审批和通知身份。目标权限或认证失败后仍可浏览原历史。 |
 | 多 Provider 历史 | 普通 `thread/list` 省略 `modelProviders` 时仅查启动默认 Provider。需要跨 Provider 浏览时传空数组，或显式筛选目标 ID。重连读取 `thread.modelProvider`，还原目录与偏好。用上游的 `modelProviderNotConfigured`／`modelProviderPolicyConflict` 说明无法发送的原因，允许只读。应保留继承、未知和服务端确认三类状态。 |
 | 新建或编辑 Provider | 原生 `modelProvider/config/write` 按类型局部保存，未填写的字段沿用旧值，允许的空值移除覆盖。管理页按 `canEdit` 展示支持的字段。保存、模型目录查询与实际认证各有独立结果。改远端默认和 OAuth 属于独立操作。凭据值由远端启动环境提供。 |
 
-2026-11-23 补充核对 Codex CLI `0.171.0`。在隔离目录和合成回环端点上，新增网关后，带该 Provider 的 `model/list` 仍可能收到 `modelProviderNotConfigured`，显式提交 Provider 和模型的 `thread/start` 与后续首轮请求已经可以使用新定义。省略模型会继承远端通用默认值，模型列表也可能回退到内置目录。客户端用显式模型创建网关对话，在发送正文与附件前校验返回的服务商和模型。目录状态只用于呈现，首个实时成功轮次确认当前配置可用。在同一进程中，编辑前已启动的对话继续使用当时加载的端点。
+2026-11-23 补充核对 Codex CLI `0.171.0`。在隔离目录和合成回环端点上，新增网关后，带该 Provider 的 `model/list` 仍可能收到 `modelProviderNotConfigured`，显式提交 Provider 和模型的 `thread/start` 与后续首轮请求已经可以使用新定义。省略模型会继承远端通用默认值，模型列表也可能回退到内置目录。在同一进程中，编辑前已启动的对话继续使用当时加载的端点。
+
+2026-11-28 用 Codex CLI `0.172.0`、隔离目录和合成回环端点核对了 `thread/start` 与冷 `thread/resume` 的 `config.model_catalog_json`。目录缺失时，上游可以接受路由并生成元数据回退警告。传入包含模型的 Codex 目录后，实际请求使用目录提供的上下文窗口、推理档位与工具格式。R-34 因此在发送用户内容前核对目录及路由。DeepSeek 预设支持内置目录，自定义网关可使用服务器目录或指定已有文件。依据见 [Codex 配置文档](https://learn.chatgpt.com/docs/config-file/config-reference#model_catalog_json)、[0.172.0 配置加载](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/src/config/mod.rs) 和 [DeepSeek 的 Codex 接入文档](https://api-docs.deepseek.com/quick_start/agent_integrations/codex/)。
 
 **工程量预估**。一位熟悉项目的维护者，含合成协议回归，实机与真实账户验收另计。
 

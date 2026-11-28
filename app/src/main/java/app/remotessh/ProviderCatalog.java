@@ -1,5 +1,6 @@
 package app.remotessh;
 
+import android.content.SharedPreferences;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -169,7 +170,61 @@ final class ProviderCatalog {
 
   String defaultModel(String provider) {
     Entry entry = entries.get(provider);
+    String stored = modelPreferences().getString(preferenceKey(provider) + "/model", "");
+    if (!stored.isEmpty()) return stored;
     return entry != null && entry.isDeepSeek() ? ProviderModels.DEEPSEEK_DEFAULT : "";
+  }
+
+  String catalogPath(String provider) {
+    return modelPreferences().getString(preferenceKey(provider) + "/catalog", "");
+  }
+
+  void saveModelPreferences(String provider, String model, String catalog) {
+    if (app.profile == null || !needsModel(provider)) return;
+    String key = preferenceKey(provider);
+    modelPreferences().edit().putString(key + "/model", model).putString(key + "/catalog", catalog).apply();
+    publish();
+  }
+
+  private SharedPreferences modelPreferences() { return app.getSharedPreferences("gateway_models", 0); }
+
+  private String preferenceKey(String provider) { return (app.profile == null ? "" : app.profile.id) + "/" + provider; }
+
+  private JSONArray scopedModels(String provider) {
+    Models catalog = catalogs.get(provider);
+    return catalog == null ? new JSONArray() : catalog.data;
+  }
+
+  JSONArray choices(String provider) {
+    Entry entry = entries.get(effectiveId(provider));
+    JSONArray choices = ProviderModels.nativeChoices(entry, app.modelsFor(provider), app.models,
+        app.modelSettings.explicitCatalog && app.modelSettings.cwd.equals(app.currentProject()));
+    return entry != null && entry.isDeepSeek() ? ProviderModels.withDeepSeekFallback(choices, app.getAssets()) : choices;
+  }
+
+  ProviderThreadCatalog threadCatalog(String method, JSONObject params, SshTransport transport) {
+    boolean starting = method.equals("thread/start");
+    if (transport == null || !starting && !method.equals("thread/resume")) return null;
+    String thread = id(params, "threadId");
+    String provider = starting ? id(params, "modelProvider") : app.modelProvider;
+    String model = starting ? id(params, "model") : app.effectiveModel;
+    if (!starting) {
+      // Running writers already have a catalog. Reattaching must work even if SFTP is unavailable.
+      if (thread.equals(app.threadId)) {
+        if (app.remoteRunning) return null;
+      } else {
+        ConversationState target = app.conversationStore.get(thread);
+        if (target == null || target.remoteRunning) return null;
+        provider = target.modelProvider;
+        model = target.effectiveModel;
+      }
+    }
+    Entry entry = entries.get(provider);
+    if (provider.isEmpty() || isOpenAi(provider) || entry != null && !entry.isGateway()
+        || entry == null && (supported || unsupported)) return null;
+    boolean explicitCatalog = app.modelSettings.explicitCatalog && app.modelSettings.cwd.equals(app.currentProject());
+    return new ProviderThreadCatalog(transport, app.getAssets(), entry, provider, model, catalogPath(provider),
+        starting, explicitCatalog, scopedModels(provider), app.models);
   }
 
   boolean selectForNewConversation(String provider, String model) {
@@ -329,7 +384,7 @@ final class ProviderCatalog {
     app.changed();
   }
 
-  private static boolean methodMissing(Throwable failure) {
+  static boolean methodMissing(Throwable failure) {
     Throwable cause = ConnectionFailure.unwrap(failure);
     return cause instanceof RpcException && ((RpcException) cause).code == -32601;
   }

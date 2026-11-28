@@ -18,6 +18,11 @@ final class DiagnosticText {
         () -> ConnectionFailure.describe(snapshot, phase, exit, stderr, established, hosted, ended, true));
   }
   static DiagnosticText operation(String method, JSONObject params, Throwable error) {
+    Throwable cause = ConnectionFailure.unwrap(error);
+    if (cause instanceof ProviderThreadCatalog.Failure) {
+      ProviderThreadCatalog.Failure catalog = (ProviderThreadCatalog.Failure) cause;
+      return new DiagnosticText(catalog.getMessage(), catalog::localized);
+    }
     JSONObject snapshot;
     try {
       snapshot=new JSONObject();

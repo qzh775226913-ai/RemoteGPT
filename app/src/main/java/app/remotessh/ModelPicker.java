@@ -173,14 +173,11 @@ final class ModelPicker {
     redraw[0] = () -> {
       renderCatalogStatus.run();
       String provider = app.providers.effectiveId(selected[3]);
-      ProviderCatalog.Entry entry = app.providers.entries.get(provider);
       boolean gateway = app.providers.needsModel(provider);
       boolean keepRemoteDefault = !gateway || !modelThread.isEmpty()
           && provider.equals(app.providers.effectiveId(originalProvider));
       if (!keepRemoteDefault && selected[0].isEmpty()) selected[0] = app.providers.defaultModel(provider);
-      if (!keepRemoteDefault && entry != null && entry.isDeepSeek() && !ProviderModels.isDeepSeekModel(selected[0]))
-        selected[0] = app.providers.defaultModel(provider);
-      JSONArray catalog = ProviderModels.choices(entry, app.modelsFor(selected[3]), app.models);
+      JSONArray catalog = app.providers.choices(selected[3]);
       modelScroll.setVisibility(keepRemoteDefault || catalog.length() > 0 ? View.VISIBLE : View.GONE);
       modelScroll.getLayoutParams().height = ui.dp(Math.min(240, (catalog.length() + (keepRemoteDefault ? 1 : 0)) * 52 + 8));
       modelScroll.requestLayout();
@@ -204,8 +201,7 @@ final class ModelPicker {
         });
         modelList.addView(option);
       }
-      boolean manual = gateway && !entry.isDeepSeek();
-      manualModel.setVisibility(manual ? View.VISIBLE : View.GONE);
+      manualModel.setVisibility(gateway ? View.VISIBLE : View.GONE);
       manualModel.setText(!selected[0].isEmpty() && ServiceTierOptions.model(catalog, selected[0]) == null
           ? UiText.get(R.string.ui_provider_model_id_value, selected[0]) : UiText.get(R.string.ui_provider_model_id));
       JSONObject resolved = gateway && !selected[0].isEmpty()
@@ -350,19 +346,23 @@ final class ModelPicker {
         dismiss();
         return;
       }
-      boolean changeProvider = !app.providers.effectiveId(originalProvider).equals(app.providers.effectiveId(selected[3]));
+      String provider = app.providers.effectiveId(selected[3]);
+      boolean changeProvider = !app.providers.effectiveId(originalProvider).equals(provider);
+      String previousModel = app.model.isEmpty() ? app.effectiveModel : app.model;
+      boolean changeGatewayModel = app.providers.needsModel(provider) && !selected[0].isEmpty()
+          && !selected[0].equals(previousModel);
       if ((modelThread.isEmpty() || changeProvider) && selected[0].isEmpty()
-          && app.providers.needsModel(app.providers.effectiveId(selected[3]))) {
+          && app.providers.needsModel(provider)) {
         ui.toast(UiText.get(R.string.ui_provider_select_model));
         return;
       }
-      if (modelThread.isEmpty() || !changeProvider) {
+      if (modelThread.isEmpty() || !changeProvider && !changeGatewayModel) {
         applySelection(selected, modelThread.isEmpty());
         return;
       }
       String[] choice = selected.clone();
       providerDialog = new AlertDialog.Builder(activity)
-          .setTitle(UiText.get(R.string.ui_change_provider_new_chat))
+          .setTitle(UiText.get(changeProvider ? R.string.ui_change_provider_new_chat : R.string.ui_change_gateway_model_new_chat))
           .setNegativeButton(UiText.get(R.string.ui_cancel), null)
           .setPositiveButton(UiText.get(R.string.ui_new_conversation), (confirmation, which) -> {
             if (!current.getAsBoolean() || !app.canSwitchConversation()) return;

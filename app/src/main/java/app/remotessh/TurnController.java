@@ -19,15 +19,13 @@ final class TurnController {
   private boolean sendPayload(String text,List<String> attachments,List<FileAttachment> files) {
     if (app.isRestartingRemote() || app.recoveryInProgress() || app.replaying || !app.connected || app.busy || app.readOnly || app.attaching || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return false;
     String provider = app.modelProvider;
-    if (app.threadId.isEmpty() && app.providers.needsModel(provider)) {
-      String fallback = app.providers.defaultModel(provider);
-      if (app.model.isEmpty() && fallback.isEmpty()
-          || !fallback.isEmpty() && !app.model.isEmpty() && !ProviderModels.isDeepSeekModel(app.model)) {
+    if (app.threadId.isEmpty() && app.providers.needsModel(provider) && app.model.isEmpty()) {
+      app.model = app.providers.defaultModel(provider);
+      if (app.model.isEmpty()) {
         showError(DiagnosticText.providerModelRequired());
         app.changed();
         return false;
       }
-      if (app.model.isEmpty()) app.model = fallback;
     }
     if (!app.validateServiceTier()) return false;
     ProviderCatalog.Models route = app.providers.needsModel(provider) ? app.providers.models(provider) : null;
@@ -109,7 +107,7 @@ final class TurnController {
   private void startMessage(String text, List<String> attachments, List<FileAttachment> files) {
     String provider = app.modelProvider;
     ProviderAttempt attempt = null;
-    if (app.providerConfig != null && !app.providerConfig.verified) {
+    if (app.providerConfig != null) {
       Map<String, android.graphics.Bitmap> previews = new HashMap<>();
       for (String path : attachments)
         if (app.draftImagePreviews.containsKey(path)) previews.put(path, app.draftImagePreviews.get(path));
@@ -174,7 +172,7 @@ final class TurnController {
     if ("failed".equals(status)) {
       restoreText(attempt.message.text);
       restoreQueuedAttachments(attempt.message);
-    }
+    } else if ("completed".equals(status)) app.providerConfig = null;
     app.providers.noteTurnResult(attempt.provider, attempt.config, status, error);
     if ("failed".equals(status) && !attempt.config.missingKey.isEmpty() && app.providers.models(attempt.provider) == attempt.config)
       showError(DiagnosticText.providerKeyMissing(attempt.config.missingKey));
@@ -293,7 +291,7 @@ final class TurnController {
       if (!app.model.isEmpty()) params.put("model", app.model);
       if (!app.reasoningEffort.isEmpty()) params.put("effort", app.reasoningEffort);
       if (app.shouldSendServiceTier()) params.put("serviceTier", app.requestedServiceTier());
-      params.put("summary", "auto");
+      if (!app.providers.needsModel(app.modelProvider)) params.put("summary", "auto");
       sentPermission.applyTurn(params);
     } catch (JSONException ignored) {
     }

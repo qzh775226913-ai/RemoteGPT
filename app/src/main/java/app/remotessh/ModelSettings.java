@@ -6,7 +6,7 @@ import org.json.*;
 /** Optional discovery must not make an older server unusable for chat. */
 final class ModelSettings {
   String model = "", managedModel = "", tier = "", cwd = "", status = "";
-  boolean configKnown, globalFeaturesKnown, fastEnabled = true, globalFastEnabled = true;
+  boolean configKnown, explicitCatalog, globalFeaturesKnown, fastEnabled = true, globalFastEnabled = true;
   boolean questionToolSupported, questionToolAllowed = true;
   String developerInstructions = "";
 
@@ -29,6 +29,7 @@ final class ModelSettings {
       if (config == null) throw new IllegalStateException("远端未返回有效配置");
       settings.model = config.isNull("model") ? "" : config.optString("model");
       settings.tier = config.isNull("service_tier") ? "" : config.optString("service_tier");
+      settings.explicitCatalog = !ProviderCatalog.id(config, "model_catalog_json").isEmpty();
       settings.configKnown = true;
       settings.developerInstructions = config.isNull("developer_instructions") ? "" : config.optString("developer_instructions");
       JSONObject features = config.optJSONObject("features");
