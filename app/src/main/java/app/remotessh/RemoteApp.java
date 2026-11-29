@@ -167,10 +167,12 @@ public final class RemoteApp extends Application {
     }
   }
 
+  String hostedSessionFolder() { return remoteSessionFolder; }
   void restoreSession(JSONObject session, String resumeId) {
     multiSessionHost=session.optBoolean("multiSession");
     String remoteId = session.optString("lastThread");
     String restoreId = resumeId.isEmpty() ? remoteId : resumeId;
+    resumeAfterReconnect |= connectionRecovery.reattachHeldWriter(restoreId, session);
     JSONArray ids = session.optJSONArray("threads");
     java.util.LinkedHashSet<String> restore = new java.util.LinkedHashSet<>();
     if (!restoreId.isEmpty()) restore.add(restoreId);
@@ -186,6 +188,7 @@ public final class RemoteApp extends Application {
   private void restoreNext() {
     if (!restoringThread.isEmpty()) return;
     if (restoreQueue.isEmpty()) {
+      connectionRecovery.clearHeldWriter();
       if (!pendingNavigation.isEmpty()) { String id=pendingNavigation; pendingNavigation=""; viewConversation(id); }
       return;
     }

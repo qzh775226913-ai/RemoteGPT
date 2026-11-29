@@ -209,7 +209,8 @@ final class ProviderCatalog {
     String provider = starting ? id(params, "modelProvider") : app.modelProvider;
     String model = starting ? id(params, "model") : app.effectiveModel;
     if (!starting) {
-      // Running writers already have a catalog. Reattaching must work even if SFTP is unavailable.
+      // Existing hosted writers already have a catalog, even when SFTP is unavailable.
+      if (app.connectionRecovery.reattachingHeldWriter(thread)) return null;
       if (thread.equals(app.threadId)) {
         if (app.remoteRunning) return null;
       } else {

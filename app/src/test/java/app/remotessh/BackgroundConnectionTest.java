@@ -176,9 +176,7 @@ public class BackgroundConnectionTest {
     assertEquals(6, attempted[0]);
   }
 
-  @Test public void droppedSshRecoversWhileBackgroundedUsingTheExistingService() throws Exception {
-    org.junit.Assume.assumeTrue(Boolean.getBoolean("remote.ssh.fixture"));
-    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+  private Profile fixtureProfile() {
     Profile profile = new Profile();
     profile.persistent = false;
     profile.host = "127.0.0.1";
@@ -186,9 +184,13 @@ public class BackgroundConnectionTest {
     profile.user = "fixture";
     profile.password = "test-only";
     profile.command = "fixture-server";
+    return profile;
+  }
+
+  private void trustFixture(RemoteApp app) throws Exception {
     // Collect only the loopback fixture's pin in memory, since Robolectric has no Android Keystore.
     try (SshTransport probe = new SshTransport()) {
-      probe.connect(profile, new HostPins() {
+      probe.connect(fixtureProfile(), new HostPins() {
         public String getPin(String target) { return null; }
         public void rememberPin(String target, String fingerprint) { app.vault.pins.put(target, fingerprint); }
       }, (target, fingerprint) -> true, new RpcClient.Events() {
@@ -196,6 +198,13 @@ public class BackgroundConnectionTest {
         public void onClosed(Exception failure) {}
       }).close();
     }
+  }
+
+  @Test public void droppedSshRecoversWhileBackgroundedUsingTheExistingService() throws Exception {
+    org.junit.Assume.assumeTrue(Boolean.getBoolean("remote.ssh.fixture"));
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    trustFixture(app);
+    Profile profile = fixtureProfile();
     var appShadow = Shadows.shadowOf(app);
     var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
     app.setForeground(true);
@@ -226,5 +235,120 @@ public class BackgroundConnectionTest {
       app.disconnect();
       service.destroy();
     }
+  }
+
+  @Test public void ordinaryActivityReturnKeepsTheTransportAndARealDropRestoresTheIdleWriter() throws Exception {
+    org.junit.Assume.assumeTrue(Boolean.getBoolean("remote.ssh.fixture"));
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    trustFixture(app);
+    Profile profile = fixtureProfile();
+    profile.persistent = true;
+    profile.command = "python3 \"$HOME/fake_server.py\" background-recovery";
+    var owner = Robolectric.buildActivity(MainActivity.class).setup();
+    app.connect(profile);
+    var service = Robolectric.buildService(ConnectionService.class).create();
+    var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
+    var appShadow = Shadows.shadowOf(app);
+    try {
+      waitFor(() -> !app.hostedSessionFolder().isEmpty());
+      assertNotNull(appShadow.getNextStartedService());
+      appShadow.getNextStoppedService();
+      String thread = "idle-writer";
+      app.resume(thread);
+      waitFor(() -> app.loadedThreads.contains(thread) && !app.recoveryInProgress());
+      assertFalse(app.busy);
+      app.draftText = "Existing draft";
+      SshTransport first = app.currentTransport();
+      int generation = app.connectionGeneration();
+
+      owner.pause().stop();
+      clock.idleFor(java.time.Duration.ofSeconds(5));
+      owner.start().resume();
+      assertSame(first, app.currentTransport());
+      assertEquals(generation, app.connectionGeneration());
+      assertNull(appShadow.getNextStartedService());
+      assertFalse(app.readOnly);
+
+      owner.pause().stop();
+      first.close();
+      waitFor(() -> !app.connected);
+      clock.idleFor(java.time.Duration.ofSeconds(2));
+      waitFor(() -> app.rpcAvailable() && app.loadedThreads.contains(thread) && !app.recoveryInProgress());
+      SshTransport recovered = app.currentTransport();
+      assertNotSame(first, recovered);
+      assertEquals(thread, app.threadId);
+      assertEquals("Existing draft", app.draftText);
+      assertFalse(app.busy);
+      assertFalse(app.readOnly);
+      assertNull(appShadow.getNextStartedService());
+      assertNull(appShadow.getNextStoppedService());
+
+      owner.start().resume();
+      assertSame(recovered, app.currentTransport());
+      assertFalse(app.readOnly);
+    } finally {
+      owner.pause().stop().destroy();
+      app.disconnect();
+      service.destroy();
+    }
+  }
+
+  @Test public void returningWithAHealthyRpcRestoresOnlyTheMissingForegroundService() throws Exception {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    var appShadow = Shadows.shadowOf(app);
+    var service = Robolectric.buildService(ConnectionService.class).create();
+    RpcClient live = new RpcClient(new java.io.ByteArrayInputStream(new byte[0]), new java.io.ByteArrayOutputStream(),
+        new RpcClient.Events() {
+          public void onEvent(org.json.JSONObject event) {}
+          public void onClosed(Exception error) {}
+        });
+    org.robolectric.util.ReflectionHelpers.setField(app, "rpc", live);
+    app.connected = true;
+    app.threadId = "selected";
+    int generation = app.connectionGeneration();
+    try {
+      app.setForeground(true);
+      assertNull(appShadow.getNextStartedService());
+      app.setForeground(false);
+      service.destroy();
+      assertNull(appShadow.getNextStartedService());
+      app.setForeground(true);
+      assertEquals(ConnectionService.class.getName(), appShadow.getNextStartedService().getComponent().getClassName());
+      assertSame(live, org.robolectric.util.ReflectionHelpers.getField(app, "rpc"));
+      assertEquals(generation, app.connectionGeneration());
+      assertEquals("selected", app.threadId);
+    } finally {
+      app.disconnect();
+    }
+  }
+
+  @Test public void idleWriterRecoveryRequiresThePreviousTargetAndALiveBaseline() {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    app.profile = new Profile();
+    org.json.JSONArray writers = new org.json.JSONArray().put("selected").put("other");
+    org.json.JSONObject previousHost = Json.obj("sessionFolder", "previous", "threads", writers);
+
+    loseHostedConversation(app, false);
+    assertFalse(app.connectionRecovery.reattachHeldWriter("other", previousHost));
+    loseHostedConversation(app, false);
+    assertFalse(app.connectionRecovery.reattachHeldWriter(
+        "selected", Json.obj("sessionFolder", "different", "threads", writers)));
+    loseHostedConversation(app, false);
+    assertFalse(app.connectionRecovery.reattachHeldWriter(
+        "selected", Json.obj("sessionFolder", "previous", "threads", new org.json.JSONArray().put("other"))));
+    loseHostedConversation(app, true);
+    assertFalse(app.connectionRecovery.reattachHeldWriter("selected", previousHost));
+    loseHostedConversation(app, false);
+    app.disconnect();
+    assertFalse(app.connectionRecovery.reattachHeldWriter("selected", previousHost));
+  }
+
+  private void loseHostedConversation(RemoteApp app, boolean readOnly) {
+    app.connected = true;
+    app.threadId = "selected";
+    app.readOnly = readOnly;
+    if (!readOnly) app.loadedThreads.add(app.threadId);
+    org.robolectric.util.ReflectionHelpers.setField(app, "remoteSessionFolder", "previous");
+    app.connectionRecovery.lost(true);
   }
 }

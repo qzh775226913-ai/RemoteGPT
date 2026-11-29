@@ -16,7 +16,7 @@
 | 轮次与附件 | `TurnController` 管理创建、发送、引导及每会话一条待发消息；`AttachmentController` 管理上传和有界媒体读取；`MediaFiles`／`FileAttachment` 定义格式、路径与限额 |
 | 目录与偏好 | `DirectoryController` 负责 SSH 目录 I/O；`ThreadDirectory` 负责标题搜索、分页、重命名、名称通知和本机置顶；`ConversationPreferences` 负责既有权限／速度／问答存储键及快照 |
 | 协议传输 | `SshTransport` 管理 SSH、SFTP 和辅助通道。`HostedSessionLaunch` 安装托管资产、核对两条路由的托管标识，并在确认同一来源后交回原对话及草稿。`RpcClient` 负责 framing、请求匹配和事件分发，不操作 View |
-| 连接诊断 | `ConnectionPreflight` 生成有界无凭据探测、检查公开账户状态；`ConnectionFailure` 根据 SSH 状态与退出码分类流关闭；`DiagnosticText` 保留客户端诊断的显示来源；应用级 `ConnectionRecovery` 根据页面与前台服务生命周期调度同一连接的有界重试，复用已有历史和托管恢复入口；`ConnectionSetupUi` 拥有关闭持久模式的确认窗口 |
+| 连接诊断 | `ConnectionPreflight` 生成有界无凭据探测、检查公开账户状态；`ConnectionFailure` 根据 SSH 状态与退出码分类流关闭；`DiagnosticText` 保留客户端诊断的显示来源；应用级 `ConnectionRecovery` 根据页面与前台服务生命周期调度同一连接的有界重试，并按托管目录和实时基线确认能否接回原来已接续的选中对话。确认后经已有请求入口重放，沿用远端写入者已加载的模型目录；`ConnectionSetupUi` 拥有关闭持久模式的确认窗口 |
 | 模型与权限 | `ModelCatalog` 原子合并完整分页；`ModelOptions`、`ModelSettings`、`ServiceTierOptions` 解析远端能力；连接级 `ProviderCatalog` 持有原生摘要、局部写入、分目录和配置验证状态；`ProviderModels` 识别目录来源并从同一 DeepSeek 资产提供能力与内置目录。`ProviderThreadCatalog` 在 worker 上准备目标会话的目录覆盖，复用 `RemoteApp.request` 的回调和连接代次检查。`ProviderSettingsDialog` 拥有添加、编辑和选用窗口，由 `ProviderCatalog` 保存每连接、每网关的非凭据偏好；`TurnController` 核对创建结果再发送，同配置的首轮与恢复数据随会话快照隔离；`ModelRefreshScheduler` 定时刷新；`ForcedApprovalController` 调度已明确授权的权限审批 |
 | 独立窗口 | `ProfileEditor` 拥有连接草稿和私钥导入；`ModelPicker`／`PermissionPicker` 拥有各自窗口与监听器；`DialogUi` 提供统一窗口、点击反馈和有界说明区 |
 | 网关凭据 | `GatewayKeyDialog` 拥有遮挡的只写编辑窗。`GatewayKeyManager` 在连接代次内协调 SFTP 与原生 RPC，`GatewayKeyConfig` 管理选中网关有限的认证字段和版本校验，`GatewayKeyFiles` 通过独立 SFTP 通道原子保存及移除私有文件。`ProviderCatalog` 刷新认证状态并隔离旧轮次确认。 |
@@ -25,7 +25,7 @@
 | 结构化问题 | `QuestionForm` 显示表单并过滤秘密快照；`QuestionBubbleController` 拥有窗口、作用域校验和输入框定位；`QuestionBubbleMotion` 拥有有界动画快照并释放 |
 | 正文、公式与表格 | `MessageBodyView` 拆分代码／正文；`Markdown`、`MathMarkup`、`TableMarkup` 解析；`MathRenderer` 在有界独立 worker 排版，`MathContentView` 管理异步 generation；`TableContentView` 复用单元格与整表横向滚动；`MathDrawable`／`MathGlyphs` 隔离引擎绘制与字体兼容 |
 | 图片 | `MessageImageTile` 管理可见加载、重试和作用域；`ThumbnailLoader`／`ThumbnailCache` 提供有界共享缩略图；`ImageDialog` 拥有冻结的画廊列表、任务和原图缓存；`ZoomImageView` 管理缩放／边缘翻页；`ImageSourceReader`／`ImageDiskCache` 提供精确作用域的缺失文件回退 |
-| 后台通知 | `ConnectionService` 维持前台服务、唤醒锁和会话快捷入口，向 `ConnectionRecovery` 报告启动和销毁。自动重连复用正在运行的服务。手动断开或断线后结束重试时关闭服务。`LiveStatusNotifications`／`LiveActionReceiver` 管理会话通知与请求身份路由 |
+| 后台通知 | `ConnectionService` 维持前台服务、唤醒锁和会话快捷入口，向 `ConnectionRecovery` 报告启动和销毁。自动重连复用正在运行的服务。健康连接回到前台时可单独恢复已停止的服务。手动断开或断线后结束重试时关闭服务。`LiveStatusNotifications`／`LiveActionReceiver` 管理会话通知与请求身份路由 |
 | 语言与图标 | `AppLanguage` 管理显示偏好和 Activity 刷新；`UiText`／`UiPresentation` 负责明确来源的 UI 显示；图标由 `tools/icon_spec.json` 生成 |
 | 远端资产 | `remote_session.py` 托管进程、SQLite 事件和重放。`remote_session_route.py` 在连接 Unix socket 前选择托管目录。`remote_session_writer.py` 按 Codex 数据目录建立随机来源标识，并在 Linux 读取存活的托管写入者。`conversation_state.py` 有界读取问答元数据。`remote_maintenance.py` 检查、更新和明确重启 |
 

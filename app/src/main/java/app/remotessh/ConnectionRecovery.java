@@ -2,6 +2,8 @@ package app.remotessh;
 
 import android.content.Intent;
 import android.os.SystemClock;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Bounded automatic reattachment for the currently selected connection. */
 final class ConnectionRecovery {
@@ -13,6 +15,8 @@ final class ConnectionRecovery {
   private boolean foreground, eligible, retryOnReturn, usedReturnBudget;
   private int attempts;
   private long connectedAt = -1;
+  private String heldWriter = "", heldSessionFolder = "";
+  private boolean reattachingWriter;
 
   ConnectionRecovery(RemoteApp app, Runnable reconnect) {
     this.app = app;
@@ -23,6 +27,7 @@ final class ConnectionRecovery {
     if (foreground == visible) return;
     foreground = visible;
     if (visible) {
+      if (app.rpcAvailable()) ensureService();
       if (retryOnReturn) {
         attempts = 0;
         usedReturnBudget = true;
@@ -39,6 +44,7 @@ final class ConnectionRecovery {
   }
 
   void serviceStarted(ConnectionService active) {
+    if (service == active) return;
     service = active;
     if (!foreground) schedule(backoff());
   }
@@ -63,6 +69,14 @@ final class ConnectionRecovery {
 
   void lost(boolean retryable) {
     eligible = retryable && app.profile != null && (app.connected || attempts > 0);
+    reattachingWriter = false;
+    if (!eligible) {
+      clearHeldWriter();
+    } else if (app.connected && app.profile.persistent && !app.readOnly
+        && app.loadedThreads.contains(app.threadId) && !app.hostedSessionFolder().isEmpty()) {
+      heldWriter = app.threadId;
+      heldSessionFolder = app.hostedSessionFolder();
+    }
     boolean stable = app.connected && connectedAt >= 0
         && SystemClock.elapsedRealtime() - connectedAt >= SshTransport.KEEPALIVE_INTERVAL_MS;
     if (stable || !eligible) resetBudget();
@@ -79,6 +93,32 @@ final class ConnectionRecovery {
     retryOnReturn = false;
     resetBudget();
     connectedAt = -1;
+    clearHeldWriter();
+  }
+
+  boolean reattachHeldWriter(String thread, JSONObject session) {
+    if (!heldWriter.isEmpty() && heldWriter.equals(thread)
+        && heldSessionFolder.equals(session.optString("sessionFolder"))) {
+      // The host reports a live replay baseline for each writer it still holds.
+      JSONArray threads = session.optJSONArray("threads");
+      if (threads != null) for (int i = 0; i < threads.length(); i++) {
+        if (thread.equals(threads.optString(i))) {
+          reattachingWriter = true;
+          return true;
+        }
+      }
+    }
+    clearHeldWriter();
+    return false;
+  }
+
+  boolean reattachingHeldWriter(String thread) {
+    return reattachingWriter && heldWriter.equals(thread);
+  }
+
+  void clearHeldWriter() {
+    heldWriter = heldSessionFolder = "";
+    reattachingWriter = false;
   }
 
   private boolean canRetry() {

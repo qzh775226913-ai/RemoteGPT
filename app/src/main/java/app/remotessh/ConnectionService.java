@@ -205,8 +205,10 @@ public final class ConnectionService extends Service {
   @Override
   public int onStartCommand(Intent i, int flags, int id) {
     if (i != null && "disconnect".equals(i.getAction())) {
-      ((RemoteApp) getApplication()).disconnect();
+      app.disconnect();
       stopSelf();
+    } else {
+      app.connectionRecovery.serviceStarted(this);
     }
     return START_NOT_STICKY;
   }
