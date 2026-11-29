@@ -8,6 +8,9 @@ final class DiagnosticText {
   final String raw;
   private final Supplier<String> localized;
   private DiagnosticText(String raw, Supplier<String> localized) { this.raw=raw; this.localized=localized; }
+  DiagnosticText withDetail(int id, String detail) {
+    return new DiagnosticText(raw + "\n\n" + detail, () -> localized.get() + "\n\n" + UiText.get(id));
+  }
   static DiagnosticText connection(Throwable error, String phase, int exit, String stderr) {
     return connection(error, phase, exit, stderr, false, false, ConnectionFailure.StreamEnd.UNKNOWN);
   }

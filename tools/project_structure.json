@@ -29,6 +29,7 @@
     ],
     "protocol_transport": [
       "SshTransport",
+      "ConnectionNetwork",
       "HostedSessionLaunch",
       "RemoteAsset",
       "GatewayKeyFiles",

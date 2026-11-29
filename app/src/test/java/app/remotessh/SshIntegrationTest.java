@@ -137,9 +137,9 @@ public class SshIntegrationTest {
     }
     assertEquals(-1, transport.exitStatus());
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-    while (transport.streamEnd(-1) != ConnectionFailure.StreamEnd.SSH_SESSION && System.nanoTime() < deadline)
+    while (transport.streamEnd(-1) != ConnectionFailure.StreamEnd.SSH_EOF && System.nanoTime() < deadline)
       Thread.sleep(10);
-    assertEquals(ConnectionFailure.StreamEnd.SSH_SESSION, transport.streamEnd(-1));
+    assertEquals(ConnectionFailure.StreamEnd.SSH_EOF, transport.streamEnd(-1));
   }
 
   @Test

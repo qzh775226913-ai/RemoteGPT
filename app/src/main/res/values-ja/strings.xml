@@ -623,4 +623,13 @@
     <string name="ui_gateway_key_activation_pending">キーは保存済みです。「保存」をタップしてゲートウェイへの適用を完了してください。</string>
     <string name="ui_gateway_key_restore_pending">キーファイルがありません。「キーを削除」をタップして以前の認証設定を復元してください。</string>
     <string name="ui_gateway_key_remove_before_endpoint">このゲートウェイの URL を変更する前に、アプリで管理する API キーを削除してください。</string>
+    <string name="diagnostic_ssh_eof">SSH のトランスポートストリームが終了しました（EOF）。</string>
+    <string name="diagnostic_ssh_timeout">SSH トランスポートでのデータ待機がタイムアウトしました。</string>
+    <string name="diagnostic_ssh_reset">SSH の TCP 接続がリセットまたは中止されました。</string>
+    <string name="diagnostic_ssh_unreachable">SSH ソケットからネットワークまたはホストに到達できないと報告されました。</string>
+    <string name="diagnostic_ssh_access_denied">SSH ソケットの操作が拒否されました。</string>
+    <string name="diagnostic_ssh_peer_disconnect">接続先から SSH の切断メッセージが届きました。</string>
+    <string name="diagnostic_ssh_packet">SSH ライブラリが受信パケットを拒否しました。</string>
+    <string name="diagnostic_android_network_blocked">Android からこのアプリのネットワークアクセスがブロックされたと報告されました。</string>
+    <string name="diagnostic_android_network_lost">Android からこのアプリのデフォルトネットワークが切断されたと報告されました。</string>
 </resources>

@@ -1,5 +1,7 @@
 package app.remotessh;
 import static org.junit.Assert.*;
+import android.net.ConnectivityManager;
+import org.robolectric.shadows.ShadowNetwork;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
@@ -44,7 +46,36 @@ public class BackgroundConnectionTest {
     org.robolectric.android.controller.ServiceController<ConnectionService> service = Robolectric.buildService(ConnectionService.class).create();
     java.lang.reflect.Field field = ConnectionService.class.getDeclaredField("wakeLock"); field.setAccessible(true);
     android.os.PowerManager.WakeLock lock = (android.os.PowerManager.WakeLock) field.get(service.get());
+    var callbacks = Shadows.shadowOf(service.get().getSystemService(ConnectivityManager.class));
+    assertEquals(1, callbacks.getNetworkCallbacks().size());
     assertTrue(lock.isHeld()); service.destroy(); assertFalse(lock.isHeld());
+    assertTrue(callbacks.getNetworkCallbacks().isEmpty());
+  }
+
+  @Test @Config(sdk = 26) public void androidEightResumesFromTheNetworkAvailableCallback() {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    app.profile = new Profile();
+    var owner = Robolectric.buildService(ConnectionService.class).create();
+    var manager = owner.get().getSystemService(ConnectivityManager.class);
+    var callback = Shadows.shadowOf(manager).getNetworkCallbacks().iterator().next();
+    var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
+    try {
+      var network = ShadowNetwork.newInstance(124);
+      callback.onAvailable(network);
+      callback.onLost(network);
+      app.connected = true;
+      app.connectionRecovery.lost(true);
+      int generation = app.connectionGeneration();
+      clock.idleFor(java.time.Duration.ofSeconds(20));
+      assertEquals(generation, app.connectionGeneration());
+      callback.onAvailable(ShadowNetwork.newInstance(125));
+      // A synthetic invalid profile fails validation after the scheduled attempt begins.
+      clock.idle();
+      assertTrue(app.connectionGeneration() > generation);
+    } finally {
+      app.disconnect();
+      owner.destroy();
+    }
   }
   @Test public void backgroundingDoesNotDisconnectOrDiscardActiveTurn() {
     RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
@@ -200,7 +231,7 @@ public class BackgroundConnectionTest {
     }
   }
 
-  @Test public void droppedSshRecoversWhileBackgroundedUsingTheExistingService() throws Exception {
+  @Test public void droppedSshWaitsForNetworkAccessThenRecoversInTheExistingBackgroundService() throws Exception {
     org.junit.Assume.assumeTrue(Boolean.getBoolean("remote.ssh.fixture"));
     RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
     trustFixture(app);
@@ -214,14 +245,33 @@ public class BackgroundConnectionTest {
     var service = Robolectric.buildService(ConnectionService.class).create();
     try {
       waitFor(() -> app.connected);
+      var manager = service.get().getSystemService(ConnectivityManager.class);
+      var callback = Shadows.shadowOf(manager).getNetworkCallbacks().iterator().next();
+      var firstNetwork = ShadowNetwork.newInstance(123);
+      callback.onAvailable(firstNetwork);
+      callback.onBlockedStatusChanged(firstNetwork, false);
       app.draftText = "Unsent draft";
       app.setForeground(false);
       java.lang.reflect.Field field = RemoteApp.class.getDeclaredField("rpc");
       field.setAccessible(true);
       RpcClient first = (RpcClient) field.get(app);
+      callback.onBlockedStatusChanged(firstNetwork, true);
+      assertTrue(app.connected);
+      assertSame(first, field.get(app));
       first.request("fixture/drop-transport", Json.obj());
       waitFor(() -> !app.connected);
-      clock.idleFor(java.time.Duration.ofSeconds(2));
+      assertTrue(app.lastError.contains("Android 报告本应用的网络访问受限"));
+      clock.idleFor(java.time.Duration.ofSeconds(30));
+      assertFalse(app.connected);
+      assertFalse(app.connecting);
+      assertNull(appShadow.getNextStoppedService());
+      var nextNetwork = ShadowNetwork.newInstance(124);
+      callback.onAvailable(nextNetwork);
+      callback.onLost(firstNetwork);
+      callback.onBlockedStatusChanged(firstNetwork, false);
+      clock.idle();
+      assertFalse(app.connecting);
+      callback.onBlockedStatusChanged(nextNetwork, false);
       waitFor(() -> app.connected);
       assertNotSame(first, field.get(app));
       assertEquals("Unsent draft", app.draftText);

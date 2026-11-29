@@ -639,4 +639,13 @@
     <string name="ui_gateway_key_activation_pending">The key is stored. Tap Save to finish applying it to the gateway.</string>
     <string name="ui_gateway_key_restore_pending">The key file is absent. Tap Remove key to finish restoring the previous authentication.</string>
     <string name="ui_gateway_key_remove_before_endpoint">Remove the app-managed API key before changing this gateway’s endpoint.</string>
+    <string name="diagnostic_ssh_eof">The SSH transport stream ended (EOF).</string>
+    <string name="diagnostic_ssh_timeout">Waiting for data on the SSH transport timed out.</string>
+    <string name="diagnostic_ssh_reset">The SSH TCP connection was reset or aborted.</string>
+    <string name="diagnostic_ssh_unreachable">The SSH socket reported that the network or host was unreachable.</string>
+    <string name="diagnostic_ssh_access_denied">The SSH socket operation was denied.</string>
+    <string name="diagnostic_ssh_peer_disconnect">The remote peer sent an SSH disconnect message.</string>
+    <string name="diagnostic_ssh_packet">The SSH library rejected a received packet.</string>
+    <string name="diagnostic_android_network_blocked">Android reported that network access was blocked for this app.</string>
+    <string name="diagnostic_android_network_lost">Android reported that the default network for this app was lost.</string>
 </resources>

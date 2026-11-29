@@ -12,6 +12,7 @@ final class ConnectionRecovery {
   private final Runnable reconnect;
   private final Runnable retry = this::retry;
   private ConnectionService service;
+  private ConnectionNetwork.Access network = ConnectionNetwork.Access.UNKNOWN;
   private boolean foreground, eligible, retryOnReturn, usedReturnBudget;
   private int attempts;
   private long connectedAt = -1;
@@ -46,18 +47,40 @@ final class ConnectionRecovery {
   void serviceStarted(ConnectionService active) {
     if (service == active) return;
     service = active;
+    network = ConnectionNetwork.Access.UNKNOWN;
     if (!foreground) schedule(backoff());
   }
 
   void serviceStopped(ConnectionService stopped) {
     if (service != stopped) return;
     service = null;
+    boolean waiting = network.waiting();
+    network = ConnectionNetwork.Access.UNKNOWN;
     if (!foreground) app.main.removeCallbacks(retry);
+    else if (waiting) schedule(0);
   }
 
   void stopService() {
     service = null;
+    network = ConnectionNetwork.Access.UNKNOWN;
     app.stopService(new Intent(app, ConnectionService.class));
+  }
+
+  void networkChanged(ConnectionService source, ConnectionNetwork.Access access) {
+    if (service != source || network == access) return;
+    boolean waiting = network.waiting();
+    network = access;
+    if (network.waiting()) app.main.removeCallbacks(retry);
+    else if (waiting) schedule(0);
+  }
+
+  DiagnosticText withNetworkContext(DiagnosticText failure) {
+    if (!app.connected) return failure;
+    if (network == ConnectionNetwork.Access.BLOCKED)
+      return failure.withDetail(R.string.diagnostic_android_network_blocked, "Android 报告本应用的网络访问受限。");
+    if (network == ConnectionNetwork.Access.LOST)
+      return failure.withDetail(R.string.diagnostic_android_network_lost, "Android 报告本应用的默认网络已断开。");
+    return failure;
   }
 
   void connected() { connectedAt = SystemClock.elapsedRealtime(); }
@@ -123,7 +146,7 @@ final class ConnectionRecovery {
 
   private boolean canRetry() {
     return (foreground || service != null) && eligible && !app.connected && !app.connecting
-        && attempts < MAX_ATTEMPTS;
+        && !network.waiting() && attempts < MAX_ATTEMPTS;
   }
 
   private long backoff() { return 2000L * (attempts + 1); }

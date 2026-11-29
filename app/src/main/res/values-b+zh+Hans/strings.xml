@@ -623,4 +623,13 @@
     <string name="ui_gateway_key_activation_pending">密钥已保存。点击“保存”完成网关配置。</string>
     <string name="ui_gateway_key_restore_pending">密钥文件已不存在。点击“移除密钥”完成原认证配置的恢复。</string>
     <string name="ui_gateway_key_remove_before_endpoint">请先移除 App 管理的 API 密钥，再修改此网关的接口地址。</string>
+    <string name="diagnostic_ssh_eof">SSH 底层连接的读取流已结束（EOF）。</string>
+    <string name="diagnostic_ssh_timeout">SSH 等待传输数据超时。</string>
+    <string name="diagnostic_ssh_reset">SSH 的 TCP 连接被重置或中止。</string>
+    <string name="diagnostic_ssh_unreachable">SSH 的 TCP 连接报告网络或主机不可达。</string>
+    <string name="diagnostic_ssh_access_denied">SSH 的 TCP 套接字操作被拒绝。</string>
+    <string name="diagnostic_ssh_peer_disconnect">远端发送了 SSH 断开消息。</string>
+    <string name="diagnostic_ssh_packet">SSH 库拒绝了收到的数据包。</string>
+    <string name="diagnostic_android_network_blocked">Android 报告本应用的网络访问受限。</string>
+    <string name="diagnostic_android_network_lost">Android 报告本应用的默认网络已断开。</string>
 </resources>

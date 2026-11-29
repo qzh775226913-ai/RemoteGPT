@@ -629,4 +629,13 @@
     <string name="ui_gateway_key_activation_pending">Der Schlüssel ist gespeichert. Tippe auf Speichern, um ihn für das Gateway zu aktivieren.</string>
     <string name="ui_gateway_key_restore_pending">Die Schlüsseldatei fehlt. Tippe auf Schlüssel entfernen, um die bisherige Anmeldung wiederherzustellen.</string>
     <string name="ui_gateway_key_remove_before_endpoint">Entferne den von der App verwalteten API-Schlüssel, bevor du die URL dieses Gateways änderst.</string>
+    <string name="diagnostic_ssh_eof">Der SSH-Transportdatenstrom endete (EOF).</string>
+    <string name="diagnostic_ssh_timeout">Zeitüberschreitung beim Warten auf Daten über den SSH-Transport.</string>
+    <string name="diagnostic_ssh_reset">Die TCP-Verbindung für SSH wurde zurückgesetzt oder abgebrochen.</string>
+    <string name="diagnostic_ssh_unreachable">Der SSH-Socket meldete, dass das Netzwerk oder der Host nicht erreichbar war.</string>
+    <string name="diagnostic_ssh_access_denied">Der Vorgang am SSH-Socket wurde verweigert.</string>
+    <string name="diagnostic_ssh_peer_disconnect">Die Gegenstelle hat eine SSH-Trennnachricht gesendet.</string>
+    <string name="diagnostic_ssh_packet">Die SSH-Bibliothek hat ein empfangenes Paket abgelehnt.</string>
+    <string name="diagnostic_android_network_blocked">Android meldete, dass der Netzwerkzugriff für diese App gesperrt war.</string>
+    <string name="diagnostic_android_network_lost">Android meldete, dass das Standardnetzwerk dieser App getrennt wurde.</string>
 </resources>

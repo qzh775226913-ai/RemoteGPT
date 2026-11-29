@@ -39,6 +39,7 @@ public final class SshTransport implements AutoCloseable {
   private volatile Session session;
   private volatile ChannelExec channel;
   private volatile boolean closed;
+  private volatile ConnectionFailure.StreamEnd sshEnd = ConnectionFailure.StreamEnd.UNKNOWN;
   private final ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
   private boolean protectedDiagnostics;
   static final String DIAGNOSTICS_WITHHELD = "REMOTE_DIAGNOSTICS_WITHHELD";
@@ -99,6 +100,15 @@ public final class SshTransport implements AutoCloseable {
           p.passphrase.getBytes(StandardCharsets.UTF_8));
     Session s = jsch.getSession(p.user, p.host, p.port);
     session = s;
+    s.setLogger(new Logger() {
+      public boolean isEnabled(int level) { return level == Logger.INFO; }
+      public void log(int level, String message) {}
+      public void log(int level, String message, Throwable error) {
+        // JSch reports the transport exception before closing its channel streams.
+        if (message.startsWith("Caught an exception, leaving main loop due to"))
+          sshEnd = ConnectionFailure.sshEnd(error);
+      }
+    });
     s.setSocketFactory(new SocketFactory() {
       public java.net.Socket createSocket(String host, int port) throws IOException {
         phase("连接主机（TCP）");
@@ -223,6 +233,7 @@ public final class SshTransport implements AutoCloseable {
   ConnectionFailure.StreamEnd streamEnd(int exitStatus) {
     if (exitStatus >= 0)
       return isHosted() ? ConnectionFailure.StreamEnd.HOSTED_CHANNEL : ConnectionFailure.StreamEnd.REMOTE_COMMAND;
+    if (sshEnd != ConnectionFailure.StreamEnd.UNKNOWN) return sshEnd;
     Session current = session;
     return current != null && !current.isConnected()
         ? ConnectionFailure.StreamEnd.SSH_SESSION : ConnectionFailure.StreamEnd.UNKNOWN;

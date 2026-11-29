@@ -1,8 +1,54 @@
 package app.remotessh;
 
+import java.io.EOFException;
+import java.net.NoRouteToHostException;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.util.Locale;
+
 /** Keeps the actual failure separate from remote stderr, which may contain harmless warnings. */
 final class ConnectionFailure {
-  enum StreamEnd { UNKNOWN, SSH_SESSION, HOSTED_CHANNEL, REMOTE_COMMAND }
+  enum StreamEnd {
+    UNKNOWN(0, ""),
+    SSH_SESSION(R.string.diagnostic_ssh_session_ended, "SSH 会话已断开，未收到远端命令的退出码。"),
+    SSH_EOF(R.string.diagnostic_ssh_eof, "SSH 底层连接的读取流已结束（EOF）。"),
+    SSH_TIMEOUT(R.string.diagnostic_ssh_timeout, "SSH 等待传输数据超时。"),
+    SSH_RESET(R.string.diagnostic_ssh_reset, "SSH 的 TCP 连接被重置或中止。"),
+    SSH_UNREACHABLE(R.string.diagnostic_ssh_unreachable, "SSH 的 TCP 连接报告网络或主机不可达。"),
+    SSH_ACCESS_DENIED(R.string.diagnostic_ssh_access_denied, "SSH 的 TCP 套接字操作被拒绝。"),
+    SSH_PEER_DISCONNECT(R.string.diagnostic_ssh_peer_disconnect, "远端发送了 SSH 断开消息。"),
+    SSH_PACKET(R.string.diagnostic_ssh_packet, "SSH 库拒绝了收到的数据包。"),
+    HOSTED_CHANNEL(R.string.diagnostic_hosted_channel_ended, "远端托管连接通道已关闭。"),
+    REMOTE_COMMAND(R.string.diagnostic_remote_command_ended, "远端启动命令已退出。");
+
+    final int label;
+    final String fallback;
+    StreamEnd(int label, String fallback) { this.label = label; this.fallback = fallback; }
+  }
+
+  /** Select a local label without publishing the raw SSH library message. */
+  static StreamEnd sshEnd(Throwable failure) {
+    if (failure instanceof SocketTimeoutException) return StreamEnd.SSH_TIMEOUT;
+    if (failure instanceof EOFException) return StreamEnd.SSH_EOF;
+    if (failure instanceof NoRouteToHostException) return StreamEnd.SSH_UNREACHABLE;
+    String message = failure == null ? null : failure.getMessage();
+    if (message == null) return StreamEnd.SSH_SESSION;
+    if (message.equals("End of IO Stream Read")) return StreamEnd.SSH_EOF;
+    if (message.startsWith("SSH_MSG_DISCONNECT:")) return StreamEnd.SSH_PEER_DISCONNECT;
+    if (message.equals("Packet corrupt") || message.equals("MAC Error")) return StreamEnd.SSH_PACKET;
+    if (failure instanceof SocketException) {
+      String lower = message.toLowerCase(Locale.ROOT);
+      if (lower.contains("econnreset") || lower.contains("econnaborted") || lower.contains("epipe")
+          || lower.contains("connection reset") || lower.contains("connection abort") || lower.contains("broken pipe"))
+        return StreamEnd.SSH_RESET;
+      if (lower.contains("enetunreach") || lower.contains("ehostunreach") || lower.contains("enetdown")
+          || lower.contains("unreachable") || lower.contains("no route to host")) return StreamEnd.SSH_UNREACHABLE;
+      if (lower.contains("eacces") || lower.contains("eperm") || lower.contains("permission denied")
+          || lower.contains("operation not permitted")) return StreamEnd.SSH_ACCESS_DENIED;
+      if (lower.contains("etimedout") || lower.contains("timed out")) return StreamEnd.SSH_TIMEOUT;
+    }
+    return StreamEnd.SSH_SESSION;
+  }
 
   static Throwable unwrap(Throwable e) {
     while ((e instanceof java.util.concurrent.CompletionException
@@ -125,20 +171,8 @@ final class ConnectionFailure {
         ? DiagnosticText.text(localized, R.string.diagnostic_connection_interrupted, "连接中断 · 远端会话通信")
         : DiagnosticText.text(localized, R.string.diagnostic_connection_failed, "连接失败 · ") + DiagnosticText.phase(localized, phase);
     String reason = reason(error, localized);
-    if (unwrap(error) instanceof RpcClient.StreamEnded) {
-      switch (ended) {
-        case SSH_SESSION:
-          reason = DiagnosticText.text(localized, R.string.diagnostic_ssh_session_ended, "SSH 会话已断开，未收到远端命令的退出码。");
-          break;
-        case HOSTED_CHANNEL:
-          reason = DiagnosticText.text(localized, R.string.diagnostic_hosted_channel_ended, "远端托管连接通道已关闭。");
-          break;
-        case REMOTE_COMMAND:
-          reason = DiagnosticText.text(localized, R.string.diagnostic_remote_command_ended, "远端启动命令已退出。");
-          break;
-        default: break;
-      }
-    }
+    if (unwrap(error) instanceof RpcClient.StreamEnded && ended != StreamEnd.UNKNOWN)
+      reason = DiagnosticText.text(localized, ended.label, ended.fallback);
     String result = title + DiagnosticText.text(localized, R.string.diagnostic_connection_reason, "\n\n原因：") + reason;
     if (upstreamForbidden(stderr)) result += DiagnosticText.text(localized, R.string.diagnostic_upstream_guidance, "\n\n远端 Codex 连接模型服务时收到 HTTP 403。请在相同远端账号下检查 Codex 登录状态、账户访问权限及代理或网络策略。");
     else if (established && hosted) result += DiagnosticText.text(localized, R.string.diagnostic_hosted_reconnect, "\n\n重连会尝试恢复仍在远端运行的会话。");

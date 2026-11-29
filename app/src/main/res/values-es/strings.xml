@@ -635,4 +635,13 @@
     <string name="ui_gateway_key_activation_pending">La clave está guardada. Pulsa Guardar para terminar de aplicarla a la pasarela.</string>
     <string name="ui_gateway_key_restore_pending">Falta el archivo de la clave. Pulsa Quitar clave para terminar de restaurar la autenticación anterior.</string>
     <string name="ui_gateway_key_remove_before_endpoint">Quita la clave de API gestionada por la app antes de cambiar la URL de esta pasarela.</string>
+    <string name="diagnostic_ssh_eof">El flujo de transporte SSH terminó (EOF).</string>
+    <string name="diagnostic_ssh_timeout">Se agotó el tiempo de espera de datos en el transporte SSH.</string>
+    <string name="diagnostic_ssh_reset">La conexión TCP de SSH se restableció o se interrumpió.</string>
+    <string name="diagnostic_ssh_unreachable">El socket SSH indicó que no se podía acceder a la red o al host.</string>
+    <string name="diagnostic_ssh_access_denied">Se denegó la operación en el socket SSH.</string>
+    <string name="diagnostic_ssh_peer_disconnect">El extremo remoto envió un mensaje de desconexión SSH.</string>
+    <string name="diagnostic_ssh_packet">La biblioteca SSH rechazó un paquete recibido.</string>
+    <string name="diagnostic_android_network_blocked">Android informó de que el acceso a la red estaba bloqueado para esta aplicación.</string>
+    <string name="diagnostic_android_network_lost">Android informó de que esta aplicación había perdido la red predeterminada.</string>
 </resources>

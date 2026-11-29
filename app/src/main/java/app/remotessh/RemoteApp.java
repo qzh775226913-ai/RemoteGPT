@@ -942,8 +942,8 @@ public final class RemoteApp extends Application {
   private void failConnection(Throwable e, SshTransport t) {
     String detail = t == null ? "" : t.diagnostic();
     int exit = t == null ? -1 : t.exitStatus();
-    DiagnosticText failure = DiagnosticText.connection(e, t == null ? "初始化远端程序" : t.phase(), exit, detail,
-        connected, t != null && t.isHosted(), t == null ? ConnectionFailure.StreamEnd.UNKNOWN : t.streamEnd(exit));
+    DiagnosticText failure = connectionRecovery.withNetworkContext(DiagnosticText.connection(e, t == null ? "初始化远端程序" : t.phase(), exit,
+        detail, connected, t != null && t.isHosted(), t == null ? ConnectionFailure.StreamEnd.UNKNOWN : t.streamEnd(exit)));
     connectionRecovery.lost(!ConnectionFailure.upstreamForbidden(detail));
     error = failure.raw; errorDiagnostic = failure;
     changed();

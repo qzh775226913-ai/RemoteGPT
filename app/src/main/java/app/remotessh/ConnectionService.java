@@ -8,6 +8,7 @@ public final class ConnectionService extends Service {
   private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
 
   private android.os.PowerManager.WakeLock wakeLock;
+  private ConnectionNetwork network;
   private RemoteApp app;
   private boolean refreshPending;
   private String lastSummary = "";
@@ -146,6 +147,7 @@ public final class ConnectionService extends Service {
   };
 
   @Override public void onDestroy() {
+    if (network != null) network.close();
     if (app != null) app.connectionRecovery.serviceStopped(this);
     handler.removeCallbacks(renew);
     handler.removeCallbacks(pollStatus);
@@ -199,6 +201,8 @@ public final class ConnectionService extends Service {
             .addAction(new Notification.Action.Builder(null, UiText.get(R.string.ui_disconnect_365), stop).build())
             .build());
     app.connectionRecovery.serviceStarted(this);
+    network = new ConnectionNetwork(getSystemService(android.net.ConnectivityManager.class), handler,
+        access -> app.connectionRecovery.networkChanged(this, access));
     updateNotification();
   }
 

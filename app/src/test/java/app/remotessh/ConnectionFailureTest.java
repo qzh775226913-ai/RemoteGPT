@@ -81,4 +81,24 @@ public class ConnectionFailureTest {
     assertTrue(ConnectionFailure.upstreamForbidden(SshTransport.DIAGNOSTICS_WITHHELD_403));
     assertFalse(ConnectionFailure.upstreamForbidden(SshTransport.DIAGNOSTICS_WITHHELD));
   }
+
+  @Test public void transportClassificationDistinguishesSocketAndPeerFailuresWithoutRawMessages() {
+    assertEquals(ConnectionFailure.StreamEnd.SSH_TIMEOUT,
+        ConnectionFailure.sshEnd(new java.net.SocketTimeoutException()));
+    assertEquals(ConnectionFailure.StreamEnd.SSH_RESET,
+        ConnectionFailure.sshEnd(new java.net.SocketException("read failed: ECONNRESET")));
+    assertEquals(ConnectionFailure.StreamEnd.SSH_UNREACHABLE,
+        ConnectionFailure.sshEnd(new java.net.SocketException("read failed: ENETUNREACH")));
+    assertEquals(ConnectionFailure.StreamEnd.SSH_ACCESS_DENIED,
+        ConnectionFailure.sshEnd(new java.net.SocketException("read failed: EACCES")));
+    assertEquals(ConnectionFailure.StreamEnd.SSH_PACKET,
+        ConnectionFailure.sshEnd(new IOException("MAC Error")));
+    var peer = new com.jcraft.jsch.JSchException("SSH_MSG_DISCONNECT: 11 synthetic message containing private text");
+    var ending = ConnectionFailure.sshEnd(peer);
+    assertEquals(ConnectionFailure.StreamEnd.SSH_PEER_DISCONNECT, ending);
+    String diagnostic = ConnectionFailure.describe(new RpcClient.StreamEnded(), "远端协议握手 / 通信",
+        -1, "", true, true, ending, false);
+    assertTrue(diagnostic.contains("远端发送了 SSH 断开消息"));
+    assertFalse(diagnostic.contains("private text"));
+  }
 }

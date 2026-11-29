@@ -635,4 +635,13 @@
     <string name="ui_gateway_key_activation_pending">La clé est enregistrée. Touchez Enregistrer pour terminer son activation sur la passerelle.</string>
     <string name="ui_gateway_key_restore_pending">Le fichier de clé est absent. Touchez Supprimer la clé pour terminer le rétablissement de l’authentification précédente.</string>
     <string name="ui_gateway_key_remove_before_endpoint">Supprimez la clé API gérée par l’application avant de modifier l’URL de cette passerelle.</string>
+    <string name="diagnostic_ssh_eof">Le flux de transport SSH a pris fin (EOF).</string>
+    <string name="diagnostic_ssh_timeout">Le délai d’attente des données sur le transport SSH a expiré.</string>
+    <string name="diagnostic_ssh_reset">La connexion TCP de SSH a été réinitialisée ou interrompue.</string>
+    <string name="diagnostic_ssh_unreachable">Le socket SSH a indiqué que le réseau ou l’hôte était inaccessible.</string>
+    <string name="diagnostic_ssh_access_denied">L’opération sur le socket SSH a été refusée.</string>
+    <string name="diagnostic_ssh_peer_disconnect">Le pair distant a envoyé un message de déconnexion SSH.</string>
+    <string name="diagnostic_ssh_packet">La bibliothèque SSH a rejeté un paquet reçu.</string>
+    <string name="diagnostic_android_network_blocked">Android a signalé que l’accès au réseau était bloqué pour cette application.</string>
+    <string name="diagnostic_android_network_lost">Android a signalé que le réseau par défaut de cette application était déconnecté.</string>
 </resources>
