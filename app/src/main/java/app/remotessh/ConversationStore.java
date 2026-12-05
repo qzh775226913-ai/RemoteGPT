@@ -54,10 +54,17 @@ final class ConversationStore {
     if (app.connecting) app.state = connectionState;
   }
 
-  void restoreDraftAfterReconnect(String id, ConversationState draft) {
+  void restoreAfterReconnect(String id, ConversationState draft, boolean automatic) {
     select(id);
     draft.applyDraft(app);
-    if (!id.isEmpty() && id.equals(draft.threadId) && !draft.modelProvider.isEmpty()) {
+    boolean sameConversation = !id.isEmpty() && id.equals(draft.threadId);
+    if (automatic && sameConversation) {
+      app.items.addAll(draft.items);
+      app.threadTitle = draft.title;
+      app.threadCwd = draft.cwd;
+      app.readOnly = true;
+    }
+    if (sameConversation && !draft.modelProvider.isEmpty()) {
       app.modelProvider = draft.modelProvider;
       app.effectiveModel = draft.effectiveModel;
     }

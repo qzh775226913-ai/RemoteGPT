@@ -202,7 +202,7 @@ public final class ConnectionService extends Service {
             .build());
     app.connectionRecovery.serviceStarted(this);
     network = new ConnectionNetwork(getSystemService(android.net.ConnectivityManager.class), handler,
-        access -> app.connectionRecovery.networkChanged(this, access));
+        (access, changed) -> app.connectionRecovery.networkChanged(this, access, changed));
     updateNotification();
   }
 

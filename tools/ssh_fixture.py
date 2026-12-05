@@ -5,6 +5,7 @@ Test credentials below are deliberately public and have no system account privil
 """
 import json
 import socket
+import struct
 import threading
 import os
 import tempfile
@@ -215,10 +216,12 @@ def serve(sock):
             threading.Thread(target=pump, args=(process.stdout, channel.sendall), daemon=True).start()
             threading.Thread(target=pump, args=(process.stderr, channel.sendall_stderr), daemon=True).start()
             try:
-                while True:
-                    data = channel.recv(65536)
-                    if not data: break
-                    process.stdin.write(data); process.stdin.flush()
+                with channel.makefile("rb") as stream:
+                    for line in stream:
+                        if b"reset-transport" in line and json.loads(line).get("method") == "fixture/reset-transport":
+                            sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                            return
+                        process.stdin.write(line); process.stdin.flush()
             finally:
                 process.stdin.close()
                 try: process.wait(timeout=5)

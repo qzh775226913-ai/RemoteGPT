@@ -66,12 +66,12 @@ final class ConnectionRecovery {
     app.stopService(new Intent(app, ConnectionService.class));
   }
 
-  void networkChanged(ConnectionService source, ConnectionNetwork.Access access) {
-    if (service != source || network == access) return;
+  void networkChanged(ConnectionService source, ConnectionNetwork.Access access, boolean routeChanged) {
+    if (service != source) return;
     boolean waiting = network.waiting();
     network = access;
     if (network.waiting()) app.main.removeCallbacks(retry);
-    else if (waiting) schedule(0);
+    else if (waiting || routeChanged) schedule(0);
   }
 
   DiagnosticText withNetworkContext(DiagnosticText failure) {
@@ -90,8 +90,11 @@ final class ConnectionRecovery {
     usedReturnBudget = false;
   }
 
-  void lost(boolean retryable) {
+  void lost(boolean retryable) { lost(retryable, ConnectionFailure.StreamEnd.UNKNOWN, null); }
+
+  void lost(boolean retryable, ConnectionFailure.StreamEnd end, DiagnosticText diagnostic) {
     eligible = retryable && app.profile != null && (app.connected || attempts > 0);
+    boolean reset = app.connected && end == ConnectionFailure.StreamEnd.SSH_RESET;
     reattachingWriter = false;
     if (!eligible) {
       clearHeldWriter();
@@ -107,7 +110,17 @@ final class ConnectionRecovery {
     retryOnReturn = eligible && !foreground && !usedReturnBudget && attempts >= MAX_ATTEMPTS;
     app.clearConnection();
     if (!eligible || attempts >= MAX_ATTEMPTS) stopService();
-    schedule(backoff());
+    boolean recoverNow = reset && attempts == 0 && canRetry();
+    if (diagnostic != null) {
+      app.lastError = diagnostic.raw;
+      app.lastErrorDiagnostic = diagnostic;
+      if (!recoverNow) {
+        app.error = diagnostic.raw;
+        app.errorDiagnostic = diagnostic;
+        app.changed();
+      }
+    }
+    schedule(recoverNow ? 0 : backoff());
   }
 
   void cancel() {

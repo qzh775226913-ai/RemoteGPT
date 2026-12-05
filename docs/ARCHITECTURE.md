@@ -25,7 +25,7 @@
 | 结构化问题 | `QuestionForm` 显示表单并过滤秘密快照；`QuestionBubbleController` 拥有窗口、作用域校验和输入框定位；`QuestionBubbleMotion` 拥有有界动画快照并释放 |
 | 正文、公式与表格 | `MessageBodyView` 拆分代码／正文；`Markdown`、`MathMarkup`、`TableMarkup` 解析；`MathRenderer` 在有界独立 worker 排版，`MathContentView` 管理异步 generation；`TableContentView` 复用单元格与整表横向滚动；`MathDrawable`／`MathGlyphs` 隔离引擎绘制与字体兼容 |
 | 图片 | `MessageImageTile` 管理可见加载、重试和作用域；`ThumbnailLoader`／`ThumbnailCache` 提供有界共享缩略图；`ImageDialog` 拥有冻结的画廊列表、任务和原图缓存；`ZoomImageView` 管理缩放／边缘翻页；`ImageSourceReader`／`ImageDiskCache` 提供精确作用域的缺失文件回退 |
-| 后台通知 | `ConnectionService` 维持前台服务、唤醒锁和会话快捷入口，向 `ConnectionRecovery` 报告启动和销毁。服务在主线程通过 `ConnectionNetwork` 监听 Android 默认网络的访问状态，销毁时注销。自动重连复用正在运行的服务，在 Android 报告网络受限或断开时等待恢复。健康连接回到前台时可单独恢复已停止的服务。手动断开或断线后结束重试时关闭服务。`LiveStatusNotifications`／`LiveActionReceiver` 管理会话通知与请求身份路由 |
+| 后台通知 | `ConnectionService` 维持前台服务、唤醒锁和会话快捷入口，向 `ConnectionRecovery` 报告启动和销毁。服务在主线程通过 `ConnectionNetwork` 监听 Android 默认网络的访问状态，销毁时注销。自动重连复用正在运行的服务，在 Android 报告网络受限或断开时等待恢复。已可访问的默认网络改变、链路地址改变或 VPN 底层传输方式改变可立即唤起待执行的重试。健康连接回到前台时可单独恢复已停止的服务。手动断开或断线后结束重试时关闭服务。`LiveStatusNotifications`／`LiveActionReceiver` 管理会话通知与请求身份路由 |
 | 语言与图标 | `AppLanguage` 管理显示偏好和 Activity 刷新；`UiText`／`UiPresentation` 负责明确来源的 UI 显示；图标由 `tools/icon_spec.json` 生成 |
 | 远端资产 | `remote_session.py` 托管进程、SQLite 事件和重放。`remote_session_route.py` 在连接 Unix socket 前选择托管目录。`remote_session_writer.py` 按 Codex 数据目录建立随机来源标识，并在 Linux 读取存活的托管写入者。`conversation_state.py` 有界读取问答元数据。`remote_maintenance.py` 检查、更新和明确重启 |
 
@@ -48,7 +48,7 @@ SSH 和文件 I/O 在 worker；回到主线程后核对 generation，必要时�
 ## 协议与恢复约束
 
 - 浏览使用 `thread/read`，接续使用 `thread/resume`；恢复活动会话与只读历史分开处理。重放是同步屏障，不授权队列发送或审批。ThreadStart 的沙盒是配置枚举，TurnStart 是 tagged policy。
-- 显式重连接续的意图归当前连接，托管恢复队列仅对首个目标应用一次。重连草稿经 `ConversationStore` 存入对应会话。`ConnectionFailure` 识别接续的写入占用，`RemoteApp.request` 在目标作用域切换只读并发起历史读取。
+- 显式重连接续的意图归当前连接，托管恢复队列仅对首个目标应用一次。重连草稿经 `ConversationStore` 存入对应会话。自动重连沿用同一选中会话的已有消息、标题和草稿，收到远端接续快照前只显示缓存内容。`ConnectionFailure` 识别接续的写入占用，`RemoteApp.request` 在目标作用域切换只读并发起历史读取。
 - 待发消息按连接配置 ID 和 threadId 隔离。断开清除自动发送许可、保留进程内待发内容；不保证手机进程被杀后的恢复。
 - 强制允许的状态、审批频率窗口和 revision 经现有会话快照隔离，不持久化。只计实时唯一权限请求；下一轮成功只能结束它提交时捕获的权限选择和授权 revision，不能清除后来的授权。
 - `InteractionHistory` 只按明确调用／工具 ID、轮次和完整问题合并；在原调用附近放置卡片，不修改服务器原文。缺来源时保留进程内已观察位置，冷恢复只回退到原轮次，不挂到最新任务。秘密答案不存档，不从普通问句猜请求。

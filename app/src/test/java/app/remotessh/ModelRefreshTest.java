@@ -529,7 +529,7 @@ public class ModelRefreshTest {
     ConversationState draft = app.conversationStore.get("");
     app.disconnect();
     app.modelProvider = app.model = app.draftText = "";
-    app.conversationStore.restoreDraftAfterReconnect("", draft);
+    app.conversationStore.restoreAfterReconnect("", draft, false);
     assertEquals("deepseek", app.modelProvider);
     assertEquals("deepseek-v4-pro", app.model);
     assertEquals("draft from original connection", app.draftText);

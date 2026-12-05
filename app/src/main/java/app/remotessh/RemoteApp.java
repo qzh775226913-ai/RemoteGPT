@@ -115,11 +115,12 @@ public final class RemoteApp extends Application {
   void inConversation(String id, Runnable action) { conversationStore.dispatch(id, action); }
 
   boolean canSwitchConversation() {
-    return connected && !restartingRemote && !attaching && !(busy && threadId.isEmpty()) && restoringThread.isEmpty() && loadingThread.isEmpty() && restoreQueue.isEmpty();
+    return connected && !restartingRemote && !attaching && !(busy && threadId.isEmpty()) && !recoveryInProgress();
   }
 
   boolean recoveryInProgress() {
-    return connected && (!loadingThread.isEmpty() || !restoringThread.isEmpty() || !restoreQueue.isEmpty() || !replayThread.isEmpty() || replaying);
+    return connected && (!reconnectThread.isEmpty() || !loadingThread.isEmpty() || !restoringThread.isEmpty()
+        || !restoreQueue.isEmpty() || !replayThread.isEmpty() || replaying);
   }
 
   boolean resumingCurrentThread() {
@@ -505,9 +506,9 @@ public final class RemoteApp extends Application {
     }
   }
 
-  public void connect(Profile p) { connect(p, p.lastThread, false); }
+  public void connect(Profile p) { connect(p, p.lastThread, false, null); }
 
-  private void connect(Profile p, String targetThread, boolean automatic) {
+  private void connect(Profile p, String targetThread, boolean automatic, ConversationState draft) {
     HostedSessionLaunch.Handoff handoff = HostedSessionLaunch.capture(this, p, lastHostedLaunch);
     String previousProfileId = profile == null ? "" : profile.id;
     boolean sameHost = profile != null && profile.id.equals(p.id);
@@ -534,7 +535,6 @@ public final class RemoteApp extends Application {
     threadCwd = "";
     readOnly = false;
     historyProject = ""; historySearch = "";
-    loadedThreads.clear();
     items.clear();
     threads = new JSONArray();
     models = new JSONArray();
@@ -542,6 +542,7 @@ public final class RemoteApp extends Application {
     connecting = true;
     state = "正在连接…";
     error = "";
+    if (draft != null) conversationStore.restoreAfterReconnect(targetThread, draft, automatic);
     connectionRecovery.ensureService();
     changed();
     int g = generation;
@@ -654,17 +655,19 @@ public final class RemoteApp extends Application {
                   refreshThreads(false);
                   refreshUsage();
                   String resumeId = reconnectThread;
-                  reconnectThread = "";
                   if (profile != null && profile.persistent) {
                     request("remote/session", new JSONObject(), session -> {
+                      reconnectThread = "";
                       remoteVersion.restartSupported = session.optBoolean("safeRestart");
                       remoteSessionFolder = session.optString("sessionFolder");
                       HostedSessionLaunch launch = t == null ? null : t.hostedLaunch();
                       if (launch != null) lastHostedLaunch = launch;
                       restoreSession(session, launch == null ? resumeId : launch.restoreTarget(this, session, resumeId));
-                    });
-                  } else if (!resumeId.isEmpty()) {
-                    if (resumeAfterReconnect) resume(resumeId); else viewConversation(resumeId);
+                    }, failure -> { reconnectThread = ""; restoreNext(); });
+                  } else {
+                    reconnectThread = "";
+                    if (resumeAfterReconnect && !resumeId.isEmpty()) resume(resumeId);
+                    else if (!resumeId.isEmpty()) viewConversation(resumeId);
                     resumeAfterReconnect = false;
                   }
                   refreshModels();
@@ -942,11 +945,10 @@ public final class RemoteApp extends Application {
   private void failConnection(Throwable e, SshTransport t) {
     String detail = t == null ? "" : t.diagnostic();
     int exit = t == null ? -1 : t.exitStatus();
+    ConnectionFailure.StreamEnd end = t == null ? ConnectionFailure.StreamEnd.UNKNOWN : t.streamEnd(exit);
     DiagnosticText failure = connectionRecovery.withNetworkContext(DiagnosticText.connection(e, t == null ? "初始化远端程序" : t.phase(), exit,
-        detail, connected, t != null && t.isHosted(), t == null ? ConnectionFailure.StreamEnd.UNKNOWN : t.streamEnd(exit)));
-    connectionRecovery.lost(!ConnectionFailure.upstreamForbidden(detail));
-    error = failure.raw; errorDiagnostic = failure;
-    changed();
+        detail, connected, t != null && t.isHosted(), end));
+    connectionRecovery.lost(!ConnectionFailure.upstreamForbidden(detail), end, failure);
   }
 
   public void trust(boolean accept) {
@@ -1151,10 +1153,8 @@ public final class RemoteApp extends Application {
     String id = threadId.isEmpty() && modelProvider.isEmpty() ? profile.lastThread : threadId;
     checkpoint();
     ConversationState draft = conversationStore.get(threadId);
-    connect(profile, id, automatic);
+    connect(profile, id, automatic, draft);
     resumeAfterReconnect = resume && !id.isEmpty();
-    conversationStore.restoreDraftAfterReconnect(id, draft);
-    changed();
   }
 
   private void releaseThread(String id) {

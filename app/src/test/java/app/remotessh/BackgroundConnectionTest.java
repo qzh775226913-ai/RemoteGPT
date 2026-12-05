@@ -1,11 +1,15 @@
 package app.remotessh;
 import static org.junit.Assert.*;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.NetworkCapabilities;
 import org.robolectric.shadows.ShadowNetwork;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowNetworkCapabilities;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
@@ -207,6 +211,69 @@ public class BackgroundConnectionTest {
     assertEquals(6, attempted[0]);
   }
 
+  @Test public void usableRouteChangesAdvanceOnePendingRetryWithoutReplacingAHealthyConnection() {
+    RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
+    app.profile = new Profile();
+    int[] attempts = {0};
+    var clock = Shadows.shadowOf(android.os.Looper.getMainLooper());
+    ConnectionRecovery recovery = new ConnectionRecovery(app, () -> {
+      attempts[0]++;
+      app.connecting = true;
+    });
+    ConnectionService service = Robolectric.buildService(ConnectionService.class).get();
+    recovery.serviceStarted(service);
+    try (var monitor = new ConnectionNetwork(app.getSystemService(ConnectivityManager.class), app.main,
+        (access, routeChanged) -> recovery.networkChanged(service, access, routeChanged))) {
+      var network = ShadowNetwork.newInstance(123);
+      var wifi = Shadows.shadowOf(ShadowNetworkCapabilities.newInstance()).addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+      var vpn = Shadows.shadowOf(ShadowNetworkCapabilities.newInstance()).addTransportType(NetworkCapabilities.TRANSPORT_VPN);
+      monitor.onAvailable(network);
+      monitor.onCapabilitiesChanged(network, wifi);
+      monitor.onBlockedStatusChanged(network, false);
+      app.connected = true;
+      recovery.connected();
+      monitor.onCapabilitiesChanged(network, vpn);
+      clock.idle();
+      assertTrue(app.connected);
+      assertEquals(0, attempts[0]);
+
+      recovery.lost(true);
+      monitor.onBlockedStatusChanged(network, false);
+      clock.idle();
+      assertEquals(0, attempts[0]);
+      monitor.onCapabilitiesChanged(network, wifi);
+      clock.idle();
+      assertEquals(1, attempts[0]);
+
+      recovery.lost(true);
+      var replacement = ShadowNetwork.newInstance(124);
+      monitor.onAvailable(replacement);
+      monitor.onBlockedStatusChanged(network, false);
+      clock.idle();
+      assertEquals(1, attempts[0]);
+      monitor.onBlockedStatusChanged(replacement, false);
+      clock.idle();
+      assertEquals(2, attempts[0]);
+
+      recovery.lost(true);
+      var firstAddresses = new LinkProperties();
+      firstAddresses.setLinkAddresses(java.util.List.of(org.robolectric.util.ReflectionHelpers.callConstructor(
+          LinkAddress.class, org.robolectric.util.ReflectionHelpers.ClassParameter.from(String.class, "192.0.2.1/24"))));
+      monitor.onLinkPropertiesChanged(replacement, firstAddresses);
+      monitor.onLinkPropertiesChanged(replacement, firstAddresses);
+      clock.idle();
+      assertEquals(2, attempts[0]);
+      var changedAddresses = new LinkProperties();
+      changedAddresses.setLinkAddresses(java.util.List.of(org.robolectric.util.ReflectionHelpers.callConstructor(
+          LinkAddress.class, org.robolectric.util.ReflectionHelpers.ClassParameter.from(String.class, "198.51.100.1/24"))));
+      monitor.onLinkPropertiesChanged(replacement, changedAddresses);
+      clock.idle();
+      assertEquals(3, attempts[0]);
+    } finally {
+      recovery.cancel();
+    }
+  }
+
   private Profile fixtureProfile() {
     Profile profile = new Profile();
     profile.persistent = false;
@@ -287,7 +354,7 @@ public class BackgroundConnectionTest {
     }
   }
 
-  @Test public void ordinaryActivityReturnKeepsTheTransportAndARealDropRestoresTheIdleWriter() throws Exception {
+  @Test public void ordinaryActivityReturnKeepsTheTransportAndATcpResetRecoversTheOpenConversation() throws Exception {
     org.junit.Assume.assumeTrue(Boolean.getBoolean("remote.ssh.fixture"));
     RemoteApp app = (RemoteApp) RuntimeEnvironment.getApplication();
     trustFixture(app);
@@ -307,6 +374,8 @@ public class BackgroundConnectionTest {
       app.resume(thread);
       waitFor(() -> app.loadedThreads.contains(thread) && !app.recoveryInProgress());
       assertFalse(app.busy);
+      app.threadTitle = "Original conversation";
+      app.items.add(new ChatItem("existing", "agentMessage", "Existing reply"));
       app.draftText = "Existing draft";
       SshTransport first = app.currentTransport();
       int generation = app.connectionGeneration();
@@ -320,10 +389,30 @@ public class BackgroundConnectionTest {
       assertFalse(app.readOnly);
 
       owner.pause().stop();
-      first.close();
-      waitFor(() -> !app.connected);
-      clock.idleFor(java.time.Duration.ofSeconds(2));
-      waitFor(() -> app.rpcAvailable() && app.loadedThreads.contains(thread) && !app.recoveryInProgress());
+      boolean[] sawConnecting = {false};
+      Runnable observeReconnect = () -> {
+        if (app.connecting) {
+          assertEquals(thread, app.threadId);
+          assertEquals("Original conversation", app.threadTitle);
+          assertEquals("Existing reply", app.items.get(0).text);
+          assertEquals("Existing draft", app.draftText);
+          assertFalse(app.canSwitchConversation());
+          assertTrue(app.error.isEmpty());
+          assertTrue(app.lastError, app.lastError.contains("TCP 连接被重置或中止"));
+          sawConnecting[0] = true;
+        }
+      };
+      app.stateListeners.add(observeReconnect);
+      try {
+        RpcClient current = org.robolectric.util.ReflectionHelpers.getField(app, "rpc");
+        current.request("fixture/reset-transport", Json.obj());
+        waitFor(() -> app.currentTransport() != first && app.rpcAvailable()
+            && app.loadedThreads.contains(thread) && !app.recoveryInProgress());
+      } finally {
+        app.stateListeners.remove(observeReconnect);
+      }
+      assertTrue(sawConnecting[0]);
+      assertEquals(ConnectionFailure.StreamEnd.SSH_RESET, first.streamEnd(first.exitStatus()));
       SshTransport recovered = app.currentTransport();
       assertNotSame(first, recovered);
       assertEquals(thread, app.threadId);
