@@ -1,0 +1,8 @@
+<resources>
+    <style name="RemoteMenu" parent="BaseRemoteMenu">
+        <item name="android:windowBackgroundBlurRadius">26dp</item>
+    </style>
+    <style name="RemoteMenuDark" parent="BaseRemoteMenuDark">
+        <item name="android:windowBackgroundBlurRadius">26dp</item>
+    </style>
+</resources>

@@ -4,6 +4,7 @@ import android.app.*;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.os.Build;
+import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
 
@@ -15,6 +16,13 @@ final class DialogUi {
   DialogUi(Activity activity, int bg, int fg, int muted, int panel, int line) {
     this.activity = activity;
     this.bg = bg; this.fg = fg; this.muted = muted; this.panel = panel; this.line = line;
+  }
+
+  /** Applies the frosted window theme to menus opened directly from a page. */
+  static AlertDialog.Builder menu(Activity activity) {
+    TypedValue theme = new TypedValue();
+    activity.getTheme().resolveAttribute(R.attr.remoteMenuTheme, theme, true);
+    return new AlertDialog.Builder(activity, theme.resourceId);
   }
 
   void toast(String value) { Toast.makeText(activity, value, Toast.LENGTH_SHORT).show(); }

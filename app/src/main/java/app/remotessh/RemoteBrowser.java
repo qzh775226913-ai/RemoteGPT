@@ -155,7 +155,7 @@ final class RemoteBrowser {
   }
 
   private void showMenu() {
-    new AlertDialog.Builder(ui.activity).setTitle(project.isEmpty() ? UiText.get(R.string.ui_remote_control) : UiText.get(R.string.ui_project_273))
+    DialogUi.menu(ui.activity).setTitle(project.isEmpty() ? UiText.get(R.string.ui_remote_control) : UiText.get(R.string.ui_project_273))
         .setItems(menuLabels(), (d, w) -> {
           if (!project.isEmpty()) {
             if (w == 0) {
@@ -419,7 +419,7 @@ final class RemoteBrowser {
   private void showThreadActions(JSONObject thread, String name) {
     String id = thread.optString("id");
     boolean pinned = app.threadDirectory.pinned(id);
-    new AlertDialog.Builder(ui.activity).setTitle(name)
+    DialogUi.menu(ui.activity).setTitle(name)
         .setItems(new String[] {UiText.get(R.string.ui_rename_conversation),
             UiText.get(pinned ? R.string.ui_unpin_conversation : R.string.ui_pin_conversation)},
             (dialog, which) -> {
