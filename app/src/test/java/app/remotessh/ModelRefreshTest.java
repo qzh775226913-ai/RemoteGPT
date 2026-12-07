@@ -494,9 +494,48 @@ public class ModelRefreshTest {
       JSONObject nativeParams = request(7).getJSONObject("params");
       assertEquals("native", nativeParams.getString("modelProvider"));
       assertFalse(nativeParams.has("config"));
+      reply(request(7), "result", Json.obj("model", "vendor/model",
+          "thread", Json.obj("id", "native-chat", "modelProvider", "native")));
+      assertEquals("turn/start", request(8).getString("method"));
+
+      app.threads = new JSONArray().put(Json.obj("id", "listed-gateway", "modelProvider", "generic",
+          "status", Json.obj("type", "idle")));
+      app.viewConversation("listed-gateway");
+      assertEquals("thread/read", request(9).getString("method"));
+      app.resume("listed-gateway");
+      JSONObject resume = request(10);
+      assertEquals("thread/resume", resume.getString("method"));
+      assertEquals("listed-gateway", Json.object(resume, "params").getString("threadId"));
+      assertEquals(customPath, Json.object(Json.object(resume, "params"), "config").getString("model_catalog_json"));
     } finally {
       connection.set(app, null);
       java.nio.file.Files.deleteIfExists(catalog.toPath());
+    }
+  }
+
+  @Test public void earlyResumeUsesAMetadataOnlyReadWhenTheProviderIsUnknown() throws Exception {
+    app.profile = new Profile();
+    Field connection = RemoteApp.class.getDeclaredField("transport");
+    connection.setAccessible(true);
+    try (SshTransport transport = new SshTransport()) {
+      connection.set(app, transport);
+      app.viewConversation("unknown-provider");
+      JSONObject history = request(0);
+      assertTrue(Json.object(history, "params").getBoolean("includeTurns"));
+      app.resume("unknown-provider");
+      assertTrue(app.resumingCurrentThread());
+      JSONObject metadata = request(1);
+      assertEquals("thread/read", metadata.getString("method"));
+      assertFalse(Json.object(metadata, "params").getBoolean("includeTurns"));
+      reply(metadata, "result", Json.obj("thread", Json.obj("id", "unknown-provider",
+          "modelProvider", "openai", "status", Json.obj("type", "idle"))));
+      JSONObject resume = request(2);
+      assertEquals("thread/resume", resume.getString("method"));
+      assertEquals("openai", app.modelProvider);
+      assertTrue(app.readOnly);
+      assertTrue(app.resumingCurrentThread());
+    } finally {
+      connection.set(app, null);
     }
   }
 

@@ -340,7 +340,8 @@ public final class MainActivity extends Activity {
     headerDetails.addView(usageLabel);
     readOnlyBar = column();
     resumeButton=action(UiText.get(R.string.ui_resume),()->{
-      if(app.connected)app.resume(app.threadId);else if(app.profile!=null)app.reconnectAndResume();else showDrawer();
+      if(app.connected){if(app.canResumeCurrentThread())app.resume(app.threadId);}
+      else if(app.profile!=null)app.reconnectAndResume();else showDrawer();
     });
     resumeButton.setContentDescription(UiText.get(R.string.ui_resume));resumeSpinner=new LoadingSpinner(fg,dp(16));
     ConversationOverlayLayout.addResume(readOnlyBar,resumeButton);
@@ -401,6 +402,7 @@ public final class MainActivity extends Activity {
       if(chrome!=null)chrome.setCompact(false);
     });
     jump.setRotation(180);
+    TapGesture.cancelDragClicks(jump);
     headerOverlay.bindButtons(resumeButton,jump);
     FrameLayout.LayoutParams jp =
         new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -603,8 +605,7 @@ public final class MainActivity extends Activity {
     usageLabel.setVisibility(app.connected ? View.VISIBLE : View.GONE);
     boolean recovering=app.recoveryInProgress();
     readOnlyBar.setVisibility((!app.threadId.isEmpty() && (!app.connected || app.readOnly) || app.connecting || recovering)?View.VISIBLE:View.GONE);
-    boolean available=app.connected && !app.connecting && !recovering;
-    resumeButton.setEnabled((available && app.readOnly && !app.attaching) ||
+    resumeButton.setEnabled(app.canResumeCurrentThread() ||
         (!app.connected && !app.connecting && !recovering && !app.busy));
     updateRecoveryButton(resumeButton,resumeSpinner,app.connecting || app.replaying || app.resumingCurrentThread(),
         app.connecting?UiText.get(R.string.ui_connecting):app.replaying?UiText.get(R.string.ui_synchronizing):UiText.get(R.string.ui_resuming),

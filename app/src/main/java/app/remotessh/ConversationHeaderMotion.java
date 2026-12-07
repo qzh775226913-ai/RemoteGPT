@@ -33,6 +33,7 @@ final class ConversationHeaderMotion {
     bubble=new StatusBubble(host.getContext(),foreground,this::refreshBubble);
     bubble.setBackground(overlay.glassSurface(bubble));
     bubble.setOnClickListener(v->expand.run());
+    TapGesture.cancelDragClicks(bubble);
     bubble.setVisibility(View.INVISIBLE);
     host.addView(bubble,new FrameLayout.LayoutParams(dp(host,44),dp(host,44),Gravity.CENTER));
     leftSurface=overlay.glassSurface(left);

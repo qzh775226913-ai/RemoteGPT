@@ -14,7 +14,7 @@ import android.widget.TextView;
 
 /** Follow only while the reader is at the latest message, including delayed layout. */
 public final class ConversationScrollView extends ScrollView {
-  private boolean following = true, layingOut, pinning, resizingContent;
+  private boolean following = true, layingOut, pinning, resizingContent, focusingDuringTouch;
   private EmbeddedHorizontalScrollView contentGesture;
   private boolean handlingUserScroll, flinging, userScrollCallback, flingReachedLatest;
   private int touchDirection,flingDirection,flingLatestLimit;
@@ -26,6 +26,7 @@ public final class ConversationScrollView extends ScrollView {
   private float tapX,tapY;
   private long tapTime;
   private boolean tapCandidate,touchActive,screenTopKnown;
+  private boolean touchMoved, touchStartedOnControl, scrollOwnsTouch;
   private int touchStartScreenTop,lastScreenTop;
   private final int[] screenPosition=new int[2];
   public ConversationScrollView(Context context) {
@@ -45,21 +46,31 @@ public final class ConversationScrollView extends ScrollView {
   @Override public boolean dispatchTouchEvent(MotionEvent event) {
     int action=event.getActionMasked();
     if(action==MotionEvent.ACTION_DOWN){
+      boolean interruptingFling=flinging;
       getLocationOnScreen(screenPosition);touchStartScreenTop=lastScreenTop=screenPosition[1];screenTopKnown=true;touchActive=true;
       flinging=false;flingReachedLatest=false;touchDirection=0;lastRawY=event.getRawY();tapX=event.getRawX();tapY=event.getRawY();tapTime=event.getEventTime();
-      tapCandidate=readingTap!=null && !interactiveAt(this,event.getX(),event.getY());
-    } else if(action==MotionEvent.ACTION_MOVE){
+      touchMoved=scrollOwnsTouch=false;
+      touchStartedOnControl=interactiveAt(this,event.getX(),event.getY());
+      tapCandidate=readingTap!=null && !interruptingFling && !touchStartedOnControl;
+    } else if(action==MotionEvent.ACTION_POINTER_DOWN)touchMoved=true;
+    if(action==MotionEvent.ACTION_MOVE || action==MotionEvent.ACTION_UP)
+      touchMoved=touchMoved || TapGesture.moved(event,tapX,tapY,touchSlop);
+    if(action==MotionEvent.ACTION_MOVE){
       touchDirection=Float.compare(lastRawY,event.getRawY());lastRawY=event.getRawY();
-      if(Math.abs(event.getRawX()-tapX)>touchSlop || Math.abs(event.getRawY()-tapY)>touchSlop)tapCandidate=false;
-    } else if(action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_CANCEL)tapCandidate=false;
-    boolean tap=action==MotionEvent.ACTION_UP && tapCandidate &&
+      if(contentGesture!=null)contentGesture.prepareGesture(event);
+    }
+    boolean tap=action==MotionEvent.ACTION_UP && touchActive && tapCandidate && !touchMoved &&
         event.getEventTime()-tapTime<ViewConfiguration.getLongPressTimeout() &&
-        Math.abs(event.getRawX()-tapX)<=touchSlop && Math.abs(event.getRawY()-tapY)<=touchSlop &&
         !interactiveAt(this,event.getX(),event.getY());
-    if(action==MotionEvent.ACTION_MOVE && contentGesture!=null)contentGesture.prepareGesture(event);
-    boolean handled=super.dispatchTouchEvent(event);
+    boolean handled;
+    if(action==MotionEvent.ACTION_UP && touchMoved && touchStartedOnControl && !scrollOwnsTouch && contentGesture==null){
+      // A child still owns the pointer after a swipe it could not scroll.
+      MotionEvent cancel=MotionEvent.obtain(event);cancel.setAction(MotionEvent.ACTION_CANCEL);
+      try{handled=super.dispatchTouchEvent(cancel);}finally{cancel.recycle();}
+    }else handled=super.dispatchTouchEvent(event);
+    boolean open=tap && tapCandidate && !flinging;
     if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_DOWN && !handled){tapCandidate=false;touchActive=false;}
-    if(tap && readingTap!=null)readingTap.run();
+    if(open && readingTap!=null)readingTap.run();
     return handled;
   }
 
@@ -99,10 +110,15 @@ public final class ConversationScrollView extends ScrollView {
   }
   @Override public boolean onInterceptTouchEvent(MotionEvent event){
     MotionEvent stable=stableTouch(event);
-    try{return super.onInterceptTouchEvent(stable==null?event:stable);}finally{if(stable!=null)stable.recycle();}
+    try{
+      boolean intercepted=super.onInterceptTouchEvent(stable==null?event:stable);
+      if(intercepted){scrollOwnsTouch=true;tapCandidate=false;}
+      return intercepted;
+    }finally{if(stable!=null)stable.recycle();}
   }
   @android.annotation.SuppressLint("ClickableViewAccessibility") // ScrollView handles clicks; this observes its drag.
   @Override public boolean onTouchEvent(MotionEvent event) {
+    if(touchActive)scrollOwnsTouch=true;
     boolean previous=handlingUserScroll;
     handlingUserScroll=event.getActionMasked()==MotionEvent.ACTION_MOVE;
     MotionEvent stable=stableTouch(event);
@@ -149,16 +165,24 @@ public final class ConversationScrollView extends ScrollView {
   void releaseContentGesture(EmbeddedHorizontalScrollView owner) {
     if (contentGesture == owner) contentGesture = null;
   }
+
+  @Override public void requestChildFocus(View child,View focused){
+    boolean previous=focusingDuringTouch;focusingDuringTouch|=touchActive;
+    try{super.requestChildFocus(child,focused);}finally{focusingDuringTouch=previous;}
+  }
+
   @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect) {
     // Selectable card text may request focus on UP and reveal its entire tall
     // view. Keep the touched lines in place while Android updates focus normally.
-    return contentGesture != null || resizingContent ? 0 : super.computeScrollDeltaToGetChildRectOnScreen(rect);
+    return contentGesture != null || resizingContent || focusingDuringTouch ? 0 : super.computeScrollDeltaToGetChildRectOnScreen(rect);
   }
   @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
-    // A later header / window resize tries to reveal the entire focused code
+    // A later header / window resize tries to reveal the entire focused text
     // view again, even after UP. Layout below already preserves the reading Y.
     for(View focused=findFocus();!following && focused!=null && focused!=this;){
-      if(focused instanceof EmbeddedHorizontalScrollView){resizingContent=true;break;}
+      if(focused instanceof EmbeddedHorizontalScrollView || focused instanceof TextView && ((TextView)focused).isTextSelectable()){
+        resizingContent=true;break;
+      }
       focused=focused.getParent() instanceof View?(View)focused.getParent():null;
     }
     try{super.onSizeChanged(w,h,oldw,oldh);}finally{resizingContent=false;}
@@ -199,6 +223,7 @@ public final class ConversationScrollView extends ScrollView {
     pinning = false;
   }
   @Override protected void onScrollChanged(int x, int y, int oldX, int oldY) {
+    if(touchActive && (y!=oldY || x!=oldX))tapCandidate=false;
     boolean atLatest=nearBottom();
     // Temporary layout and visual-offset corrections are not fling progress.
     if(flinging && !layingOut && !pinning && flingDirection>0 && (atLatest ||

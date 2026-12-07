@@ -59,7 +59,7 @@ public class RecoveryPerformanceTest {
       reject(server, resume, "already has an active writer");
       JSONObject read=outgoing(sent,1);assertEquals("thread/read",read.optString("method"));
       assertFalse("falling back to history is no longer resuming",app.resumingCurrentThread());assertTrue(app.recoveryInProgress());
-      assertTrue(app.readOnly);
+      assertTrue(app.readOnly);assertFalse(app.canResumeCurrentThread());
       reply(server,read,Json.obj("thread",Json.obj("id","conflict","status",Json.obj("type","idle"),"turns",new JSONArray())));
       await(()->!app.recoveryInProgress());assertTrue(app.readOnly);
     }finally{rpc.close();server.close();field.set(app,null);}
@@ -175,6 +175,54 @@ public class RecoveryPerformanceTest {
       reply(server, history, Json.obj("thread", Json.obj("id", "other", "status", Json.obj("type", "idle"), "turns", new JSONArray())));
       await(() -> !app.recoveryInProgress());
       assertEquals("target", app.threadId);
+      assertFalse(app.readOnly);
+      assertTrue(app.conversationStore.get("other").readOnly);
+    } finally {
+      rpc.close();
+      server.close();
+      field.set(app, null);
+    }
+  }
+
+  @Test public void resumeCanReplaceTheSelectedStatusReadDuringRecovery() throws Exception {
+    RemoteApp app = app();
+    PipedOutputStream server = new PipedOutputStream();
+    ByteArrayOutputStream sent = new ByteArrayOutputStream();
+    java.util.concurrent.atomic.AtomicBoolean delivered = new java.util.concurrent.atomic.AtomicBoolean();
+    RpcClient rpc = new RpcClient(new PipedInputStream(server, 65536), sent, new RpcClient.Events() {
+      public void onEvent(JSONObject event) { app.main.post(() -> delivered.set(true)); }
+      public void onClosed(Exception error) {}
+    });
+    Field field = rpcField();
+    field.set(app, rpc);
+    rpc.start();
+    try {
+      app.restoreSession(Json.obj("lastThread", "selected", "multiSession", true,
+          "threads", new JSONArray().put("other")), "selected");
+      JSONObject selectedRead = outgoing(sent, 0);
+      assertEquals("thread/read", selectedRead.getString("method"));
+      assertFalse(Json.object(selectedRead, "params").getBoolean("includeTurns"));
+      assertTrue(app.canResumeCurrentThread());
+      app.resume("selected");
+      JSONObject resume = outgoing(sent, 1);
+      assertEquals("thread/resume", resume.getString("method"));
+      reject(server, selectedRead, "late status failure");
+      server.write((Json.obj("method", "test/repliesDelivered") + "\n").getBytes(StandardCharsets.UTF_8));
+      server.flush();
+      await(delivered::get);
+      assertTrue(app.resumingCurrentThread());
+      assertEquals("", app.error);
+
+      reply(server, resume, Json.obj("thread", Json.obj("id", "selected",
+          "status", Json.obj("type", "idle"), "turns", new JSONArray())));
+      JSONObject otherStatus = outgoing(sent, 2);
+      assertEquals("other", Json.object(otherStatus, "params").getString("threadId"));
+      reply(server, otherStatus, Json.obj("thread", Json.obj("id", "other", "status", Json.obj("type", "idle"))));
+      JSONObject otherHistory = outgoing(sent, 3);
+      reply(server, otherHistory, Json.obj("thread", Json.obj("id", "other",
+          "status", Json.obj("type", "idle"), "turns", new JSONArray())));
+      await(() -> !app.recoveryInProgress());
+      assertEquals("selected", app.threadId);
       assertFalse(app.readOnly);
       assertTrue(app.conversationStore.get("other").readOnly);
     } finally {

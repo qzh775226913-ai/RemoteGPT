@@ -2143,7 +2143,19 @@ public class MainActivityTest {
     app.items.add(new ChatItem("latest","agentMessage","The actual last message"));app.changed();
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
     field=MainActivity.class.getDeclaredField("jump");field.setAccessible(true);View jump=(View)field.get(activity);
-    assertEquals(View.VISIBLE,jump.getVisibility());scroll.fling(-10000);jump.performClick();
+    assertEquals(View.VISIBLE,jump.getVisibility());
+    int readingPosition=scroll.getScrollY();
+    long touch=android.os.SystemClock.uptimeMillis();
+    float x=jump.getWidth()/2f,y=jump.getHeight()/4f;
+    float moved=y+ViewConfiguration.get(activity).getScaledTouchSlop()+2;
+    assertTrue(moved<jump.getHeight());
+    dispatchTouch(jump,touch,touch,MotionEvent.ACTION_DOWN,x,y);
+    dispatchTouch(jump,touch,touch+20,MotionEvent.ACTION_MOVE,x,moved);
+    dispatchTouch(jump,touch,touch+40,MotionEvent.ACTION_UP,x,moved);
+    shadowOf(android.os.Looper.getMainLooper()).idle();
+    assertEquals("a drag starting on jump must not scroll to latest",readingPosition,scroll.getScrollY());
+    assertFalse(scroll.isFollowing());
+    scroll.fling(-10000);jump.performClick();
     for(int i=0;i<45;i++){
       shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(16));scroll.computeScroll();layoutContent();
     }
@@ -2585,25 +2597,39 @@ public class MainActivityTest {
   @Test @Config(qualifiers="zh-rCN-w1280dp-h800dp-mdpi")
   public void conversationSpacingIsBalancedOnTablet() throws Exception {verifyConversationSpacing("conversation-spacing-tablet");}
 
-  @Test public void openingHistoryDoesNotPretendToResumeTheConversation() throws Exception {
+  @Test public void resumeButtonWorksBeforeHistoryHasLoaded() throws Exception {
     RemoteApp app=(RemoteApp)activity.getApplication();app.profile=new Profile();app.connected=true;app.threadId="previous";
     java.io.PipedOutputStream server=new java.io.PipedOutputStream();java.io.ByteArrayOutputStream sent=new java.io.ByteArrayOutputStream();
+    java.util.concurrent.atomic.AtomicBoolean receivedLateRead=new java.util.concurrent.atomic.AtomicBoolean();
     RpcClient rpc=new RpcClient(new java.io.PipedInputStream(server,65536),sent,new RpcClient.Events(){
-      public void onEvent(org.json.JSONObject event){} public void onClosed(Exception error){}
+      public void onEvent(org.json.JSONObject event){app.main.post(()->receivedLateRead.set(true));}
+      public void onClosed(Exception error){}
     });
     java.lang.reflect.Field field=RemoteApp.class.getDeclaredField("rpc");field.setAccessible(true);field.set(app,rpc);rpc.start();
     try{
       app.viewConversation("history");shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
       TextView button=(TextView)find(content(),"接续");assertNotNull(button);
-      assertEquals("reading history is not a resume", "接续",button.getText().toString());
-      assertFalse(button.isEnabled());assertNull(button.getCompoundDrawables()[0]);
+      assertEquals("接续",button.getText().toString());
+      assertTrue(button.isEnabled());assertNull(button.getCompoundDrawables()[0]);
+      EditText draft=(EditText)find(content(),"消息输入框");draft.setText("准备发送的草稿");
       for(int i=0;i<200 && !sent.toString("UTF-8").contains("thread/read");i++){Thread.sleep(5);shadowOf(android.os.Looper.getMainLooper()).idle();}
       org.json.JSONObject read=new org.json.JSONObject(sent.toString("UTF-8").trim());assertEquals("thread/read",read.optString("method"));
-      server.write((Json.obj("id",read.getLong("id"),"result",Json.obj("thread",Json.obj("id","history","status",Json.obj("type","idle"),"turns",new org.json.JSONArray())))+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));server.flush();
-      for(int i=0;i<200 && app.recoveryInProgress();i++){Thread.sleep(5);shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(10));}
-      shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));assertTrue(app.readOnly);assertTrue(button.isEnabled());
       button.performClick();shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
-      assertEquals("a real resume still shows progress","接续中",button.getText().toString());assertFalse(button.isEnabled());
+      assertEquals("接续中",button.getText().toString());assertFalse(button.isEnabled());
+      IconView send=org.robolectric.util.ReflectionHelpers.getField(activity,"send");
+      assertTrue(app.readOnly);assertTrue(app.resumingCurrentThread());assertFalse(send.isEnabled());
+      for(int i=0;i<200 && !sent.toString("UTF-8").contains("thread/resume");i++){Thread.sleep(5);shadowOf(android.os.Looper.getMainLooper()).idle();}
+      org.json.JSONObject resume=new org.json.JSONObject(sent.toString("UTF-8").split("\n")[1]);
+      assertEquals("thread/resume",resume.optString("method"));
+      assertEquals("history",Json.object(resume,"params").getString("threadId"));
+      org.json.JSONObject resumed=Json.obj("id","history","name","接续后的对话","status",Json.obj("type","idle"),"turns",new org.json.JSONArray());
+      org.json.JSONObject stale=Json.obj("id","history","name","较旧的历史标题","status",Json.obj("type","idle"),"turns",new org.json.JSONArray());
+      server.write((Json.obj("id",resume.getLong("id"),"result",Json.obj("thread",resumed))+"\n"
+          +Json.obj("id",read.getLong("id"),"result",Json.obj("thread",stale))+"\n"
+          +Json.obj("method","test/repliesDelivered")+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));server.flush();
+      for(int i=0;i<200 && !receivedLateRead.get();i++){Thread.sleep(5);shadowOf(android.os.Looper.getMainLooper()).idle();}
+      assertTrue(receivedLateRead.get());assertFalse(app.readOnly);assertFalse(app.recoveryInProgress());
+      assertEquals("接续后的对话",app.threadTitle);assertEquals("准备发送的草稿",app.draftText);
     }finally{rpc.close();server.close();field.set(app,null);}
   }
 

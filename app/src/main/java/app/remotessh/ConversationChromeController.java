@@ -57,6 +57,7 @@ final class ConversationChromeController {
     prompt.setVisibility(View.GONE);
     prompt.setContentDescription(UiText.get(R.string.ui_expand_composer));
     prompt.setOnClickListener(v->{setCompact(false);input.requestFocus();});
+    TapGesture.cancelDragClicks(prompt);
     composerHost.addView(prompt,new FrameLayout.LayoutParams(-1,-1));
     int inputIndex=composer.indexOfChild(input);
     composer.removeView(input);
