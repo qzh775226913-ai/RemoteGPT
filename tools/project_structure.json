@@ -82,6 +82,7 @@
       "ConversationHeaderOverlay",
       "ConversationGlass",
       "GlassBlur",
+      "GlassRenderNode",
       "ConversationBackdrop",
       "ComposerButtonGlass",
       "ConversationFooterMotion",

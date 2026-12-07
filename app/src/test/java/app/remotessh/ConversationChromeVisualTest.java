@@ -502,16 +502,18 @@ public class ConversationChromeVisualTest {
   }
 
   private static void drawGlass(ConversationGlass glass, Canvas canvas) {
-    glass.backdrop.prepareFrame();
+    glass.backdrop.prepareFrame(canvas.isHardwareAccelerated());
     glass.draw(canvas);
   }
 
-  @Test @Config(sdk=35) public void hardwareTargetUsesStableFullBitmapBackdrop() {
+  @Test @Config(sdk=35) public void hardwareCaptureFailureUsesStableFullBitmapBackdrop() {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{
       Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
-      boolean[] softwareCapture={false};View source=new View(activity){@Override protected void onDraw(Canvas canvas){
-        softwareCapture[0]=!canvas.isHardwareAccelerated();Paint ink=new Paint();
+      boolean[] softwareCapture={false};View source=new View(activity){
+        @Override protected void onDraw(Canvas canvas){
+        if(canvas.isHardwareAccelerated())throw new IllegalArgumentException("unsupported hardware capture");
+        softwareCapture[0]=true;Paint ink=new Paint();
         ink.setColor(Color.BLACK);canvas.drawRect(0,0,160,160,ink);
         ink.setColor(Color.WHITE);canvas.drawRect(160,0,320,160,ink);
       }};
@@ -523,7 +525,7 @@ public class ConversationChromeVisualTest {
       Bitmap image=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);
       Canvas hardwareTarget=new Canvas(image){@Override public boolean isHardwareAccelerated(){return true;}};
       drawGlass(glass,hardwareTarget);
-      assertTrue("hardware targets capture the backdrop into one software bitmap",softwareCapture[0]);
+      assertTrue("an unsuccessful hardware recording can fall back to software",softwareCapture[0]);
       int left=Color.red(image.getPixel(100,80)),edge=Color.red(image.getPixel(160,80)),right=Color.red(image.getPixel(220,80));
       assertTrue("the hardware target receives a genuinely blurred background",left<edge && edge<right);
       glass.backdrop.dispose();

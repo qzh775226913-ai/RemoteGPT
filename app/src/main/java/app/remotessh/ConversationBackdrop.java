@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.ScrollView;
@@ -23,10 +24,12 @@ final class ConversationBackdrop {
   private final ArrayList<ConversationGlass> surfaces = new ArrayList<>();
   private final float density;
   private final Runnable refresh;
+  private GlassRenderNode hardware;
   private Bitmap scratch, image;
   private Canvas capture;
   private int[] pixels, work;
   private int left, top, viewportWidth, viewportHeight, sampledWidth, contentWidth, contentHeight;
+  private int frameWidth, frameHeight;
   private int sampleStep = MIN_SAMPLE_STEP, sampleEdge;
   private float contentX, contentY;
   private View content;
@@ -54,7 +57,7 @@ final class ConversationBackdrop {
     for (ConversationGlass surface : surfaces) surface.invalidateFrame();
   }
 
-  void prepareFrame() {
+  void prepareFrame(boolean hardwareCanvas) {
     boolean visible = false;
     for (ConversationGlass surface : surfaces) {
       surface.trackGeometry();
@@ -71,10 +74,10 @@ final class ConversationBackdrop {
     int width = source.getWidth(), height = source.getHeight();
     boolean resized = width != viewportWidth || height != viewportHeight;
     boolean reflowed = contentWidth != content.getWidth() || contentHeight != content.getHeight();
-    boolean outside = image == null || -x < left + sampleEdge * sampleStep ||
+    boolean outside = frameWidth == 0 || -x < left + sampleEdge * sampleStep ||
         -y < top + sampleEdge * sampleStep ||
-        width - x > left + (image.getWidth() - sampleEdge) * sampleStep ||
-        height - y > top + (image.getHeight() - sampleEdge) * sampleStep;
+        width - x > left + (frameWidth - sampleEdge) * sampleStep ||
+        height - y > top + (frameHeight - sampleEdge) * sampleStep;
     if (x != contentX || y != contentY || resized) invalidateSurfaces();
     contentX = x; contentY = y;
     viewportWidth = width; viewportHeight = height;
@@ -82,12 +85,12 @@ final class ConversationBackdrop {
     if (!outside && !dirty && !reflowed && width == sampledWidth) return;
     long now = SystemClock.uptimeMillis();
     if (now < retryAt) return;
-    long nextCapture = image == null ? 0 : capturedAt + (outside ? COVERAGE_REFRESH_MS : CONTENT_REFRESH_MS);
+    long nextCapture = frameWidth == 0 ? 0 : capturedAt + (outside ? COVERAGE_REFRESH_MS : CONTENT_REFRESH_MS);
     if (now < nextCapture) {
       schedule(nextCapture);
       return;
     }
-    if (capture(nextContent, x, y, width, height)) {
+    if (capture(nextContent, x, y, width, height, hardwareCanvas)) {
       dirty = false;
       sampledWidth = width;
       contentWidth = content.getWidth();
@@ -117,7 +120,7 @@ final class ConversationBackdrop {
     return (content == source ? 0 : content.getY() - content.getScrollY()) - source.getScrollY();
   }
 
-  private boolean capture(View view, float x, float y, int width, int height) {
+  private boolean capture(View view, float x, float y, int width, int height, boolean hardwareCanvas) {
     int step = Math.max(sampleStep, (int) Math.ceil(Math.sqrt((double) width * height / MAX_FRAME_PIXELS)));
     int radius, sampleLeft, sampleTop, columns, rows;
     while (true) {
@@ -131,36 +134,63 @@ final class ConversationBackdrop {
       if ((long) columns * rows <= MAX_FRAME_PIXELS) break;
       step++;
     }
+    int sampleX = sampleLeft * step, sampleY = sampleTop * step;
+    capturing = true;
+    try {
+      if (!record(view, columns, rows, step, sampleX, sampleY, radius, hardwareCanvas)) return false;
+    } finally {
+      capturing = false;
+    }
+    sampleStep = step;
+    sampleEdge = radius + 1;
+    left = sampleX;
+    top = sampleY;
+    frameWidth = columns;
+    frameHeight = rows;
+    return true;
+  }
+
+  private boolean record(View view, int columns, int rows, int step, int x, int y, int radius, boolean hardwareCanvas) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hardwareCanvas) {
+      if (hardware == null) hardware = new GlassRenderNode("Conversation backdrop");
+      if (hardware.record(columns, rows, radius, canvas -> drawSource(canvas, view, step, x, y))) {
+        image = null;
+        releaseScratch();
+        return true;
+      }
+      if (hardware.hasFrame()) return false;
+    }
     if (scratch == null || columns != scratch.getWidth() || rows != scratch.getHeight()) {
       if (scratch != null) scratch.recycle();
       scratch = Bitmap.createBitmap(columns, rows, Bitmap.Config.ARGB_8888);
       capture = new Canvas(scratch);
       pixels = new int[columns * rows]; work = new int[pixels.length];
     }
-    int saved = capture.save();
-    capturing = true;
     try {
-      capture.drawColor(Color.BLACK);
-      capture.scale(1f / step, 1f / step);
-      capture.translate(-sampleLeft * step, -sampleTop * step);
-      capture.clipRect(0, 0, view.getWidth(), view.getHeight());
-      view.draw(capture);
+      drawSource(capture, view, step, x, y);
     } catch (IllegalArgumentException | IllegalStateException unsupported) {
       return false;
-    } finally {
-      capture.restoreToCount(saved);
-      capturing = false;
     }
     scratch.getPixels(pixels, 0, columns, 0, 0, columns, rows);
     GlassBlur.apply(pixels, work, columns, rows, radius);
     Bitmap frame = Bitmap.createBitmap(pixels, columns, rows, Bitmap.Config.ARGB_8888);
     frame.setDensity(Bitmap.DENSITY_NONE);
     image = frame;
-    sampleStep = step;
-    sampleEdge = radius + 1;
-    left = sampleLeft * step;
-    top = sampleTop * step;
+    if (hardware != null) hardware.clear();
     return true;
+  }
+
+  private static void drawSource(Canvas canvas, View view, int step, int x, int y) {
+    int saved = canvas.save();
+    try {
+      canvas.drawColor(Color.BLACK);
+      canvas.scale(1f / step, 1f / step);
+      canvas.translate(-x, -y);
+      canvas.clipRect(0, 0, view.getWidth(), view.getHeight());
+      view.draw(canvas);
+    } finally {
+      canvas.restoreToCount(saved);
+    }
   }
 
   private int captureMargin(int dp, int step, int radius) {
@@ -170,13 +200,15 @@ final class ConversationBackdrop {
   private static int roundedSize(int size) { return (size + 15) / 16 * 16; }
 
   boolean draw(Canvas canvas, Paint paint) {
-    if (image == null) return false;
+    boolean gpu = hardware != null && hardware.hasFrame() && canvas.isHardwareAccelerated();
+    if (!gpu && image == null) return false;
     int saved = canvas.save();
     canvas.clipRect(0, 0, viewportWidth, viewportHeight);
     canvas.translate(contentX + left, contentY + top);
     canvas.scale(sampleStep, sampleStep);
-    canvas.clipRect(sampleEdge, sampleEdge, image.getWidth() - sampleEdge, image.getHeight() - sampleEdge);
-    canvas.drawBitmap(image, 0, 0, paint);
+    canvas.clipRect(sampleEdge, sampleEdge, frameWidth - sampleEdge, frameHeight - sampleEdge);
+    if (gpu) hardware.draw(canvas);
+    else canvas.drawBitmap(image, 0, 0, paint);
     canvas.restoreToCount(saved);
     return true;
   }
@@ -196,20 +228,31 @@ final class ConversationBackdrop {
 
   void clear() {
     image = null;
+    if (hardware != null) hardware.clear();
+    frameWidth = 0;
+    frameHeight = 0;
     sampleStep = MIN_SAMPLE_STEP;
     dirty = true;
     capturedAt = 0;
     retryAt = 0;
     cancelRefresh();
-    invalidateSurfaces();
+    for (ConversationGlass surface : surfaces) surface.clearFrame();
   }
 
   void dispose() {
-    cancelRefresh();
+    clear();
+    hardware = null;
     surfaces.clear();
-    image = null; capture = null; content = null;
+    content = null;
+    releaseScratch();
+  }
+
+  private void releaseScratch() {
     if (scratch != null) scratch.recycle();
-    scratch = null; pixels = null; work = null;
+    scratch = null;
+    capture = null;
+    pixels = null;
+    work = null;
   }
 
   static void toRoot(View view, Matrix result) {

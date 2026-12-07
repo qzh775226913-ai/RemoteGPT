@@ -38,7 +38,11 @@ final class ConversationHeaderOverlay implements View.OnLayoutChangeListener {
       scroll.getViewTreeObserver().addOnPreDrawListener(glassFrame);
     }
   }
-  private boolean prepareBackdrop(){scroll.computeScroll();backdrop.prepareFrame();return true;}
+  private boolean prepareBackdrop(){
+    scroll.computeScroll();
+    backdrop.prepareFrame(scroll.isHardwareAccelerated());
+    return true;
+  }
   ConversationGlass glassSurface(View view){return glassSurface(view,0,null);}
   ConversationGlass glassSurface(View view,float radius,Drawable fallback){
     return new ConversationGlass(view,backdrop,radius,fallback);

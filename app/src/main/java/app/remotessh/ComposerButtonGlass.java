@@ -6,8 +6,13 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
+import android.os.Build;
 import android.view.View;
 
 /** Blurs the composited input text and its glass backdrop behind the expand button. */
@@ -20,6 +25,8 @@ final class ComposerButtonGlass extends View {
   private final Rect sample = new Rect();
   private final RectF area = new RectF();
   private final Matrix local = new Matrix(), fromRoot = new Matrix();
+  private GlassRenderNode hardware;
+  private Paint fade;
   private Bitmap image;
   private Canvas capture;
   private int[] pixels, work, coverage;
@@ -37,14 +44,15 @@ final class ComposerButtonGlass extends View {
   @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
     area.set(0, 0, w, h);
     release();
+    int width = (w + SAMPLE_STEP - 1) / SAMPLE_STEP;
+    int height = (h + SAMPLE_STEP - 1) / SAMPLE_STEP;
+    int margin = blurRadius + 1;
+    sample.set(margin, margin, margin + width, margin + height);
   }
 
   private void allocate() {
-    int width = (getWidth() + SAMPLE_STEP - 1) / SAMPLE_STEP;
-    int height = (getHeight() + SAMPLE_STEP - 1) / SAMPLE_STEP;
-    int margin = blurRadius + 1;
-    sample.set(margin, margin, margin + width, margin + height);
-    image = Bitmap.createBitmap(width + 2 * margin, height + 2 * margin, Bitmap.Config.ARGB_8888);
+    int width = sample.width(), height = sample.height();
+    image = Bitmap.createBitmap(imageWidth(), imageHeight(), Bitmap.Config.ARGB_8888);
     capture = new Canvas(image);
     pixels = new int[image.getWidth() * image.getHeight()];
     work = new int[pixels.length];
@@ -55,8 +63,7 @@ final class ComposerButtonGlass extends View {
       for (int x = 0; x < width; x++) {
         float dx = (x + .5f) * getWidth() / width - centerX;
         float dy = (y + .5f) * getHeight() / height - centerY;
-        float t = Math.max(0, Math.min(1, (1 - (dx * dx + dy * dy) / (radius * radius)) / .9f));
-        coverage[y * width + x] = Math.round(255 * t * t * (3 - 2 * t));
+        coverage[y * width + x] = fadeAlpha((dx * dx + dy * dy) / (radius * radius));
       }
     }
   }
@@ -65,44 +72,92 @@ final class ComposerButtonGlass extends View {
     if (area.isEmpty()) return;
     ConversationBackdrop.toRoot(this, local);
     if (!local.invert(fromRoot)) return;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated() && drawHardware(canvas)) return;
     if (image == null) allocate();
-    int captureSave = capture.save();
-    capture.drawColor(Color.BLACK);
-    capture.translate(sample.left, sample.top);
-    capture.scale(sample.width() / area.width(), sample.height() / area.height());
-    int save = capture.save();
-    ConversationBackdrop.toRoot(host, local);
-    capture.concat(fromRoot);
-    capture.concat(local);
-    backdrop.draw(capture);
-    capture.restoreToCount(save);
-    save = capture.save();
-    ConversationBackdrop.toRoot(input, local);
-    capture.concat(fromRoot);
-    capture.concat(local);
-    capture.clipRect(0, 0, input.getWidth(), input.getHeight());
-    capture.translate(-input.getScrollX(), -input.getScrollY());
-    try { input.draw(capture); }
-    catch (IllegalArgumentException | IllegalStateException unsupported) { /* Keep the blurred backdrop. */ }
-    finally { capture.restoreToCount(save); }
-    capture.restoreToCount(captureSave);
+    drawContents(capture);
 
     int width = image.getWidth(), height = image.getHeight();
     image.getPixels(pixels, 0, width, 0, 0, width, height);
     GlassBlur.apply(pixels, work, width, height, blurRadius);
     for (int y = 0; y < sample.height(); y++) {
       int row = (y + sample.top) * width + sample.left;
-      int fade = y * sample.width();
+      int mask = y * sample.width();
       for (int x = 0; x < sample.width(); x++) {
         int index = row + x;
-        pixels[index] = (pixels[index] & 0x00ffffff) | (coverage[fade + x] << 24);
+        pixels[index] = (pixels[index] & 0x00ffffff) | (coverage[mask + x] << 24);
       }
     }
     Bitmap frame = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
     canvas.drawBitmap(frame, sample, area, paint);
   }
 
+  private int imageWidth() { return sample.width() + 2 * sample.left; }
+  private int imageHeight() { return sample.height() + 2 * sample.top; }
+
+  private void drawContents(Canvas canvas) {
+    int captureSave = canvas.save();
+    try {
+      canvas.drawColor(Color.BLACK);
+      canvas.translate(sample.left, sample.top);
+      canvas.scale(sample.width() / area.width(), sample.height() / area.height());
+      int save = canvas.save();
+      ConversationBackdrop.toRoot(host, local);
+      canvas.concat(fromRoot);
+      canvas.concat(local);
+      backdrop.draw(canvas);
+      canvas.restoreToCount(save);
+      ConversationBackdrop.toRoot(input, local);
+      canvas.concat(fromRoot);
+      canvas.concat(local);
+      canvas.clipRect(0, 0, input.getWidth(), input.getHeight());
+      canvas.translate(-input.getScrollX(), -input.getScrollY());
+      try { input.draw(canvas); }
+      catch (IllegalArgumentException | IllegalStateException unsupported) { /* Keep the blurred backdrop. */ }
+    } finally {
+      canvas.restoreToCount(captureSave);
+    }
+  }
+
+  private boolean drawHardware(Canvas canvas) {
+    if (hardware == null) hardware = new GlassRenderNode("Composer button glass");
+    if (!hardware.record(imageWidth(), imageHeight(), blurRadius, this::drawContents)) return false;
+    if (fade == null) {
+      int[] colors = new int[9];
+      for (int i = 0; i < colors.length; i++) {
+        float distance = i / (float) (colors.length - 1);
+        colors[i] = fadeAlpha(distance * distance) << 24;
+      }
+      fade = new Paint(Paint.ANTI_ALIAS_FLAG);
+      float radius = Math.min(area.width(), area.height()) / 2f;
+      fade.setShader(new RadialGradient(area.centerX(), area.centerY(), radius, colors, null, Shader.TileMode.CLAMP));
+      fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+    }
+    int layer = canvas.saveLayer(area, null);
+    int mapped = canvas.save();
+    canvas.clipRect(area);
+    canvas.scale(area.width() / sample.width(), area.height() / sample.height());
+    canvas.translate(-sample.left, -sample.top);
+    hardware.draw(canvas);
+    canvas.restoreToCount(mapped);
+    canvas.drawRect(area, fade);
+    canvas.restoreToCount(layer);
+    return true;
+  }
+
+  private static int fadeAlpha(float distanceSquared) {
+    float t = Math.max(0, Math.min(1, (1 - distanceSquared) / .9f));
+    return Math.round(255 * t * t * (3 - 2 * t));
+  }
+
+  void clearFrame() {
+    if (hardware != null) hardware.clear();
+    invalidate();
+  }
+
   void release() {
+    if (hardware != null) hardware.clear();
+    hardware = null;
+    fade = null;
     capture = null;
     if (image != null) image.recycle();
     image = null;

@@ -24,7 +24,7 @@ final class ConversationGlass extends Drawable {
   private final RectF area = new RectF();
   private final Matrix sourceToOwner = new Matrix();
   private final Matrix sourceToRoot = new Matrix(), rootToOwner = new Matrix(), next = new Matrix();
-  private View buttonGlass;
+  private ComposerButtonGlass buttonGlass;
   private int alpha = 255;
 
   ConversationGlass(View owner, ConversationBackdrop backdrop, float cornerDp, Drawable fallback) {
@@ -51,7 +51,13 @@ final class ConversationGlass extends Drawable {
     if (buttonGlass != null) buttonGlass.invalidate();
   }
 
-  void bindButtonGlass(View view) { buttonGlass = view; }
+  void bindButtonGlass(ComposerButtonGlass view) { buttonGlass = view; }
+
+  void clearFrame() {
+    invalidateSelf();
+    if (buttonGlass != null) buttonGlass.clearFrame();
+  }
+
   void invalidateFrame() {
     if (!isOnScreen()) return;
     invalidateSelf();
