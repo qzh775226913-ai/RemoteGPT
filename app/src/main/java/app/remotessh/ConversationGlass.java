@@ -94,12 +94,13 @@ final class ConversationGlass extends Drawable {
     boolean rendered = backdrop.draw(canvas, paint);
     canvas.restoreToCount(mapped);
     if (!rendered && fallback != null) fallback.draw(canvas);
-    paint.setColor(0x7720242a);
+    paint.setColor(0xaa1c1c1c);
     canvas.drawRect(area, paint);
     paint.setStyle(Paint.Style.STROKE);
-    paint.setStrokeWidth(Math.max(1, density));
-    paint.setColor(0x70ffffff);
-    float inset = paint.getStrokeWidth() / 2, radius = radius(getBounds());
+    paint.setStrokeWidth(Math.max(1, .75f * density));
+    paint.setColor(0x38ffffff);
+    float inset = paint.getStrokeWidth() / 2;
+    float radius = Math.max(0, radius(getBounds()) - inset);
     canvas.drawRoundRect(area.left + inset, area.top + inset, area.right - inset,
         area.bottom - inset, radius, radius, paint);
     paint.setStyle(Paint.Style.FILL);

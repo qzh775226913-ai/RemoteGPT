@@ -120,11 +120,15 @@ public class ContextMenuPanelTest {
     assertTrue(opacity > 0 && opacity < 255);
     bitmap.eraseColor(dark ? Color.WHITE : Color.BLACK);
     glass.draw(canvas);
-    double foreground = Color.luminance(dark ? 0xffececec : 0xff171717);
-    for (int y : new int[] {24, 120, 215}) {
-      double background = Color.luminance(bitmap.getPixel(160, y));
-      assertTrue((Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05) >= 4.5);
+    int center = bitmap.getPixel(160, 120);
+    assertEquals(Color.red(center), Color.green(center));
+    assertEquals(Color.red(center), Color.blue(center));
+    for (int y : new int[] {24, 215}) {
+      assertEquals("the tint stays even across the menu", center, bitmap.getPixel(160, y));
     }
+    double foreground = Color.luminance(dark ? 0xffececec : 0xff171717);
+    double background = Color.luminance(center);
+    assertTrue((Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05) >= 4.5);
   }
 
   private static void saveMenuPreview(AlertDialog menu, boolean dark) throws Exception {

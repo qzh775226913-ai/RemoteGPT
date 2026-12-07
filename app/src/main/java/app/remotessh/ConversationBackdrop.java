@@ -12,18 +12,21 @@ import java.util.ArrayList;
 
 /** One content-aligned blur for the visible timeline, independent of overlay sizes. */
 final class ConversationBackdrop {
-  private static final int SAMPLE = 6;
-  private static final int BLUR = 2;
-  private static final int EDGE = BLUR + 1;
+  private static final int MIN_SAMPLE_STEP = 2;
+  private static final int MAX_FRAME_PIXELS = 512 * 1024;
+  private static final int BLUR_RADIUS_DP = 12;
+  private static final int HORIZONTAL_MARGIN_DP = 20;
+  private static final int VERTICAL_MARGIN_DP = 96;
   private static final long REFRESH_MS = 80;
   final View source;
   private final ArrayList<ConversationGlass> surfaces = new ArrayList<>();
-  private final int margin;
+  private final float density;
   private final Runnable refresh;
   private Bitmap scratch, image;
   private Canvas capture;
   private int[] pixels, work;
   private int left, top, viewportWidth, viewportHeight, sampledWidth, contentWidth, contentHeight;
+  private int sampleStep = MIN_SAMPLE_STEP, sampleEdge;
   private float contentX, contentY;
   private View content;
   private long refreshAt, retryAt;
@@ -32,7 +35,7 @@ final class ConversationBackdrop {
   ConversationBackdrop(View source) {
     this.source = source;
     refresh = source::invalidate;
-    margin = Math.max(EDGE, (int) Math.ceil(96 * source.getResources().getDisplayMetrics().density / SAMPLE));
+    density = source.getResources().getDisplayMetrics().density;
   }
 
   void add(ConversationGlass surface) { surfaces.add(surface); }
@@ -65,9 +68,10 @@ final class ConversationBackdrop {
     int width = source.getWidth(), height = source.getHeight();
     boolean resized = width != viewportWidth || height != viewportHeight;
     boolean reflowed = contentWidth != content.getWidth() || contentHeight != content.getHeight();
-    boolean outside = image == null || -x < left + EDGE * SAMPLE || -y < top + EDGE * SAMPLE ||
-        width - x > left + (image.getWidth() - EDGE) * SAMPLE ||
-        height - y > top + (image.getHeight() - EDGE) * SAMPLE;
+    boolean outside = image == null || -x < left + sampleEdge * sampleStep ||
+        -y < top + sampleEdge * sampleStep ||
+        width - x > left + (image.getWidth() - sampleEdge) * sampleStep ||
+        height - y > top + (image.getHeight() - sampleEdge) * sampleStep;
     if (x != contentX || y != contentY || resized) invalidateSurfaces();
     contentX = x; contentY = y;
     viewportWidth = width; viewportHeight = height;
@@ -104,10 +108,19 @@ final class ConversationBackdrop {
   }
 
   private boolean capture(View view, float x, float y, int width, int height) {
-    int sampleLeft = (int) Math.floor(-x / SAMPLE) - margin;
-    int sampleTop = (int) Math.floor(-y / SAMPLE) - margin;
-    int columns = roundedSize((int) Math.ceil((width - x) / SAMPLE) - sampleLeft + margin);
-    int rows = roundedSize((int) Math.ceil((height - y) / SAMPLE) - sampleTop + margin);
+    int step = Math.max(sampleStep, (int) Math.ceil(Math.sqrt((double) width * height / MAX_FRAME_PIXELS)));
+    int radius, sampleLeft, sampleTop, columns, rows;
+    while (true) {
+      radius = GlassBlur.radius(BLUR_RADIUS_DP * density, step);
+      int horizontalMargin = captureMargin(HORIZONTAL_MARGIN_DP, step, radius);
+      int verticalMargin = captureMargin(VERTICAL_MARGIN_DP, step, radius);
+      sampleLeft = (int) Math.floor(-x / step) - horizontalMargin;
+      sampleTop = (int) Math.floor(-y / step) - verticalMargin;
+      columns = roundedSize((int) Math.ceil((width - x) / step) - sampleLeft + horizontalMargin);
+      rows = roundedSize((int) Math.ceil((height - y) / step) - sampleTop + verticalMargin);
+      if ((long) columns * rows <= MAX_FRAME_PIXELS) break;
+      step++;
+    }
     if (scratch == null || columns != scratch.getWidth() || rows != scratch.getHeight()) {
       if (scratch != null) scratch.recycle();
       scratch = Bitmap.createBitmap(columns, rows, Bitmap.Config.ARGB_8888);
@@ -118,8 +131,8 @@ final class ConversationBackdrop {
     capturing = true;
     try {
       capture.drawColor(Color.BLACK);
-      capture.scale(1f / SAMPLE, 1f / SAMPLE);
-      capture.translate(-sampleLeft * SAMPLE, -sampleTop * SAMPLE);
+      capture.scale(1f / step, 1f / step);
+      capture.translate(-sampleLeft * step, -sampleTop * step);
       capture.clipRect(0, 0, view.getWidth(), view.getHeight());
       view.draw(capture);
     } catch (IllegalArgumentException | IllegalStateException unsupported) {
@@ -129,12 +142,19 @@ final class ConversationBackdrop {
       capturing = false;
     }
     scratch.getPixels(pixels, 0, columns, 0, 0, columns, rows);
-    boxBlur(pixels, work, columns, rows, BLUR);
+    GlassBlur.apply(pixels, work, columns, rows, radius);
     Bitmap frame = Bitmap.createBitmap(pixels, columns, rows, Bitmap.Config.ARGB_8888);
     frame.setDensity(Bitmap.DENSITY_NONE);
     image = frame;
-    left = sampleLeft * SAMPLE; top = sampleTop * SAMPLE;
+    sampleStep = step;
+    sampleEdge = radius + 1;
+    left = sampleLeft * step;
+    top = sampleTop * step;
     return true;
+  }
+
+  private int captureMargin(int dp, int step, int radius) {
+    return Math.max(radius + 2, (int) Math.ceil(dp * density / step));
   }
 
   private static int roundedSize(int size) { return (size + 15) / 16 * 16; }
@@ -144,8 +164,8 @@ final class ConversationBackdrop {
     int saved = canvas.save();
     canvas.clipRect(0, 0, viewportWidth, viewportHeight);
     canvas.translate(contentX + left, contentY + top);
-    canvas.scale(SAMPLE, SAMPLE);
-    canvas.clipRect(EDGE, EDGE, image.getWidth() - EDGE, image.getHeight() - EDGE);
+    canvas.scale(sampleStep, sampleStep);
+    canvas.clipRect(sampleEdge, sampleEdge, image.getWidth() - sampleEdge, image.getHeight() - sampleEdge);
     canvas.drawBitmap(image, 0, 0, paint);
     canvas.restoreToCount(saved);
     return true;
@@ -158,6 +178,7 @@ final class ConversationBackdrop {
 
   void clear() {
     image = null;
+    sampleStep = MIN_SAMPLE_STEP;
     dirty = true;
     refreshAt = 0; retryAt = 0;
     source.removeCallbacks(refresh);
@@ -182,27 +203,4 @@ final class ConversationBackdrop {
     }
   }
 
-  static void boxBlur(int[] pixels, int[] work, int width, int height, int radius) {
-    blurPass(pixels, work, width, height, radius, true);
-    blurPass(work, pixels, width, height, radius, false);
-  }
-
-  private static void blurPass(int[] input, int[] output, int width, int height, int radius, boolean horizontal) {
-    int length = horizontal ? width : height, lines = horizontal ? height : width;
-    int stride = horizontal ? 1 : width, count = radius * 2 + 1;
-    for (int line = 0; line < lines; line++) {
-      int start = horizontal ? line * width : line, a = 0, r = 0, g = 0, b = 0;
-      for (int offset = -radius; offset <= radius; offset++) {
-        int color = input[start + Math.max(0, Math.min(length - 1, offset)) * stride];
-        a += Color.alpha(color); r += Color.red(color); g += Color.green(color); b += Color.blue(color);
-      }
-      for (int point = 0; point < length; point++) {
-        output[start + point * stride] = Color.argb(a / count, r / count, g / count, b / count);
-        int old = input[start + Math.max(0, point - radius) * stride];
-        int next = input[start + Math.min(length - 1, point + radius + 1) * stride];
-        a += Color.alpha(next) - Color.alpha(old); r += Color.red(next) - Color.red(old);
-        g += Color.green(next) - Color.green(old); b += Color.blue(next) - Color.blue(old);
-      }
-    }
-  }
 }

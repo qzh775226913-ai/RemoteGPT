@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -31,23 +32,42 @@ import org.robolectric.annotation.GraphicsMode;
 @Config(sdk=35,qualifiers="en-w320dp-h720dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ConversationChromeVisualTest {
-  @Test public void fastBlurMatchesClampedBoxReference() {
-    java.util.Random random=new java.util.Random(17);
-    for(int width:new int[]{1,3,8})for(int height:new int[]{1,2,7}){
-      int[] pixels=new int[width*height];for(int i=0;i<pixels.length;i++)pixels[i]=random.nextInt();
-      int[] expected=pixels.clone(),scratch=new int[pixels.length];
-      referencePass(expected,scratch,width,height,true);referencePass(scratch,expected,width,height,false);
-      ConversationBackdrop.boxBlur(pixels,new int[pixels.length],width,height,2);assertArrayEquals(expected,pixels);
+  @Test public void fastBlurMatchesWeightedReference() {
+    java.util.Random random = new java.util.Random(17);
+    for (int width : new int[] {1, 3, 8}) {
+      for (int height : new int[] {1, 2, 7}) {
+        for (int radius : new int[] {1, 3, 8, 15}) {
+          int[] pixels = new int[width * height];
+          for (int i = 0; i < pixels.length; i++) pixels[i] = random.nextInt();
+          int[] expected = pixels.clone(), scratch = new int[pixels.length];
+          referencePass(expected, scratch, width, height, radius, true);
+          referencePass(scratch, expected, width, height, radius, false);
+          GlassBlur.apply(pixels, scratch, width, height, radius);
+          assertArrayEquals(expected, pixels);
+        }
+      }
     }
   }
-  private static void referencePass(int[] input,int[] output,int width,int height,boolean horizontal){
-    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-      int a=0,r=0,g=0,b=0;for(int k=-2;k<=2;k++){
-        int px=horizontal?Math.max(0,Math.min(width-1,x+k)):x;
-        int py=horizontal?y:Math.max(0,Math.min(height-1,y+k));int c=input[py*width+px];
-        a+=Color.alpha(c);r+=Color.red(c);g+=Color.green(c);b+=Color.blue(c);
+
+  private static void referencePass(int[] input, int[] output, int width, int height, int radius,
+      boolean horizontal) {
+    int weight = (radius + 1) * (radius + 1);
+    for (int y = 0; y < height; y++) {
+      for (int x = 0; x < width; x++) {
+        int alpha = 0, red = 0, green = 0, blue = 0;
+        for (int offset = -radius; offset <= radius; offset++) {
+          int px = horizontal ? Math.max(0, Math.min(width - 1, x + offset)) : x;
+          int py = horizontal ? y : Math.max(0, Math.min(height - 1, y + offset));
+          int color = input[py * width + px];
+          int portion = radius + 1 - Math.abs(offset);
+          alpha += Color.alpha(color) * portion;
+          red += Color.red(color) * portion;
+          green += Color.green(color) * portion;
+          blue += Color.blue(color) * portion;
+        }
+        output[y * width + x] = Color.argb((alpha + weight / 2) / weight, (red + weight / 2) / weight,
+            (green + weight / 2) / weight, (blue + weight / 2) / weight);
       }
-      output[y*width+x]=Color.argb(a/5,r/5,g/5,b/5);
     }
   }
 
@@ -116,6 +136,46 @@ public class ConversationChromeVisualTest {
       glass.setAlpha(0);result.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(result));
       assertEquals(0,Color.alpha(result.getPixel(160,80)));glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
+  }
+
+  @Test @Config(sdk = {26, 35}) public void timelineBackdropUsesFineSamplesAndNeutralGlass() {
+    try (var owner = Robolectric.buildActivity(Activity.class).setup()) {
+      Activity activity = owner.get();
+      float[] capture = new float[9];
+      int[] sampledPixels = {0};
+      View timeline = new View(activity) {
+        @Override protected void onDraw(Canvas canvas) {
+          canvas.getMatrix().getValues(capture);
+          sampledPixels[0] = canvas.getWidth() * canvas.getHeight();
+          Paint ink = new Paint();
+          ink.setColor(Color.WHITE);
+          canvas.drawRect(160, 0, 320, 180, ink);
+        }
+      };
+      View host = new View(activity);
+      attachLayers(activity, timeline, host);
+      timeline.layout(0, 0, 320, 180);
+      host.layout(0, 0, 320, 180);
+      ConversationBackdrop backdrop = new ConversationBackdrop(timeline);
+      ConversationGlass glass = new ConversationGlass(host, backdrop, 26, null);
+      glass.setBounds(0, 0, 320, 180);
+      try {
+        Bitmap result = renderGlass(glass, 320, 180);
+        assertEquals("the normal pane uses one sample per two pixels", .5f, capture[Matrix.MSCALE_X], .001f);
+        int shoulder = Color.red(result.getPixel(151, 90)) - Color.red(result.getPixel(145, 90));
+        int center = Color.red(result.getPixel(163, 90)) - Color.red(result.getPixel(157, 90));
+        assertTrue("the blur eases smoothly into the edge", shoulder > 0 && center > shoulder);
+        for (int x : new int[] {110, 160, 210}) {
+          int pixel = result.getPixel(x, 90);
+          assertEquals(Color.red(pixel), Color.green(pixel));
+          assertEquals(Color.red(pixel), Color.blue(pixel));
+        }
+        timeline.layout(0, 0, 1440, 3360);
+        renderGlass(glass, 320, 180);
+        assertTrue("a large timeline stays within the sample budget", sampledPixels[0] <= 512 * 1024);
+        assertTrue("large captures pick a wider sample step", capture[Matrix.MSCALE_X] < .5f);
+      } finally { backdrop.dispose(); }
+    }
   }
 
   @Test @Config(sdk={26,35}) public void editingGlassRefreshesCompleteHorizontalBackdropImmediately() {
@@ -213,7 +273,11 @@ public class ConversationChromeVisualTest {
       View source=new View(activity);source.setBackgroundColor(Color.BLACK);root.addView(source,new android.widget.FrameLayout.LayoutParams(320,160));
       android.widget.FrameLayout host=new android.widget.FrameLayout(activity);root.addView(host,new android.widget.FrameLayout.LayoutParams(320,160));
       ConversationGlass glass=new ConversationGlass(host,new ConversationBackdrop(source),26,ComposerSurface.create(activity,0xff303030));host.setBackground(glass);
-      View input=new View(activity){@Override protected void onDraw(Canvas canvas){Paint ink=new Paint();ink.setColor(Color.WHITE);canvas.drawRect(160,0,320,160,ink);}};
+      float[] capture = new float[9];
+      View input=new View(activity){@Override protected void onDraw(Canvas canvas){
+        canvas.getMatrix().getValues(capture);
+        Paint ink=new Paint();ink.setColor(Color.WHITE);canvas.drawRect(160,0,320,160,ink);
+      }};
       host.addView(input,new android.widget.FrameLayout.LayoutParams(320,160));
       ComposerButtonGlass button=new ComposerButtonGlass(activity,host,input,glass);
       host.addView(button,new android.widget.FrameLayout.LayoutParams(120,80));activity.setContentView(root);
@@ -221,6 +285,7 @@ public class ConversationChromeVisualTest {
       root.layout(0,0,320,160);button.layout(100,40,220,120);glass.setBounds(0,0,320,160);
       drawGlass(glass,new Canvas(Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888)));
       Bitmap result=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888);button.draw(new Canvas(result));
+      assertEquals("the button samples the text at half resolution", .5f, capture[Matrix.MSCALE_X], .001f);
       int left=Color.red(result.getPixel(30,40)),edge=Color.red(result.getPixel(60,40)),right=Color.red(result.getPixel(90,40));
       assertTrue("the button blurs the actual input pixels",left<edge && edge<right);
       int centerAlpha=Color.alpha(result.getPixel(60,40)),nearAlpha=Color.alpha(result.getPixel(78,40));
@@ -491,7 +556,7 @@ public class ConversationChromeVisualTest {
 
   @Test public void glassBlurAveragesBothSidesOfAnEdge() {
     int[] pixels={Color.BLACK,Color.BLACK,Color.BLACK,Color.WHITE,Color.WHITE,Color.WHITE};
-    ConversationBackdrop.boxBlur(pixels,new int[pixels.length],6,1,2);
+    GlassBlur.apply(pixels,new int[pixels.length],6,1,2);
     assertTrue(Color.red(pixels[2])>0);assertTrue(Color.red(pixels[2])<Color.red(pixels[3]));
     assertTrue(Color.red(pixels[3])<255);
   }
