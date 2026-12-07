@@ -26,7 +26,6 @@ final class ConversationGlass extends Drawable {
   private final Matrix sourceToRoot = new Matrix(), rootToOwner = new Matrix(), next = new Matrix();
   private View buttonGlass;
   private int alpha = 255;
-  private boolean editing;
 
   ConversationGlass(View owner, ConversationBackdrop backdrop, float cornerDp, Drawable fallback) {
     this.owner = owner; this.backdrop = backdrop; this.fallback = fallback;
@@ -60,11 +59,8 @@ final class ConversationGlass extends Drawable {
   }
 
   boolean isOnScreen() {
-    return isVisible() && alpha != 0 && owner.isShown();
+    return isVisible() && alpha != 0 && owner.getAlpha() > 0 && owner.isShown();
   }
-
-  void setEditing(boolean value) { editing = value; }
-  boolean isEditing() { return editing && isOnScreen(); }
 
   void trackGeometry() {
     if (!isOnScreen()) return;

@@ -14,7 +14,7 @@ final class ContextMenuPanel {
   }
 
   void show() {
-    DialogUi.menu(activity).setTitle(UiText.get(R.string.ui_conversation))
+    new AlertDialog.Builder(activity).setTitle(UiText.get(R.string.ui_conversation))
         .setItems(new String[] {UiText.get(R.string.ui_context_information),
             UiText.get(R.string.ui_compact_context), UiText.get(R.string.ui_new_conversation),
             UiText.get(R.string.ui_last_error)}, (d, which) -> {

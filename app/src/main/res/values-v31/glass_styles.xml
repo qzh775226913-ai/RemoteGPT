@@ -1,0 +1,14 @@
+<resources>
+    <style name="RemoteDialog" parent="BaseRemoteDialog">
+        <item name="android:windowBackgroundBlurRadius">@dimen/remote_glass_blur_radius</item>
+    </style>
+    <style name="RemoteDialogDark" parent="BaseRemoteDialogDark">
+        <item name="android:windowBackgroundBlurRadius">@dimen/remote_glass_blur_radius</item>
+    </style>
+    <style name="RemoteSheet" parent="BaseRemoteSheet">
+        <item name="android:windowBackgroundBlurRadius">@dimen/remote_glass_blur_radius</item>
+    </style>
+    <style name="RemoteSheetDark" parent="BaseRemoteSheetDark">
+        <item name="android:windowBackgroundBlurRadius">@dimen/remote_glass_blur_radius</item>
+    </style>
+</resources>

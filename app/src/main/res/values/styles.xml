@@ -1,10 +1,9 @@
 <resources>
-    <attr name="remoteMenuTheme" format="reference" />
+    <dimen name="remote_glass_blur_radius">14dp</dimen>
     <style name="BaseAppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#171717</item>
         <item name="android:alertDialogTheme">@style/RemoteDialog</item>
-        <item name="remoteMenuTheme">@style/RemoteMenu</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:statusBarColor">#FFFFFF</item>
@@ -16,39 +15,44 @@
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#ECECEC</item>
         <item name="android:alertDialogTheme">@style/RemoteDialogDark</item>
-        <item name="remoteMenuTheme">@style/RemoteMenuDark</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">#212121</item>
         <item name="android:navigationBarColor">#212121</item>
         <item name="android:windowBackground">#212121</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
-    <style name="RemoteDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+    <style name="BaseRemoteDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">#171717</item>
         <item name="android:colorBackground">#FFFFFF</item>
         <item name="android:windowBackground">@drawable/remote_dialog_light</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimAmount">0.14</item>
         <item name="android:textColorPrimary">#171717</item>
         <item name="android:textColorSecondary">#777777</item>
         <item name="android:colorControlActivated">#171717</item>
     </style>
-    <style name="RemoteDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
+    <style name="BaseRemoteDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#ECECEC</item>
         <item name="android:colorBackground">#303030</item>
         <item name="android:windowBackground">@drawable/remote_dialog_dark</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimAmount">0.14</item>
         <item name="android:textColorPrimary">#ECECEC</item>
         <item name="android:textColorSecondary">#A6A6A6</item>
         <item name="android:colorControlActivated">#ECECEC</item>
     </style>
-    <style name="BaseRemoteMenu" parent="RemoteDialog">
+    <style name="RemoteDialog" parent="BaseRemoteDialog" />
+    <style name="RemoteDialogDark" parent="BaseRemoteDialogDark" />
+    <style name="BaseRemoteSheet" parent="android:style/ThemeOverlay.Material.Dialog">
         <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@drawable/remote_menu_light</item>
+        <item name="android:windowBackground">@drawable/remote_glass_light</item>
+        <item name="android:backgroundDimAmount">0.14</item>
     </style>
-    <style name="BaseRemoteMenuDark" parent="RemoteDialogDark">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@drawable/remote_menu_dark</item>
+    <style name="BaseRemoteSheetDark" parent="BaseRemoteSheet">
+        <item name="android:windowBackground">@drawable/remote_glass_dark</item>
     </style>
-    <style name="RemoteMenu" parent="BaseRemoteMenu" />
-    <style name="RemoteMenuDark" parent="BaseRemoteMenuDark" />
+    <style name="RemoteSheet" parent="BaseRemoteSheet" />
+    <style name="RemoteSheetDark" parent="BaseRemoteSheetDark" />
     <style name="SheetAnimation">
         <item name="android:windowEnterAnimation">@anim/sheet_enter</item>
         <item name="android:windowExitAnimation">@anim/sheet_exit</item>

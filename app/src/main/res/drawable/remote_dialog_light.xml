@@ -1,5 +1,6 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#FFFFFF" />
-    <corners android:radius="24dp" />
-    <padding android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:opacity="translucent"
+    android:paddingLeft="8dp" android:paddingTop="8dp"
+    android:paddingRight="8dp" android:paddingBottom="8dp">
+    <item android:drawable="@drawable/remote_glass_light" />
+</layer-list>

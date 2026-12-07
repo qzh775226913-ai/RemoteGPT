@@ -633,7 +633,6 @@ public final class MainActivity extends Activity {
     boolean running=app.currentThreadRunning();runningIndicator.setVisibility(running?View.VISIBLE:View.GONE);
     if(running && visibleActivity)runningSpinner.start();else runningSpinner.stop();
     headerMotion.setRunning(running,app.connected && !app.connecting && !app.recoveryInProgress());
-    headerOverlay.contentChanged();
     if (scroll.isFollowing() || historyRender) {
       messageUpdatesPaused = false;
       jump.setTooltipText(UiText.get(R.string.ui_scroll_to_latest_message));
@@ -662,6 +661,7 @@ public final class MainActivity extends Activity {
       boolean styleChanged=false;
       for(ChatItem item:visibleItems){ChatItem prior=currentItems.get(item.id);if(prior!=null && (!prior.type.equals(item.type)||!prior.phase.equals(item.phase)))styleChanged=true;}
       if (!desired.equals(order) || styleChanged) {
+        headerOverlay.contentChanged();
         Set<String> previousOrder=new HashSet<>(order);
         boolean appendOnly = desired.size() >= order.size() && desired.subList(0, order.size()).equals(order);
         if(styleChanged)appendOnly=false;
@@ -686,6 +686,7 @@ public final class MainActivity extends Activity {
       for (ChatItem item : visibleItems) {
         currentItems.put(item.id, item);
         if (!sameContent(item,rendered.get(item.id))) {
+          headerOverlay.contentChanged();
           rendered.put(item.id, item);
           ToolActivityGroupView activityView=activityViews.get(item.id);
           if(activityView!=null)activityView.bind(item);

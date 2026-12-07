@@ -983,10 +983,13 @@ public class MainActivityTest {
     find(nav.getWindow().getDecorView(),"远程控制菜单").performClick();
     android.app.AlertDialog menu=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();menu.getListView().performItemClick(null,3,3);
     android.app.AlertDialog settings=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+    assertEquals(.14f, menu.getWindow().getAttributes().dimAmount, .001f);
+    assertEquals(.14f, settings.getWindow().getAttributes().dimAmount, .001f);
     assertEquals("后台连接设置",settings.getListView().getAdapter().getItem(1));
     assertEquals("字体大小",settings.getListView().getAdapter().getItem(2));
     settings.getListView().performItemClick(null,2,2);
     android.app.AlertDialog sizes = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+    assertEquals(.14f, sizes.getWindow().getAttributes().dimAmount, .001f);
     assertEquals(5, sizes.getListView().getAdapter().getCount());
     String[] labels = {"跟随系统", "小", "中", "大", "更大"};
     for (int i = 0; i < labels.length; i++) assertEquals(labels[i], sizes.getListView().getAdapter().getItem(i));

@@ -21,7 +21,6 @@ final class ConversationChromeController {
   private final TextView prompt;
   private final IconView enlarge;
   private final FrameLayout inputLayer, composerHost;
-  private final ConversationGlass composerGlass;
   private final View expandHaze;
   private boolean keyboardVisible;
   private final Runnable resizeInput,endMotion;
@@ -45,7 +44,7 @@ final class ConversationChromeController {
     regularWidth=hostParams.width;
     parent.removeView(composer);
     composerHost=new FrameLayout(activity);
-    composerGlass=headerMotion.composerSurface(composerHost,ComposerSurface.create(activity,panel));
+    ConversationGlass composerGlass=headerMotion.composerSurface(composerHost,ComposerSurface.create(activity,panel));
     composerHost.setBackground(composerGlass);
     composerHost.setClipToOutline(true);
     parent.addView(composerHost,index,hostParams);
@@ -132,7 +131,6 @@ final class ConversationChromeController {
   void updateEditing(boolean visible){keyboardVisible=visible;refreshEditingSurface();}
   private void refreshEditingSurface(){
     boolean editing=!composerCompact && (keyboardVisible || input.hasFocus());
-    composerGlass.setEditing(editing);
     if(!(expandHaze instanceof ComposerButtonGlass))expandHaze.setVisibility(editing?View.INVISIBLE:View.VISIBLE);
     expandHaze.invalidate();
   }

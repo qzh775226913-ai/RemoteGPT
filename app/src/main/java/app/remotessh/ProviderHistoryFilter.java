@@ -68,7 +68,7 @@ final class ProviderHistoryFilter {
     ids.add(0, "");
     String[] labels = ids.stream().map(this::label).toArray(String[]::new);
     int generation = app.connectionGeneration();
-    dialog = DialogUi.menu(ui.activity).setTitle(UiText.get(R.string.ui_provider_history_filter))
+    dialog = new AlertDialog.Builder(ui.activity).setTitle(UiText.get(R.string.ui_provider_history_filter))
         .setSingleChoiceItems(labels, ids.indexOf(app.threadDirectory.providerFilter), (choice, which) -> {
           choice.dismiss();
           if (browserShowing.getAsBoolean() && generation == app.connectionGeneration())

@@ -13,11 +13,12 @@ import java.util.ArrayList;
 /** One content-aligned blur for the visible timeline, independent of overlay sizes. */
 final class ConversationBackdrop {
   private static final int MIN_SAMPLE_STEP = 2;
-  private static final int MAX_FRAME_PIXELS = 512 * 1024;
-  private static final int BLUR_RADIUS_DP = 12;
+  private static final int MAX_FRAME_PIXELS = 256 * 1024;
+  private static final int BLUR_RADIUS_DP = 8;
   private static final int HORIZONTAL_MARGIN_DP = 20;
   private static final int VERTICAL_MARGIN_DP = 96;
-  private static final long REFRESH_MS = 80;
+  private static final long CONTENT_REFRESH_MS = 100;
+  private static final long COVERAGE_REFRESH_MS = 48;
   final View source;
   private final ArrayList<ConversationGlass> surfaces = new ArrayList<>();
   private final float density;
@@ -29,19 +30,22 @@ final class ConversationBackdrop {
   private int sampleStep = MIN_SAMPLE_STEP, sampleEdge;
   private float contentX, contentY;
   private View content;
-  private long refreshAt, retryAt;
+  private long capturedAt, retryAt, scheduledAt;
   private boolean dirty = true, capturing;
 
   ConversationBackdrop(View source) {
     this.source = source;
-    refresh = source::invalidate;
+    refresh = () -> {
+      scheduledAt = 0;
+      source.invalidate();
+    };
     density = source.getResources().getDisplayMetrics().density;
   }
 
   void add(ConversationGlass surface) { surfaces.add(surface); }
 
   void contentChanged() {
-    if (capturing) return;
+    if (capturing || dirty) return;
     dirty = true;
     source.invalidate();
   }
@@ -51,11 +55,10 @@ final class ConversationBackdrop {
   }
 
   void prepareFrame() {
-    boolean visible = false, editing = false;
+    boolean visible = false;
     for (ConversationGlass surface : surfaces) {
       surface.trackGeometry();
       visible |= surface.isOnScreen();
-      editing |= surface.isEditing();
     }
     if (!visible || source.getWidth() <= 0 || source.getHeight() <= 0) return;
 
@@ -76,21 +79,28 @@ final class ConversationBackdrop {
     contentX = x; contentY = y;
     viewportWidth = width; viewportHeight = height;
 
+    if (!outside && !dirty && !reflowed && width == sampledWidth) return;
     long now = SystemClock.uptimeMillis();
     if (now < retryAt) return;
-    if (outside || width != sampledWidth || reflowed || (dirty && (editing || now >= refreshAt))) {
-      if (capture(nextContent, x, y, width, height)) {
-        dirty = false;
-        sampledWidth = width;
-        contentWidth = content.getWidth(); contentHeight = content.getHeight();
-        refreshAt = now + REFRESH_MS; retryAt = 0;
-        source.removeCallbacks(refresh);
-        invalidateSurfaces();
-      } else {
-        if (retryAt == 0) schedule(REFRESH_MS);
-        retryAt = now + REFRESH_MS;
-      }
-    } else if (dirty) schedule(refreshAt - now);
+    long nextCapture = image == null ? 0 : capturedAt + (outside ? COVERAGE_REFRESH_MS : CONTENT_REFRESH_MS);
+    if (now < nextCapture) {
+      schedule(nextCapture);
+      return;
+    }
+    if (capture(nextContent, x, y, width, height)) {
+      dirty = false;
+      sampledWidth = width;
+      contentWidth = content.getWidth();
+      contentHeight = content.getHeight();
+      capturedAt = now;
+      retryAt = 0;
+      cancelRefresh();
+      invalidateSurfaces();
+    } else {
+      boolean firstFailure = retryAt == 0;
+      retryAt = now + CONTENT_REFRESH_MS;
+      if (firstFailure) schedule(retryAt);
+    }
   }
 
   private View content() {
@@ -171,22 +181,31 @@ final class ConversationBackdrop {
     return true;
   }
 
-  private void schedule(long delay) {
+  private void schedule(long when) {
+    if (scheduledAt == when) return;
+    cancelRefresh();
+    scheduledAt = when;
+    source.postDelayed(refresh, Math.max(1, when - SystemClock.uptimeMillis()));
+  }
+
+  private void cancelRefresh() {
+    if (scheduledAt == 0) return;
     source.removeCallbacks(refresh);
-    source.postDelayed(refresh, Math.max(1, delay));
+    scheduledAt = 0;
   }
 
   void clear() {
     image = null;
     sampleStep = MIN_SAMPLE_STEP;
     dirty = true;
-    refreshAt = 0; retryAt = 0;
-    source.removeCallbacks(refresh);
+    capturedAt = 0;
+    retryAt = 0;
+    cancelRefresh();
     invalidateSurfaces();
   }
 
   void dispose() {
-    source.removeCallbacks(refresh);
+    cancelRefresh();
     surfaces.clear();
     image = null; capture = null; content = null;
     if (scratch != null) scratch.recycle();

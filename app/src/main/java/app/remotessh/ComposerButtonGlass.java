@@ -29,7 +29,7 @@ final class ComposerButtonGlass extends View {
     this.host = host;
     this.input = input;
     this.backdrop = backdrop;
-    blurRadius = GlassBlur.radius(7 * getResources().getDisplayMetrics().density, SAMPLE_STEP);
+    blurRadius = GlassBlur.radius(5 * getResources().getDisplayMetrics().density, SAMPLE_STEP);
     setWillNotDraw(false);
     backdrop.bindButtonGlass(this);
   }

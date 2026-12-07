@@ -4,7 +4,6 @@ import android.app.*;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.os.Build;
-import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
 
@@ -16,13 +15,6 @@ final class DialogUi {
   DialogUi(Activity activity, int bg, int fg, int muted, int panel, int line) {
     this.activity = activity;
     this.bg = bg; this.fg = fg; this.muted = muted; this.panel = panel; this.line = line;
-  }
-
-  /** Applies the frosted window theme to menus opened directly from a page. */
-  static AlertDialog.Builder menu(Activity activity) {
-    TypedValue theme = new TypedValue();
-    activity.getTheme().resolveAttribute(R.attr.remoteMenuTheme, theme, true);
-    return new AlertDialog.Builder(activity, theme.resourceId);
   }
 
   void toast(String value) { Toast.makeText(activity, value, Toast.LENGTH_SHORT).show(); }
@@ -156,9 +148,8 @@ final class DialogUi {
   }
 
   Dialog sheet(String heading, View content, boolean wide, View headerAction) {
-    Dialog dialog = new Dialog(activity);
+    Dialog dialog = new Dialog(activity, bg == Color.BLACK ? R.style.RemoteSheetDark : R.style.RemoteSheet);
     LinearLayout shell = column();
-    shell.setBackground(rounded(bg, 24));
     shell.setPadding(dp(8), dp(8), dp(8), dp(20));
     LinearLayout top = row();
     TextView h = text(heading, 21, fg);
@@ -173,9 +164,7 @@ final class DialogUi {
     dialog.setContentView(shell);
     Window w = dialog.getWindow();
     if (w != null) {
-      w.setBackgroundDrawableResource(android.R.color.transparent);
       w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-      w.setDimAmount(.24f);
       w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
       w.setGravity(Gravity.BOTTOM);
       w.setWindowAnimations(R.style.SheetAnimation);

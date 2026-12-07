@@ -12,7 +12,7 @@ final class ConversationHub {
   ConversationHub(Activity activity, RemoteApp app) { this.activity = activity; this.app = app; }
 
   void show() {
-    DialogUi.menu(activity).setTitle(UiText.get(R.string.ui_conversation_information))
+    new AlertDialog.Builder(activity).setTitle(UiText.get(R.string.ui_conversation_information))
         .setItems(new String[] {UiText.get(R.string.ui_current_project_and_conversation),
             UiText.get(R.string.ui_available_skills), UiText.get(R.string.ui_mcp_servers)},
             (d, which) -> {

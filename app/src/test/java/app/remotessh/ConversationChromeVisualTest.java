@@ -14,19 +14,23 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.LocaleList;
+import android.os.Looper;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.time.Duration;
 import java.util.Locale;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
+import org.robolectric.Shadows;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowSystemClock;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=35,qualifiers="en-w320dp-h720dp-mdpi")
@@ -119,20 +123,22 @@ public class ConversationChromeVisualTest {
           View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));root.layout(0,0,320,160);
       Bitmap direct=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);scroll.draw(new Canvas(direct));
       assertEquals("source width "+scroll.getWidth()+" child "+stripes.getWidth()+"x"+stripes.getHeight(),255,Color.red(direct.getPixel(220,80)));
-      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(scroll),0,null);glass.setBounds(0,0,320,160);glass.setEditing(true);
+      ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(scroll),0,null);glass.setBounds(0,0,320,160);
       Bitmap result=Bitmap.createBitmap(320,160,Bitmap.Config.ARGB_8888);drawGlass(glass,new Canvas(result));
       int left=Color.red(result.getPixel(100,80)),edge=Color.red(result.getPixel(160,80)),right=Color.red(result.getPixel(220,80));
       assertTrue("glass must draw the underlying content: "+left+","+edge+","+right,left<edge && edge<right);
       assertTrue("the boundary must contain a blurred mixture",edge-left>10 && right-edge>10);
       reversed[0]=true;stripes.invalidate();glass.backdrop.contentChanged();
+      advance(100);
       result.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(result));
-      assertTrue("editing glass follows changed background without a cache delay",Color.red(result.getPixel(100,80))>Color.red(result.getPixel(220,80)));
+      assertTrue("glass refreshes after the capture interval",Color.red(result.getPixel(100,80))>Color.red(result.getPixel(220,80)));
       scroll.scrollTo(0,160);assertEquals(160,scroll.getScrollY());
       direct.eraseColor(Color.TRANSPARENT);Canvas scrolled=new Canvas(direct);
       scrolled.translate(-scroll.getScrollX(),-scroll.getScrollY());scroll.draw(scrolled);
       assertTrue("direct capture must account for the scroll offset",Color.red(direct.getPixel(100,80))<Color.red(direct.getPixel(220,80)));
+      advance(48);
       result.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(result));
-      assertTrue("blur must track the scrolled background immediately",Color.red(result.getPixel(100,80))<Color.red(result.getPixel(220,80)));
+      assertTrue("blur tracks the new area after the coverage refresh",Color.red(result.getPixel(100,80))<Color.red(result.getPixel(220,80)));
       glass.setAlpha(0);result.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(result));
       assertEquals(0,Color.alpha(result.getPixel(160,80)));glass.backdrop.dispose();
     } finally {owner.pause().stop().destroy();}
@@ -162,7 +168,7 @@ public class ConversationChromeVisualTest {
       try {
         Bitmap result = renderGlass(glass, 320, 180);
         assertEquals("the normal pane uses one sample per two pixels", .5f, capture[Matrix.MSCALE_X], .001f);
-        int shoulder = Color.red(result.getPixel(151, 90)) - Color.red(result.getPixel(145, 90));
+        int shoulder = Color.red(result.getPixel(155, 90)) - Color.red(result.getPixel(150, 90));
         int center = Color.red(result.getPixel(163, 90)) - Color.red(result.getPixel(157, 90));
         assertTrue("the blur eases smoothly into the edge", shoulder > 0 && center > shoulder);
         for (int x : new int[] {110, 160, 210}) {
@@ -171,18 +177,21 @@ public class ConversationChromeVisualTest {
           assertEquals(Color.red(pixel), Color.blue(pixel));
         }
         timeline.layout(0, 0, 1440, 3360);
+        ShadowSystemClock.advanceBy(Duration.ofMillis(48));
         renderGlass(glass, 320, 180);
-        assertTrue("a large timeline stays within the sample budget", sampledPixels[0] <= 512 * 1024);
+        assertTrue("a large timeline stays within the sample budget", sampledPixels[0] <= 256 * 1024);
         assertTrue("large captures pick a wider sample step", capture[Matrix.MSCALE_X] < .5f);
       } finally { backdrop.dispose(); }
     }
   }
 
-  @Test @Config(sdk={26,35}) public void editingGlassRefreshesCompleteHorizontalBackdropImmediately() {
+  @Test @Config(sdk={26,35}) public void editingGlassCoalescesChangesAndRefreshesAllBands() {
     ActivityController<Activity> owner=Robolectric.buildActivity(Activity.class).setup();
     try{
       Activity activity=owner.get();android.widget.FrameLayout root=new android.widget.FrameLayout(activity);
+      int[] captures = {0};
       boolean[] inverted={false};View source=new View(activity){@Override protected void onDraw(Canvas canvas){
+        captures[0]++;
         Paint ink=new Paint();for(int y=0;y<240;y+=40){
           ink.setColor(((y/40)%2==0)^inverted[0]?Color.BLACK:Color.WHITE);canvas.drawRect(0,y,320,y+40,ink);
         }
@@ -192,15 +201,29 @@ public class ConversationChromeVisualTest {
       root.addView(target,new android.widget.FrameLayout.LayoutParams(280,160));activity.setContentView(root);
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(240,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,240);target.requestFocus();
+      assertTrue(target.hasFocus());
       ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(source),26,ComposerSurface.create(activity,0xff303030));
-      glass.setBounds(0,0,280,160);glass.setEditing(true);
+      glass.setBounds(0,0,280,160);
       Bitmap image=Bitmap.createBitmap(280,160,Bitmap.Config.ARGB_8888);drawGlass(glass,new Canvas(image));
       int[] before=new int[4];for(int i=0;i<4;i++)before[i]=Color.red(image.getPixel(140,20+i*40));
-      inverted[0]=true;source.invalidate();glass.backdrop.contentChanged();image.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(image));
+      int initial = captures[0];
+      inverted[0] = true;
+      for (int frame = 0; frame < 5; frame++) {
+        glass.backdrop.contentChanged();
+        advance(16);
+        image.eraseColor(Color.TRANSPARENT);
+        drawGlass(glass, new Canvas(image));
+        assertEquals("typing and drawing reuse the last capture", initial, captures[0]);
+        assertEquals(before[0], Color.red(image.getPixel(140, 20)));
+      }
+      advance(20);
+      image.eraseColor(Color.TRANSPARENT);
+      drawGlass(glass, new Canvas(image));
+      assertEquals("all changes are handled by one new capture", initial + 1, captures[0]);
       for(int i=0;i<4;i++){
         int color=image.getPixel(140,20+i*40);
         assertEquals("every horizontal band remains filled",255,Color.alpha(color));
-        assertTrue("every horizontal band uses the new background immediately",Math.abs(Color.red(color)-before[i])>30);
+        assertTrue("every band uses the updated background",Math.abs(Color.red(color)-before[i])>30);
       }
       int above=Color.red(image.getPixel(140,25)),boundary=Color.red(image.getPixel(140,40)),below=Color.red(image.getPixel(140,55));
       assertTrue("the horizontal boundary remains blurred",boundary>Math.min(above,below) && boundary<Math.max(above,below));
@@ -224,7 +247,7 @@ public class ConversationChromeVisualTest {
       root.layout(0,0,320,240);timeline.setTranslationY(40);
       Bitmap actual=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);scroll.draw(new Canvas(actual));
       ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(scroll),26,ComposerSurface.create(activity,0xff303030));
-      glass.setBounds(0,0,320,240);glass.setEditing(true);
+      glass.setBounds(0,0,320,240);
       Bitmap blurred=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888);drawGlass(glass,new Canvas(blurred));
       assertTrue("visible source is dark at the translated position",Color.red(actual.getPixel(160,180))<40);
       assertTrue("the blur samples that same translated area",Color.red(blurred.getPixel(160,180))<60);
@@ -327,6 +350,10 @@ public class ConversationChromeVisualTest {
         Bitmap before = renderGlass(glass, 320, 280);
         int initial = captures[0], jump = 133;
         scroll.scrollTo(0, jump);
+        Bitmap during = renderGlass(glass, 320, 280);
+        assertEquals("a coverage change reuses the old frame during the cooldown", initial, captures[0]);
+        assertEquals(before.getPixel(160, 40 + jump), during.getPixel(160, 40));
+        ShadowSystemClock.advanceBy(Duration.ofMillis(48));
         Bitmap after = renderGlass(glass, 320, 280);
         assertEquals("rapid movement beyond the padded cache refreshes once", initial + 1, captures[0]);
         for (int y = 40; y < 110; y++)
@@ -358,7 +385,6 @@ public class ConversationChromeVisualTest {
         glass.setBounds(0, 0, 300, 96);
         Bitmap original = renderGlass(glass, 300, 96);
         int initial = captures[0];
-        glass.setEditing(true);
         View other = new View(activity);
         ((android.widget.FrameLayout)host.getParent()).addView(other);
         other.layout(40, 10, 240, 120);
@@ -400,7 +426,6 @@ public class ConversationChromeVisualTest {
       host.addView(input); input.layout(0, 0, 320, 160);
       host.addView(button); button.layout(100, 40, 220, 120);
       glass.setBounds(0, 0, 320, 160);
-      glass.setEditing(true);
       try {
         Bitmap background = renderGlass(glass, 320, 160);
         glass.backdrop.contentChanged();
@@ -408,6 +433,7 @@ public class ConversationChromeVisualTest {
         button.draw(new Canvas(overlay));
         assertEquals("drawing the control cannot resample the timeline", 1, sampled[0]);
         assertEquals(background.getPixel(160, 80), overlay.getPixel(60, 40));
+        advance(100);
         renderGlass(glass, 320, 160);
         assertEquals(2, sampled[0]);
       } finally { button.release(); glass.backdrop.dispose(); }
@@ -419,10 +445,18 @@ public class ConversationChromeVisualTest {
     try {
       Activity activity = owner.get();
       boolean[] blocked = {false};
+      int[] failures = {0}, delayedRefreshes = {0};
       View source = new View(activity) {
+        @Override public boolean postDelayed(Runnable action, long delayMillis) {
+          delayedRefreshes[0]++;
+          return super.postDelayed(action, delayMillis);
+        }
         @Override protected void onDraw(Canvas canvas) {
           canvas.drawColor(blocked[0] ? Color.MAGENTA : Color.WHITE);
-          if (blocked[0]) throw new IllegalArgumentException("unsupported hardware content");
+          if (blocked[0]) {
+            failures[0]++;
+            throw new IllegalArgumentException("unsupported hardware content");
+          }
         }
       };
       View host = new View(activity);
@@ -433,20 +467,22 @@ public class ConversationChromeVisualTest {
       try {
         Bitmap original = renderGlass(glass, 320, 80);
         blocked[0] = true;
-        glass.setEditing(true);
         glass.backdrop.contentChanged();
         host.layout(0, 0, 320, 230); glass.setBounds(0, 0, 320, 230);
         Bitmap resized = renderGlass(glass, 320, 230);
         assertEquals(original.getPixel(160, 40), resized.getPixel(160, 40));
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-            .idleFor(java.time.Duration.ofMillis(100));
+        advance(100);
         assertEquals("persistent failure cannot flash the fallback over a valid frame",
             original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
+        int scheduled = delayedRefreshes[0];
+        advance(100);
+        assertEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
+        assertEquals(2, failures[0]);
+        assertEquals("a failed retry must not keep scheduling background redraws", scheduled, delayedRefreshes[0]);
         glass.backdrop.clear();
         assertNotEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
         blocked[0] = false;
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-            .idleFor(java.time.Duration.ofMillis(100));
+        advance(100);
         assertEquals(original.getPixel(160, 40), renderGlass(glass, 320, 230).getPixel(160, 40));
       } finally { glass.backdrop.dispose(); }
     } finally { owner.pause().stop().destroy(); }
@@ -521,7 +557,7 @@ public class ConversationChromeVisualTest {
       root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(160,View.MeasureSpec.EXACTLY));
       root.layout(0,0,320,160);target.requestFocus();assertTrue(target.hasFocus());
       ConversationGlass glass=new ConversationGlass(target,new ConversationBackdrop(source),26,ComposerSurface.create(activity,0xff303030));
-      glass.setBounds(0,0,160,120);glass.setEditing(true);Bitmap image=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);
+      glass.setBounds(0,0,160,120);Bitmap image=Bitmap.createBitmap(160,120,Bitmap.Config.ARGB_8888);
       drawGlass(glass,new Canvas(image));int oldRight=Color.red(image.getPixel(120,60));
       target.layout(80,0,240,120);image.eraseColor(Color.TRANSPARENT);drawGlass(glass,new Canvas(image));
       int left=Color.red(image.getPixel(30,60)),edge=Color.red(image.getPixel(80,60)),right=Color.red(image.getPixel(120,60));
@@ -559,6 +595,10 @@ public class ConversationChromeVisualTest {
     GlassBlur.apply(pixels,new int[pixels.length],6,1,2);
     assertTrue(Color.red(pixels[2])>0);assertTrue(Color.red(pixels[2])<Color.red(pixels[3]));
     assertTrue(Color.red(pixels[3])<255);
+  }
+
+  private static void advance(long milliseconds) {
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(milliseconds));
   }
 
   @Test public void resumeButtonFitsAllLanguagesAndKeepsOneSize() {
