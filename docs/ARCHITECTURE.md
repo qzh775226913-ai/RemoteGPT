@@ -26,7 +26,7 @@
 | 正文、公式与表格 | `MessageBodyView` 拆分代码／正文；`Markdown`、`MathMarkup`、`TableMarkup` 解析；`MathRenderer` 在有界独立 worker 排版，`MathContentView` 管理异步 generation；`TableContentView` 复用单元格与整表横向滚动；`MathDrawable`／`MathGlyphs` 隔离引擎绘制与字体兼容 |
 | 图片 | `MessageImageTile` 管理可见加载、重试和作用域；`ThumbnailLoader`／`ThumbnailCache` 提供有界共享缩略图；`ImageDialog` 拥有冻结的画廊列表、任务和原图缓存；`ZoomImageView` 管理缩放／边缘翻页；`ImageSourceReader`／`ImageDiskCache` 提供精确作用域的缺失文件回退 |
 | 后台通知 | `ConnectionService` 维持前台服务、唤醒锁和会话快捷入口，向 `ConnectionRecovery` 报告启动和销毁。服务在主线程通过 `ConnectionNetwork` 监听 Android 默认网络的访问状态，销毁时注销。自动重连复用正在运行的服务，在 Android 报告网络受限或断开时等待恢复。已可访问的默认网络改变、链路地址改变或 VPN 底层传输方式改变可立即唤起待执行的重试。健康连接回到前台时可单独恢复已停止的服务。手动断开或断线后结束重试时关闭服务。`LiveStatusNotifications`／`LiveActionReceiver` 管理会话通知与请求身份路由 |
-| 语言与图标 | `AppLanguage` 管理显示偏好和 Activity 刷新；`UiText`／`UiPresentation` 负责明确来源的 UI 显示；图标由 `tools/icon_spec.json` 生成 |
+| 语言与图标 | `AppLanguage` 管理显示偏好和 Activity 刷新；`UiText`／`UiPresentation` 负责明确来源的 UI 显示；图标由 `tools/icon_spec.json` 生成。`PressFeedback` 负责原生按压反馈，依据有圆角的背景轮廓绘制遮罩。无背景的图标使用居中圆形，复制图标由 `IconView` 按 32dp 的可见位置绘制。 |
 | 远端资产 | `remote_session.py` 托管进程、SQLite 事件和重放。`remote_session_route.py` 在连接 Unix socket 前选择托管目录。`remote_session_writer.py` 按 Codex 数据目录建立随机来源标识，并在 Linux 读取存活的托管写入者。`conversation_state.py` 有界读取问答元数据。`remote_maintenance.py` 检查、更新和明确重启 |
 
 ## 状态生命周期与线程

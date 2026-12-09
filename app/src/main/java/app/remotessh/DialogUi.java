@@ -63,9 +63,6 @@ final class DialogUi {
   IconView icon(String name, String label, Runnable action) {
     IconView i = new IconView(activity, name, fg);
     i.setContentDescription(label);
-    i.setBackground(
-        new RippleDrawable(
-            android.content.res.ColorStateList.valueOf(line), null, rounded(fg, 30)));
     clickable(i, action);
     return i;
   }

@@ -34,7 +34,7 @@ public class CopyFeedbackTest {
     int index=0;
     for(boolean dark:new boolean[]{false,true}) for(boolean bottom:new boolean[]{false,true}) {
       IconView view=new IconView(context,"copy",dark?Color.WHITE:Color.BLACK);
-      // Reproduce the background installed by DialogUi.icon before PressFeedback.apply.
+      // An existing background ripple must not stack with the copy feedback.
       view.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33808080),null,new ColorDrawable(Color.WHITE)));
       PressFeedback.apply(view,dark);
       view.alignBottomEnd=bottom;

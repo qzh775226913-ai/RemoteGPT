@@ -554,7 +554,7 @@ public class MainActivityTest {
     assertEquals("model-a", app.model); assertEquals("high", app.reasoningEffort);
     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
     assertEquals("Model A · High", ((TextView) model).getText().toString());
-    assertNotNull(model.getBackground());
+    assertNull("the model chip uses a single foreground ripple", model.getBackground());
     assertTrue(model.getForeground() instanceof android.graphics.drawable.RippleDrawable);
     permission.performClick();
     dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
