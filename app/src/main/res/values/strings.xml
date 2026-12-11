@@ -648,4 +648,5 @@
     <string name="diagnostic_ssh_packet">The SSH library rejected a received packet.</string>
     <string name="diagnostic_android_network_blocked">Android reported that network access was blocked for this app.</string>
     <string name="diagnostic_android_network_lost">Android reported that the default network for this app was lost.</string>
+    <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
 </resources>

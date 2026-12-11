@@ -55,7 +55,7 @@ final class ProviderThreadCatalog {
     return path.startsWith("/") || path.matches("[A-Za-z]:[/\\\\].+");
   }
 
-  static void request(ProviderThreadCatalog catalog, RpcClient rpc, String method, JSONObject params,
+  static void request(ProviderThreadCatalog catalog, RpcClient rpc, String method, JSONObject params, boolean paging,
       BooleanSupplier active, BiConsumer<JSONObject, Throwable> completion) {
     if (catalog != null) try {
       catalog.prepare(rpc, params, active);
@@ -63,7 +63,7 @@ final class ProviderThreadCatalog {
       if (active.getAsBoolean()) completion.accept(null, failure);
       return;
     }
-    if (active.getAsBoolean()) rpc.request(method, params, completion);
+    if (active.getAsBoolean()) HistoryProtocol.request(rpc, method, params, paging, completion);
   }
 
   private void prepare(RpcClient rpc, JSONObject params, BooleanSupplier active) throws Exception {

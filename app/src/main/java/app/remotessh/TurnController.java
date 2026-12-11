@@ -241,19 +241,20 @@ final class TurnController {
     JSONArray content=new JSONArray();
     if(!body.isEmpty())content.put(Json.obj("type","text","text",body));
     for(String path:attachments)content.put(Json.obj("type","localImage","path",path));
+    String clientId = UUID.randomUUID().toString();
     app.steering = true;
     app.unsentText = text;
     final String target = app.threadId;
     Set<String> previous = new HashSet<>();
     for (ChatItem item : app.items) previous.add(item.id);
     app.request("turn/steer", Json.obj("threadId", target, "expectedTurnId", app.turnId,
-        "input", content), r -> {
+        "input", content, "clientUserMessageId", clientId), r -> {
       app.steering = false;
       if (app.threadId.equals(target)) {
         boolean echoed = false;
-        for (ChatItem item : app.items) if (!previous.contains(item.id) && item.user() && item.text.equals(body) && item.images.equals(attachments)) echoed = true;
+        for (ChatItem item : app.items) if (!previous.contains(item.id) && item.user() && (clientId.equals(item.clientId) || item.clientId.isEmpty() && item.text.equals(body) && item.images.equals(attachments))) echoed = true;
         if (!echoed) {
-          ChatItem item=new ChatItem("local-"+UUID.randomUUID(),"userMessage",body);item.images.addAll(attachments);app.items.add(item);
+          ChatItem item=new ChatItem("local-"+clientId,"userMessage",body);item.clientId=clientId;item.images.addAll(attachments);app.items.add(item);
         }
         app.draftImages.removeAll(attachments);for(String path:attachments)app.draftImagePreviews.remove(path);app.draftFiles.removeAll(files);
         if (app.unsentText.equals(text)) app.unsentText = "";
@@ -275,6 +276,7 @@ final class TurnController {
     final ForcedApprovalController.State forceGrant = app.forcedApprovalState;
     final long forceRevision = forceGrant.revision;
     ChatItem optimistic = new ChatItem("local-" + UUID.randomUUID(), "userMessage", text);
+    optimistic.clientId = UUID.randomUUID().toString();
     optimistic.images.addAll(attachments);
     app.items.add(optimistic);
     app.changed();
@@ -286,7 +288,7 @@ final class TurnController {
             "threadId",
             app.threadId,
             "input",
-            content);
+            content, "clientUserMessageId", optimistic.clientId);
     try {
       if (!app.model.isEmpty()) params.put("model", app.model);
       if (!app.reasoningEffort.isEmpty()) params.put("effort", app.reasoningEffort);

@@ -638,4 +638,5 @@
     <string name="diagnostic_ssh_packet">Die SSH-Bibliothek hat ein empfangenes Paket abgelehnt.</string>
     <string name="diagnostic_android_network_blocked">Android meldete, dass der Netzwerkzugriff für diese App gesperrt war.</string>
     <string name="diagnostic_android_network_lost">Android meldete, dass das Standardnetzwerk dieser App getrennt wurde.</string>
+    <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
 </resources>

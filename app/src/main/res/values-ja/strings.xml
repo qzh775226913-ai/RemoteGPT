@@ -632,4 +632,5 @@
     <string name="diagnostic_ssh_packet">SSH ライブラリが受信パケットを拒否しました。</string>
     <string name="diagnostic_android_network_blocked">Android からこのアプリのネットワークアクセスがブロックされたと報告されました。</string>
     <string name="diagnostic_android_network_lost">Android からこのアプリのデフォルトネットワークが切断されたと報告されました。</string>
+    <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
 </resources>

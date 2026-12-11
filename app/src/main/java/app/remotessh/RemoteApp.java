@@ -42,6 +42,9 @@ public final class RemoteApp extends Application {
   public boolean readOnly, remoteRunning;
   public final UsageLimits usage = new UsageLimits();
   ContextUsage contextUsage = new ContextUsage();
+  ConversationRuntime runtime = new ConversationRuntime();
+  ConversationHistory.State historyState = new ConversationHistory.State();
+  final ConversationHistory history = new ConversationHistory(this);
   QuestionUiState questionUi = new QuestionUiState();
   public String threadCwd = "";
   private String reconnectThread = "", resumeDraftThread = "";
@@ -303,26 +306,13 @@ public final class RemoteApp extends Application {
   public void pollReadOnly() {
     if (!connected || !readOnly || busy || readPolling || rpc == null || threadId.isEmpty() || threadId.equals(loadingThread)) return;
     final String id = threadId;
-    final int g = generation;
-    final RpcClient c = rpc;
     final long revision = statusRevision;
     readPolling = true;
-    worker.execute(() -> c.request("thread/read", Json.obj("threadId", id, "includeTurns", true), (r, e) -> {
-          ThreadSnapshot snapshot=e==null?new ThreadSnapshot(r):null;
-          main.post(() -> {
-          if (g != generation) return;
-          readPolling = false;
-          if (!id.equals(threadId) || !readOnly || busy || id.equals(loadingThread) || revision != statusRevision) return;
-          if (e == null && snapshot.failure==null) {
-            ThreadSnapshot previous=preparedThread;preparedThread=snapshot;
-            try {applyThread(r,id,true);}finally{preparedThread=previous;}
-          }
-          else {
-            state = "历史自动刷新失败，可手动重试";
-            changed();
-          }
-        });
-        }));
+    requestQuiet("thread/read", Json.obj("threadId", id, "includeTurns", true), r -> {
+      readPolling = false;
+      if (!id.equals(threadId) || !readOnly || busy || revision != statusRevision) return;
+      history.refresh(r, id);
+    }, e -> { readPolling = false; });
   }
 
   void pollConversationJournals() {
@@ -1078,9 +1068,10 @@ public final class RemoteApp extends Application {
     boolean threadRequest = method.startsWith("thread/") && !method.equals("thread/list")
         || method.startsWith("turn/");
     ProviderThreadCatalog catalog = providers.threadCatalog(method, params, transport);
+    boolean pagedHistory = history.supported();
     worker.execute(
         () ->
-            ProviderThreadCatalog.request(catalog, c, method, params, () -> g == generation && resumes.accepts(historyRead),
+            ProviderThreadCatalog.request(catalog, c, method, params, pagedHistory, () -> g == generation && resumes.accepts(historyRead),
                     (r, failureCause) -> {
                         if (g != generation || !resumes.accepts(historyRead)) return;
                         ThreadSnapshot snapshot=failureCause==null && (method.equals("thread/resume") || (method.equals("thread/read") && params.optBoolean("includeTurns"))) ? new ThreadSnapshot(r) : null;
@@ -1269,7 +1260,7 @@ public final class RemoteApp extends Application {
     item.status = "failed";
   }
 
-  private void applyThread(JSONObject r, String id, boolean readonly) {
+  void applyThread(JSONObject r, String id, boolean readonly) {
     ThreadSnapshot snapshot=preparedThread!=null && preparedThread.response==r ? preparedThread : new ThreadSnapshot(r);
     JSONObject thread = Json.object(r, "thread");
     for (int n = 0; n < threads.length(); n++) {
@@ -1284,6 +1275,7 @@ public final class RemoteApp extends Application {
     }
     resumeDraftThread = "";
     if (!id.equals(threadId)) select(id);
+    history.apply(r);
     String provider = ProviderCatalog.threadProvider(r);
     if (!provider.isEmpty()) modelProvider = provider;
     if (!readonly && r.has("model") && !r.isNull("model")) model = r.optString("model");
@@ -1664,6 +1656,7 @@ public final class RemoteApp extends Application {
       if (!historical) turns.providerTurnStarted(turnId);
       if (stopping) interrupt();
     } else if (method.equals("turn/completed")) {
+      if (runtime.ignoreCompletion(turnId, Json.object(p, "turn"))) return;
       if (!historical && "completed".equals(Json.object(p, "turn").optString("status")))
         connectionRecovery.resetBudget();
       remoteRunning = false;
@@ -1720,7 +1713,8 @@ public final class RemoteApp extends Application {
       if(old!=null && p.optString("turnId").isEmpty() && Json.object(p,"item").optString("turnId").isEmpty())incoming.turnId=old.turnId;
       if (old == null && incoming.user())
         for (ChatItem m : items)
-          if (m.id.startsWith("local-") && m.text.equals(incoming.text) && m.images.equals(incoming.images)) {
+          if (m.id.startsWith("local-") && (!incoming.clientId.isEmpty()
+              ? incoming.clientId.equals(m.clientId) : m.text.equals(incoming.text) && m.images.equals(incoming.images))) {
             old = m;
             break;
           }

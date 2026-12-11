@@ -7,6 +7,8 @@ import org.json.JSONObject;
 final class ConversationState {
   String threadId = "", turnId = "", title = "", cwd = "", state = "已连接", error = "", model = "", effort = "", unsent = "", draft = "";
   DiagnosticText diagnostic;
+  ConversationRuntime runtime = new ConversationRuntime();
+  ConversationHistory.State history = new ConversationHistory.State();
   ContextUsage contextUsage = new ContextUsage();
   PermissionMode permission = PermissionMode.INHERIT;
   PermissionMode effectivePermission = PermissionMode.INHERIT;
@@ -31,6 +33,8 @@ final class ConversationState {
     forcedApproval = a.forcedApprovalState;
     diagnostic = a.errorDiagnostic!=null && a.errorDiagnostic.raw==a.error ? a.errorDiagnostic : null;
     contextUsage = a.contextUsage;
+    history = a.historyState;
+    runtime = a.runtime;
     threadId=a.threadId; turnId=a.turnId; title=a.threadTitle; cwd=a.threadCwd; state=a.state; error=a.error;
     modelProvider=a.modelProvider; model=a.model; effort=a.reasoningEffort; unsent=a.unsentText; draft=a.draftText;
     providerAttempt = a.providerAttempt;
@@ -48,6 +52,8 @@ final class ConversationState {
     a.forcedApprovalState = forcedApproval;
     a.errorDiagnostic = diagnostic;
     a.contextUsage = contextUsage;
+    a.historyState = history;
+    a.runtime = runtime;
     a.threadId=threadId; a.turnId=turnId; a.threadTitle=title; a.threadCwd=cwd; a.state=state; a.error=error;
     a.modelProvider=modelProvider; a.model=model; a.reasoningEffort=effort;
     a.providerAttempt = providerAttempt;

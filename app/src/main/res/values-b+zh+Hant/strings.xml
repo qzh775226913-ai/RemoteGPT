@@ -632,4 +632,5 @@
     <string name="diagnostic_ssh_packet">SSH 程式庫拒絕了收到的封包。</string>
     <string name="diagnostic_android_network_blocked">Android 回報這個應用程式的網路存取受到限制。</string>
     <string name="diagnostic_android_network_lost">Android 回報這個應用程式的預設網路已中斷。</string>
+    <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
 </resources>

@@ -6,7 +6,7 @@ public final class ChatItem {
   public final java.util.List<String> images = new java.util.ArrayList<>();
   final java.util.Map<String,String> imageFallbacks = new java.util.LinkedHashMap<>();
   public String id, type, text = "", detail = "", status = "";
-  public String phase = "", turnId = "";
+  public String phase = "", turnId = "", clientId = "";
   public JSONObject interaction;
   public JSONArray changes, commandActions;
   public final java.util.List<ChatItem> children = new java.util.ArrayList<>();
@@ -65,6 +65,7 @@ public final class ChatItem {
     ChatItem m = new ChatItem(j.optString("id"), j.optString("type"), j.optString("text"));
     m.status = j.optString("status");
     m.phase = j.optString("phase");
+    m.clientId = j.isNull("clientId") ? "" : j.optString("clientId");
     m.turnId = j.optString("turnId");
     switch (m.type) {
       case "userMessage":

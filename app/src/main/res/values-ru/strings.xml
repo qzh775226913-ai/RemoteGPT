@@ -650,4 +650,5 @@
     <string name="diagnostic_ssh_packet">Библиотека SSH отклонила полученный пакет.</string>
     <string name="diagnostic_android_network_blocked">Android сообщил о блокировке доступа к сети для этого приложения.</string>
     <string name="diagnostic_android_network_lost">Android сообщил об отключении сети по умолчанию для этого приложения.</string>
+    <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
 </resources>

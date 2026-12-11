@@ -90,6 +90,7 @@ class Host:
         self.pending = {}
         self.approvals = {}
         self.active = set()
+        self.active_turns = {}
         self.shutting_down = False
         self.sequence = 0
         self.initialized = False
@@ -233,6 +234,7 @@ class Host:
                                 self.initialization = result
                             if request == 'turn/start' and result.get('turn', {}).get('status', 'inProgress') == 'inProgress':
                                 self.active.add(request_thread)
+                                self.active_turns[request_thread] = result.get('turn', {}).get('id', '')
                             if request == 'turn/start' and request_thread in self.baselines:
                                 baseline, since = self.baselines[request_thread]
                                 updated = dict(baseline)
@@ -264,10 +266,17 @@ class Host:
                         self.active.add(thread)
                     if method == 'turn/started':
                         self.active.add(thread)
+                        self.active_turns[thread] = params.get('turn', {}).get('id', '')
                     if method in ('turn/completed', 'thread/closed'):
-                        self.active.discard(thread)
+                        completed = params.get('turn', {}).get('id', '')
+                        current = self.active_turns.get(thread, '')
+                        if method == 'thread/closed' or not current or not completed or current == completed:
+                            self.active.discard(thread)
+                            self.active_turns.pop(thread, None)
                         self.approvals = {k: v for k, v in self.approvals.items()
-                                          if v.get('params', {}).get('threadId') != thread}
+                                          if v.get('params', {}).get('threadId') != thread
+                                          or method != 'thread/closed' and completed
+                                          and v.get('params', {}).get('turnId') != completed}
                     if method == 'thread/closed':
                         self.baselines.pop(thread, None)
                     self.db.execute('INSERT INTO events(thread,body) VALUES (?,?)', (thread, json.dumps(value)))

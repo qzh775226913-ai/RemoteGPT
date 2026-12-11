@@ -195,6 +195,20 @@ class PersistentSessionTest(unittest.TestCase):
         self.assertFalse((self.home / 'answers').exists())
         self.assertTrue(c.request(5, 'remote/shutdownIfIdle')['result']['shutdown'])
 
+    def test_late_completion_keeps_new_turn_and_approval(self):
+        c = self.client()
+        c.request(2, 'thread/start')
+        c.request(3, 'test/events', events=[
+            dict(method='turn/started', params=dict(threadId='thread-1', turn=dict(id='new'))),
+            dict(id='new-approval', method='item/permissions/requestApproval',
+                 params=dict(threadId='thread-1', turnId='new')),
+            dict(method='turn/completed', params=dict(threadId='thread-1', turn=dict(id='old', status='completed'))),
+        ])
+        self.assertIn('error', c.request(4, 'remote/shutdownIfIdle'))
+        c.send(dict(id='new-approval', result=dict(permissions={}, scope='turn')))
+        c.request(5, 'echo')
+        self.assertIn('new-approval', (self.home / 'answers').read_text())
+
     def test_successful_turn_overrides_update_reconnect_configuration(self):
         c = self.client()
         c.request(2, 'thread/start')

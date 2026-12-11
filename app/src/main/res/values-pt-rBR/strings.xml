@@ -644,4 +644,5 @@
     <string name="diagnostic_ssh_packet">A biblioteca SSH rejeitou um pacote recebido.</string>
     <string name="diagnostic_android_network_blocked">O Android informou que o acesso à rede foi bloqueado para este app.</string>
     <string name="diagnostic_android_network_lost">O Android informou que a rede padrão deste app caiu.</string>
+    <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
 </resources>

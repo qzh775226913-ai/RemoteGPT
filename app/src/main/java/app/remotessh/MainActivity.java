@@ -551,6 +551,10 @@ public final class MainActivity extends Activity {
 
   private void loadOlderMessages() {
     int before=conversation.getHeight(),y=scroll.getScrollY();String thread=app.threadId;
+    if (app.history.hasMore() && historyLimit >= ToolActivityPresenter.present(app.displayItems(),app.turnId).size()) {
+      app.history.more(() -> { if (thread.equals(app.threadId) && !isDestroyed()) loadOlderMessages(); });
+      return;
+    }
     scroll.read();historyLimit+=60;historyRender=true;render();historyRender=false;
     conversation.post(()->{if(thread.equals(app.threadId)){scroll.scrollTo(0,y+Math.max(0,conversation.getHeight()-before));scheduleMedia();}});
   }
@@ -640,8 +644,9 @@ public final class MainActivity extends Activity {
       List<ChatItem> visibleItems = new ArrayList<>();
       List<ChatItem> presentation=ToolActivityPresenter.present(app.displayItems(),app.turnId);
       int start=Math.max(0,presentation.size()-historyLimit);
-      historyButton.setVisibility(start>0?View.VISIBLE:View.GONE);
-      ComposerRenderCache.text(historyButton,UiText.quantity(R.plurals.ui_earlier_messages, start));
+      historyButton.setVisibility(start>0 || app.history.hasMore()?View.VISIBLE:View.GONE);
+      historyButton.setEnabled(!app.historyState.loading);
+      ComposerRenderCache.text(historyButton,start > 0 ? UiText.quantity(R.plurals.ui_earlier_messages, start) : UiText.get(R.string.ui_load_older_messages));
       for (ChatItem source : presentation.subList(start,presentation.size())) {
         ChatItem snapshot = new ChatItem(source.id, source.type, source.text);
         snapshot.detail = source.detail; snapshot.status = source.status;

@@ -26,7 +26,8 @@
       "ForcedApprovalController",
       "ModelRefreshScheduler",
       "ThreadDirectory",
-      "ContextCompactionController"
+      "ContextCompactionController",
+      "ConversationHistory"
     ],
     "protocol_transport": [
       "SshTransport",
@@ -39,7 +40,8 @@
       "ConnectionFailure",
       "HostPins",
       "ThreadSnapshot",
-      "ConnectionPreflight"
+      "ConnectionPreflight",
+      "HistoryProtocol"
     ],
     "data_configuration": [
       "Profile",
@@ -63,7 +65,8 @@
       "ChatItem",
       "Json",
       "DiffSummary",
-      "ToolActivityPresenter"
+      "ToolActivityPresenter",
+      "ConversationRuntime"
     ],
     "ui": [
       "MainActivity",

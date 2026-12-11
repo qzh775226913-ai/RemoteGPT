@@ -632,4 +632,5 @@
     <string name="diagnostic_ssh_packet">SSH 라이브러리가 수신한 패킷을 거부했습니다.</string>
     <string name="diagnostic_android_network_blocked">Android가 이 앱의 네트워크 액세스가 차단되었다고 보고했습니다.</string>
     <string name="diagnostic_android_network_lost">Android가 이 앱의 기본 네트워크 연결이 끊어졌다고 보고했습니다.</string>
+    <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
 </resources>
