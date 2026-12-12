@@ -7,6 +7,33 @@ import org.json.*;
 final class ModelSettings {
   String model = "", managedModel = "", tier = "", cwd = "", status = "";
   boolean configKnown, explicitCatalog, globalFeaturesKnown, fastEnabled = true, globalFastEnabled = true;
+  boolean independentSpeed, requirementsKnown, ultraEnabled = true, globalUltraEnabled = true;
+  boolean allowed(String tier, String project) {
+    if (tier.isEmpty() || tier.equals(ServiceTierOptions.STANDARD)) return true;
+    if (!independentSpeed || ServiceTierOptions.isFast(tier)) return cwd.equals(project) ? fastEnabled : globalFastEnabled;
+    if ("ultrafast".equals(tier)) return cwd.equals(project) ? ultraEnabled : globalUltraEnabled;
+    return true;
+  }
+  void retainMissing(ModelSettings previous) {
+    if (!requirementsKnown) independentSpeed = previous.independentSpeed;
+    if (!globalFeaturesKnown || !requirementsKnown) {
+      globalUltraEnabled &= previous.globalUltraEnabled;
+      globalFastEnabled &= previous.globalFastEnabled;
+      ultraEnabled &= globalUltraEnabled;
+      fastEnabled &= globalFastEnabled;
+      globalFeaturesKnown |= previous.globalFeaturesKnown;
+    }
+    if (!configKnown && previous.configKnown && previous.cwd.equals(cwd)) {
+      model = previous.model; managedModel = previous.managedModel;
+      explicitCatalog = previous.explicitCatalog; tier = previous.tier; configKnown = true;
+      developerInstructions = previous.developerInstructions;
+      questionToolAllowed &= previous.questionToolAllowed;
+      fastEnabled &= previous.fastEnabled;
+      ultraEnabled &= previous.ultraEnabled;
+      globalFastEnabled &= previous.globalFastEnabled;
+      globalUltraEnabled &= previous.globalUltraEnabled;
+    }
+  }
   boolean questionToolSupported, questionToolAllowed = true;
   String developerInstructions = "";
 
@@ -33,11 +60,14 @@ final class ModelSettings {
       settings.configKnown = true;
       settings.developerInstructions = config.isNull("developer_instructions") ? "" : config.optString("developer_instructions");
       JSONObject features = config.optJSONObject("features");
+      if (features != null && !features.isNull("ultrafast_mode")) settings.ultraEnabled = features.optBoolean("ultrafast_mode");
       if (features != null && features.has("fast_mode") && !features.isNull("fast_mode"))
         settings.fastEnabled = features.optBoolean("fast_mode");
     } catch (Exception e) { settings.status = "远端默认配置暂不可用"; }
     try {
       JSONObject response = source.read(Json.obj("method", "configRequirements/read", "params", new JSONObject()));
+      settings.requirementsKnown = true;
+      settings.independentSpeed = response.optBoolean("supportsIndependentSpeedModes");
       JSONObject requirements = response.optJSONObject("requirements");
       if (requirements != null) {
         JSONObject features = requirements.optJSONObject("featureRequirements");
@@ -48,6 +78,10 @@ final class ModelSettings {
           settings.globalFastEnabled &= features.optBoolean("fast_mode");
           settings.fastEnabled &= settings.globalFastEnabled;
         }
+        if (features != null && !features.isNull("ultrafast_mode")) {
+          settings.globalUltraEnabled = features.optBoolean("ultrafast_mode");
+          settings.ultraEnabled &= settings.globalUltraEnabled;
+        }
         JSONObject defaults = Json.object(Json.object(requirements, "models"), "newThread");
         if (!defaults.isNull("model")) settings.managedModel = defaults.optString("model");
         if (!defaults.isNull("serviceTier")) settings.tier = defaults.optString("serviceTier");
@@ -55,7 +89,7 @@ final class ModelSettings {
     } catch (Exception ignored) { /* Older servers do not expose managed defaults. */ }
     try {
       Set<String> seen = new HashSet<>(); String cursor = "";
-      boolean enabled = settings.globalFastEnabled;
+      boolean enabled = settings.globalFastEnabled, ultra = settings.globalUltraEnabled;
       boolean questionToolSupported = false;
       do {
         JSONObject params = Json.obj("limit", 100);
@@ -65,6 +99,8 @@ final class ModelSettings {
         if (data == null) throw new IllegalStateException("远端功能列表缺少 data");
         for (int i = 0; i < data.length(); i++) {
           JSONObject feature = data.optJSONObject(i);
+          if (feature != null && feature.optString("name").equals("ultrafast_mode") && feature.has("enabled"))
+            ultra &= feature.optBoolean("enabled");
           if (feature != null && feature.optString("name").equals("fast_mode") && feature.has("enabled"))
             enabled = enabled && feature.optBoolean("enabled");
           if (feature != null && feature.optString("name").equals("default_mode_request_user_input")
@@ -73,6 +109,7 @@ final class ModelSettings {
         cursor = page.isNull("nextCursor") ? "" : page.optString("nextCursor");
         if (!cursor.isEmpty() && (!seen.add(cursor) || seen.size() > 1000)) throw new IllegalStateException("功能分页异常");
       } while (!cursor.isEmpty());
+      settings.globalUltraEnabled = ultra; settings.ultraEnabled &= ultra;
       settings.globalFastEnabled = enabled;
       settings.globalFeaturesKnown = true;
       settings.questionToolSupported=questionToolSupported;

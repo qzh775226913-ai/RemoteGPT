@@ -133,7 +133,7 @@ public final class RemoteApp extends Application {
   }
 
   boolean canResumeCurrentThread() {
-    return !connecting && readOnly && !threadId.isEmpty() && (canSwitchConversation()
+    return runtime.activity.directInput && !connecting && readOnly && !threadId.isEmpty() && (canSwitchConversation()
         || !replaying && replayThread.isEmpty() && reconnectThread.isEmpty() && resumes.canInterruptHistory());
   }
 
@@ -215,7 +215,8 @@ public final class RemoteApp extends Application {
       if (resume) { requestResume(id); return; }
       readOnly=true;busy=true;
       request("thread/read", Json.obj("threadId", id, "includeTurns", false), snapshot -> {
-        if (Json.object(Json.object(snapshot, "thread"), "status").optString("type").equals("active")) {
+        runtime.activity.snapshot(snapshot);
+        if (runtime.activity.directInput && Json.object(Json.object(snapshot, "thread"), "status").optString("type").equals("active")) {
           String provider = ProviderCatalog.threadProvider(snapshot);
           if (!provider.isEmpty()) modelProvider = provider;
           remoteRunning = true;
@@ -224,7 +225,7 @@ public final class RemoteApp extends Application {
           loadingStage="正在获取对话历史…";
           request("thread/read",Json.obj("threadId",id,"includeTurns",true),history->{
             applyThread(history,id,true);
-            request("thread/unsubscribe", Json.obj("threadId", id), ignored -> {});
+            if (runtime.activity.directInput) request("thread/unsubscribe", Json.obj("threadId", id), ignored -> {});
           });
           changed();
         }
@@ -794,10 +795,12 @@ public final class RemoteApp extends Application {
 
   public void refreshModels() {
     if (!connected || rpc == null || modelsLoading) return;
+    int owner = quotas.revision;
     modelsLoading = true;
     modelsStatus = "正在刷新模型…";
     changed();
     loadModelCatalog("", (refreshed, failure) -> {
+      if (owner != quotas.revision) return;
       modelsLoading = false;
       if (failure == null) {
         models = refreshed;
@@ -843,20 +846,7 @@ public final class RemoteApp extends Application {
       }, cwd);
       main.post(() -> {
         if (g != generation || client != rpc || revision != settingsRevision) return;
-        if (!refreshed.globalFeaturesKnown && modelSettings.globalFeaturesKnown) {
-          refreshed.globalFastEnabled &= modelSettings.globalFastEnabled;
-          refreshed.fastEnabled &= refreshed.globalFastEnabled;
-          refreshed.globalFeaturesKnown = true;
-        }
-        if (!refreshed.configKnown && modelSettings.configKnown && modelSettings.cwd.equals(cwd)) {
-          refreshed.model = modelSettings.model; refreshed.managedModel = modelSettings.managedModel;
-          refreshed.explicitCatalog = modelSettings.explicitCatalog;
-          refreshed.tier = modelSettings.tier; refreshed.configKnown = true;
-          refreshed.developerInstructions = modelSettings.developerInstructions;
-          refreshed.questionToolAllowed &= modelSettings.questionToolAllowed;
-          refreshed.fastEnabled &= modelSettings.fastEnabled;
-          refreshed.globalFastEnabled &= modelSettings.globalFastEnabled;
-        }
+        refreshed.retainMissing(modelSettings);
         modelSettings = refreshed; modelSettingsLoading = false; changed();
       });
     });
@@ -924,7 +914,7 @@ public final class RemoteApp extends Application {
     if (serviceTier.isEmpty()) return true;
     if (serviceTier.equals(ServiceTierOptions.STANDARD) && supportsServiceTier()) return true;
     JSONObject selected = selectedModel(model);
-    if (!supportsServiceTier() || !speedSelectionEnabled() || selected == null
+    if (!supportsServiceTier() || !modelSettings.allowed(serviceTier, currentProject()) || selected == null
         || ServiceTierOptions.supportedId(selected, serviceTier).isEmpty()) {
       error = "当前远端模型未提供所选速度档位，请在模型面板重新选择"; changed(); return false;
     }
@@ -1088,12 +1078,6 @@ public final class RemoteApp extends Application {
                               if (e != null) {
                                 if(failure!=null)failure.accept(e);
                                 if (quiet || method.startsWith("modelProvider/") && failure != null) return;
-                                if (method.equals("account/rateLimits/read")) {
-                                  usage.loading = false;
-                                  usage.status = "用量暂不可用：" + message(e);
-                                  changed();
-                                  return;
-                                }
                                 if (method.equals("turn/steer")) {
                                   steering = false;
                                   reportFailure(method, params, e);
@@ -1138,16 +1122,8 @@ public final class RemoteApp extends Application {
 
   public void refreshThreads(boolean more) { threadDirectory.refresh(more); }
 
-  public void refreshUsage() {
-    if (!connected || usage.loading) return;
-    usage.loading = true;
-    changed();
-    request("account/rateLimits/read", new JSONObject(), r -> {
-      usage.loading = false;
-      usage.update(r, true);
-      changed();
-    });
-  }
+  final UsageController quotas = new UsageController(this);
+  public void refreshUsage() { quotas.refresh(); }
 
   public String currentProject() {
     return !threadId.isEmpty() ? threadCwd : profile == null ? "" : profile.cwd;
@@ -1209,7 +1185,7 @@ public final class RemoteApp extends Application {
     checkpoint();
     boolean cached = conversationStore.contains(id) && loadedThreads.contains(id);
     select(id);
-    if (cached) { changed(); return; }
+    if (cached || !runtime.activity.directInput) { changed(); return; }
     loadingThread = id;
     requestResume(id);
   }
@@ -1280,6 +1256,8 @@ public final class RemoteApp extends Application {
     resumeDraftThread = "";
     if (!id.equals(threadId)) select(id);
     history.apply(r);
+    runtime.activity.snapshot(r);
+    readonly |= !runtime.activity.directInput;
     String provider = ProviderCatalog.threadProvider(r);
     if (!provider.isEmpty()) modelProvider = provider;
     if (!readonly && r.has("model") && !r.isNull("model")) model = r.optString("model");
@@ -1351,6 +1329,8 @@ public final class RemoteApp extends Application {
       profile.projects.add(cwd);
     }
     if (!conversationStore.isScoped()) { profile.lastThread = threadId; save(); }
+    if (!busy) runtime.activity.end(); else runtime.activity.begin(turnId);
+    if (quotas.scoped() && !readonly) refreshUsage();
     if (r.optBoolean("remoteReplay")) {
       // Acknowledge only after the baseline has been applied on the UI thread.
       // This prevents a very fast RPC response from racing event delivery.
@@ -1579,11 +1559,19 @@ public final class RemoteApp extends Application {
       main.post(this::restoreNext);
       return;
     }
+    if (method.equals("account/updated")) {
+      if (connected && !replaying) {
+        settingsRevision++; modelSettingsLoading = false; modelsLoading = false;
+        quotas.accountChanged();
+      }
+      return;
+    }
     if (method.equals("account/rateLimits/updated")) {
       usage.update(p, false);
       changed();
       return;
     }
+    if (!e.has("id") && runtime.activity.event(this, method, p)) { changed(); return; }
     if (method.equals("thread/tokenUsage/updated")) {
       contextUsage.update(p);
       changed();
@@ -1611,7 +1599,7 @@ public final class RemoteApp extends Application {
         readOnly = true;
         remoteRunning = false;
         clearServerRequests();
-        approvals.removeIf(ServerInteraction::standalone);
+        runtime.activity.end(); approvals.removeIf(ServerInteraction::standalone);
         state = "线程已释放，请接续";
         changed();
       }
@@ -1649,7 +1637,7 @@ public final class RemoteApp extends Application {
         busy = false;
         stopping = false;
         turnId = "";
-        clearServerRequests();
+        runtime.activity.end(); clearServerRequests();
         state = "已连接";
       }
     } else if (method.equals("turn/started") && !readOnly) {
@@ -1657,10 +1645,12 @@ public final class RemoteApp extends Application {
       busy = true;
       remoteRunning = true;
       turnId = Json.object(p, "turn").optString("id");
+      runtime.activity.begin(turnId);
       if (!historical) turns.providerTurnStarted(turnId);
       if (stopping) interrupt();
     } else if (method.equals("turn/completed")) {
       if (runtime.ignoreCompletion(turnId, Json.object(p, "turn"))) return;
+      runtime.activity.end();
       if (!historical && "completed".equals(Json.object(p, "turn").optString("status")))
         connectionRecovery.resetBudget();
       remoteRunning = false;

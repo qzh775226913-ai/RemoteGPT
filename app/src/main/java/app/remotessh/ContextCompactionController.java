@@ -13,7 +13,7 @@ final class ContextCompactionController {
   ContextCompactionController(RemoteApp app) { this.app = app; }
 
   boolean canStart() {
-    return app.connected && !app.threadId.isEmpty() && app.canSwitchConversation()
+    return app.runtime.activity.directInput && app.connected && !app.threadId.isEmpty() && app.canSwitchConversation()
         && !app.busy && !app.remoteRunning && !app.replaying && !app.attaching && !isCompressing();
   }
 

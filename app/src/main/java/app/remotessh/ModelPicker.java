@@ -210,10 +210,11 @@ final class ModelPicker {
       speedChoices.removeAllViews();
       String supported = ServiceTierOptions.supportedId(resolved, selected[2]);
       boolean revoked = !selected[2].isEmpty() && (!app.supportsServiceTier(selected[3])
-          || !selected[2].equals(ServiceTierOptions.STANDARD) && (!app.speedSelectionEnabled() || supported.isEmpty()));
+          || !selected[2].equals(ServiceTierOptions.STANDARD) && (!app.modelSettings.allowed(selected[2], app.currentProject()) || supported.isEmpty()));
       if (revoked) selected[2] = "";
       else if (!selected[2].isEmpty()) selected[2] = supported;
-      List<JSONObject> speeds = ServiceTierOptions.choices(resolved, app.supportsServiceTier(selected[3]), app.speedSelectionEnabled());
+      List<JSONObject> speeds = ServiceTierOptions.choices(resolved, app.supportsServiceTier(selected[3]), true);
+      speeds.removeIf(tier -> !app.modelSettings.allowed(tier.optString("id"), app.currentProject()));
       // Each option stays readable when a future server offers more than Fast.
       LinearLayout speedRows = ui.column();
       speedChoices.addView(speedRows, new LinearLayout.LayoutParams(-1, -2));
@@ -243,7 +244,7 @@ final class ModelPicker {
       if (!selected[2].isEmpty() && !selected[2].equals(ServiceTierOptions.STANDARD) && speedDetail.isEmpty())
         speedDetail = UiText.get(R.string.ui_remote_tier) + selected[2] + UiText.get(R.string.ui_applies_next_turn);
       if (!app.supportsServiceTier(selected[3])) speedDetail = UiText.get(R.string.ui_no_speed_options_were_provided_you_can_use_the_remote_default);
-      else if (!app.speedSelectionEnabled()) speedDetail += UiText.get(R.string.ui_speed_selection_is_disabled_on_the_server);
+      else if (!app.speedSelectionEnabled() && !app.modelSettings.independentSpeed) speedDetail += UiText.get(R.string.ui_speed_selection_is_disabled_on_the_server);
       else if (resolved == null) speedDetail += app.modelSettingsLoading ? UiText.get(R.string.ui_checking_the_remote_default_model) : UiText.get(R.string.ui_select_a_model_or_wait_for_automatic_synchronization_to_confirm_s);
       else if (ServiceTierOptions.tiers(resolved).isEmpty()) speedDetail += UiText.get(R.string.ui_this_model_offers_no_additional_speed_tiers);
       if (revoked) speedDetail = UiText.get(R.string.ui_the_selected_speed_is_no_longer_available_using_the_remote_defaul) + speedDetail;

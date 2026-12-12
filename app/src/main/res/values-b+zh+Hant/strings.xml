@@ -646,4 +646,12 @@
     <string name="ui_form_submit">提交</string>
     <string name="ui_permission_profiles">伺服器權限設定</string>
     <string name="ui_permission_profiles_unavailable">遠端未傳回可用權限設定，可使用現有權限選項。</string>
+    <string name="ui_usage_unavailable">此對話暫無可用的用量資料</string>
+    <string name="ui_usage_limited">用量已受限</string>
+    <string name="ui_buffering">正在檢查回覆…</string>
+    <string name="ui_auto_review_status">自動審查</string>
+    <string name="ui_effective_settings">實際生效的設定</string>
+    <string name="ui_activity_details">任務進度與設定</string>
+    <string name="ui_agent_threads">子代理</string>
+    <string name="ui_agent_read_only">子代理 · 僅可檢視</string>
 </resources>

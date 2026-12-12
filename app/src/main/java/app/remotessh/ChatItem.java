@@ -141,6 +141,14 @@ public final class ChatItem {
             m.images.add("data:" + block.optString("mimeType") + ";base64," + block.optString("data"));
         }
         break;
+      case "collabAgentToolCall":
+      case "subAgentActivity":
+        m.text = j.optString("agentPath", j.optString("tool", m.type));
+        StringBuilder info = new StringBuilder();
+        for (String field : new String[]{"kind","model","reasoningEffort","prompt","agentThreadId","receiverThreadIds","agentsStates"})
+          if (!j.isNull(field)) info.append(j.opt(field)).append('\n');
+        m.detail = info.toString().trim();
+        break;
       case "webSearch":
         m.text = "搜索 · " + j.optString("query");
         break;

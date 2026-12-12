@@ -98,7 +98,7 @@ public final class MainActivity extends Activity {
         public void run() {
           if (app.currentThreadRunning() && busyLabel != null && scroll != null && scroll.isFollowing())
             busyLabel.setText(
-                (app.state.startsWith("正在停止") ? UiText.get(R.string.ui_stopping) : UiText.get(R.string.ui_processing))
+                ActivityDetails.stage(app)
                     + new String[] {"·", "··", "···"}[pulse++ % 3]);
           if (++pollTick % 7 == 0) app.pollReadOnly();
           if (pollTick % 22 == 0 && app.connected && browser != null && browser.isShowing()) app.refreshThreads(false);
@@ -394,6 +394,7 @@ public final class MainActivity extends Activity {
     conversation.addView(
         messages, new LinearLayout.LayoutParams(wide ? dp(Math.min(740, available)) : -1, -2));
     busyLabel = text(UiText.get(R.string.ui_processing_14), 14, muted);
+    busyLabel.setOnClickListener(v -> ActivityDetails.show(this, app));
     busyLabel.setPadding(dp(16), 0, dp(16), dp(8));
     conversation.addView(
         busyLabel, new LinearLayout.LayoutParams(wide ? dp(Math.min(740, available)) : -1, -2));
@@ -605,7 +606,7 @@ public final class MainActivity extends Activity {
     String project = app.currentProject();
     ComposerRenderCache.text(projectLabel,UiText.get(R.string.ui_project_1_s, project.isEmpty() ? UiText.get(R.string.ui_remote_default_directory) : project));
     projectLabel.setVisibility(app.profile == null ? View.GONE : View.VISIBLE);
-    ComposerRenderCache.text(usageLabel,app.usage.summary());
+    ComposerRenderCache.text(usageLabel,app.quotas.current().summary());
     usageLabel.setVisibility(app.connected ? View.VISIBLE : View.GONE);
     boolean recovering=app.recoveryInProgress();
     readOnlyBar.setVisibility((!app.threadId.isEmpty() && (!app.connected || app.readOnly) || app.connecting || recovering)?View.VISIBLE:View.GONE);
@@ -613,7 +614,7 @@ public final class MainActivity extends Activity {
         (!app.connected && !app.connecting && !recovering && !app.busy));
     updateRecoveryButton(resumeButton,resumeSpinner,app.connecting || app.replaying || app.resumingCurrentThread(),
         app.connecting?UiText.get(R.string.ui_connecting):app.replaying?UiText.get(R.string.ui_synchronizing):UiText.get(R.string.ui_resuming),
-        app.connected?UiText.get(R.string.ui_resume):UiText.get(R.string.ui_reconnect_and_resume));
+        app.connected?UiText.get(app.runtime.activity.directInput ? R.string.ui_resume : R.string.ui_agent_read_only):UiText.get(R.string.ui_reconnect_and_resume));
     input.setEnabled(true);
     CharSequence hint=app.readOnly ? UiText.get(R.string.ui_prepare_a_message_resume_before_sending) : UiText.get(R.string.ui_send_message);
     if(!TextUtils.equals(input.getHint(),hint))input.setHint(hint);
@@ -1488,14 +1489,14 @@ public final class MainActivity extends Activity {
 
   private void usageInfo() {
     AlertDialog dialog = new AlertDialog.Builder(this).setTitle(UiText.get(R.string.ui_remaining_usage))
-        .setMessage(app.usage.details()).setPositiveButton(UiText.get(R.string.ui_close), null)
+        .setMessage(app.quotas.current().details()).setPositiveButton(UiText.get(R.string.ui_close), null)
         .setNeutralButton(UiText.get(R.string.ui_refresh), null).create();
     dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> app.refreshUsage()));
     Runnable update = new Runnable() {
       public void run() {
         if (!dialog.isShowing()) return;
-        dialog.setMessage(app.usage.loading ? UiText.get(R.string.ui_loading_remaining_usage) : app.usage.details());
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(app.connected && !app.usage.loading);
+        dialog.setMessage(app.quotas.current().loading ? UiText.get(R.string.ui_loading_remaining_usage) : app.quotas.current().details());
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(app.connected && !app.quotas.current().loading);
         app.main.postDelayed(this, 300);
       }
     };

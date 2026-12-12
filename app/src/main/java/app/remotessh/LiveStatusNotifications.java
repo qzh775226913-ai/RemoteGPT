@@ -112,6 +112,7 @@ public final class LiveStatusNotifications {
     if (app.replaying) return UiText.get(R.string.ui_synchronizing);
     if (!app.approvals.isEmpty()) return isApproval(app.approvals.get(0)) ? UiText.get(R.string.ui_awaiting_approval_367) : UiText.get(R.string.ui_awaiting_answer_368);
     if (app.state.startsWith("正在停止")) return UiText.get(R.string.ui_stopping_369);
+    if (app.runtime.activity.buffering != null || !app.runtime.activity.reviews.isEmpty() || app.runtime.activity.plan != null) return ActivityDetails.stage(app);
     ChatItem item = latest(app);
     if (item != null) {
       if (item.type.equals("reasoning")) return UiText.get(R.string.ui_thinking);

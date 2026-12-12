@@ -662,4 +662,12 @@
     <string name="ui_form_submit">Submit</string>
     <string name="ui_permission_profiles">Server permission profiles</string>
     <string name="ui_permission_profiles_unavailable">No available profiles were returned. You can use the existing permission options.</string>
+    <string name="ui_usage_unavailable">Usage unavailable for this conversation</string>
+    <string name="ui_usage_limited">Usage restricted</string>
+    <string name="ui_buffering">Checking the response…</string>
+    <string name="ui_auto_review_status">Automatic review</string>
+    <string name="ui_effective_settings">Active settings</string>
+    <string name="ui_activity_details">Task progress and settings</string>
+    <string name="ui_agent_threads">Subagents</string>
+    <string name="ui_agent_read_only">Subagent · View only</string>
 </resources>

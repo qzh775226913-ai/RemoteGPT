@@ -264,6 +264,15 @@ class Host:
                         self.approvals.pop(str(params.get('requestId')), None)
                     if method == 'thread/status/changed' and params.get('status', {}).get('type') == 'active':
                         self.active.add(thread)
+                    if method == 'thread/settings/updated' and thread in self.baselines:
+                        baseline, since = self.baselines[thread]
+                        settings = params.get('threadSettings') or {}
+                        updated = dict(baseline)
+                        for key in ('model', 'modelProvider', 'serviceTier', 'approvalPolicy',
+                                    'approvalsReviewer', 'activePermissionProfile', 'cwd', 'effort', 'sandboxPolicy'):
+                            if key in settings:
+                                updated[{'effort': 'reasoningEffort', 'sandboxPolicy': 'sandbox'}.get(key, key)] = settings[key]
+                        self.baselines[thread] = (updated, since)
                     if method == 'turn/started':
                         self.active.add(thread)
                         self.active_turns[thread] = params.get('turn', {}).get('id', '')

@@ -27,7 +27,9 @@
       "ModelRefreshScheduler",
       "ThreadDirectory",
       "ContextCompactionController",
-      "ConversationHistory"
+      "ConversationHistory",
+      "UsageController",
+      "ThreadActivity"
     ],
     "protocol_transport": [
       "SshTransport",
@@ -136,7 +138,10 @@
       "PermissionGrantForm",
       "ElicitationForm",
       "PermissionProfilesDialog",
-      "McpLoginDialog"
+      "McpLoginDialog",
+      "ActivityDetails",
+      "ConversationWindow",
+      "RelatedThreads"
     ],
     "media": [
       "FileAttachment",

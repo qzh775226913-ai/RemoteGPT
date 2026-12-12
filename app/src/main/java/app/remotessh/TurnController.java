@@ -78,6 +78,7 @@ final class TurnController {
               return;
             }
             app.threadId = created;
+            app.runtime.activity.snapshot(r);
             app.providerConfig = route;
             if (!confirmed.isEmpty()) app.modelProvider = confirmed;
             app.threadCwd = Json.object(r, "thread").optString("cwd", r.optString("cwd", app.profile.cwd));
@@ -94,6 +95,7 @@ final class TurnController {
             app.saveServiceTier();
             app.profile.lastThread = app.threadId;
             app.rememberLoadedThread();
+            if (app.quotas.scoped()) app.refreshUsage();
             app.threadTitle = text;
             app.save();
             startMessage(text, attachments, files);
@@ -273,6 +275,7 @@ final class TurnController {
 
   private void startTurn(String text, List<String> attachments, Runnable accepted,
       java.util.function.Consumer<Throwable> failure, ProviderAttempt attempt) {
+    int settingsRevision = app.runtime.activity.settingsRevision;
     final PermissionMode sentPermission = app.permissionMode;
     final ForcedApprovalController.State forceGrant = app.forcedApprovalState;
     final long forceRevision = forceGrant.revision;
@@ -305,6 +308,7 @@ final class TurnController {
         "turn/start",
         params,
         r -> {
+          if (settingsRevision == app.runtime.activity.settingsRevision) {
           if (params.has("serviceTier")) {
             app.effectiveServiceTier = params.optString("serviceTier");
             // A selection changed while the request was pending belongs to the next turn.
@@ -312,13 +316,18 @@ final class TurnController {
           }
           if (params.has("model")) app.effectiveModel = params.optString("model");
           if(sentPermission!=PermissionMode.INHERIT)app.effectivePermissionMode=sentPermission;
+          if (params.has("effort")) app.runtime.activity.effort = params.optString("effort");
+          if (params.has("permissions")) app.runtime.activity.profile = params.optString("permissions");
+          else if (params.has("sandboxPolicy")) app.runtime.activity.profile = "";
+          }
           app.forcedApprovals.permissionApplied(sentPermission, forceGrant, forceRevision);
           app.saveServiceTier();
           app.unsentText = "";
           app.draftImages.removeAll(attachments);
           for (String path : attachments) app.draftImagePreviews.remove(path);
           JSONObject turn = Json.object(r, "turn");
-          if (app.busy) {
+          if (app.busy && (app.turnId.isEmpty() || app.turnId.equals(turn.optString("id")))
+              && !app.runtime.completedTurns.contains(turn.optString("id"))) {
             app.turnId = turn.optString("id");
             if (app.stopping) app.interrupt();
           }

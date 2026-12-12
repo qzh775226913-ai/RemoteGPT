@@ -13,13 +13,22 @@ final class ConversationHub {
 
   void show() {
     new AlertDialog.Builder(activity).setTitle(UiText.get(R.string.ui_conversation_information))
-        .setItems(new String[] {UiText.get(R.string.ui_current_project_and_conversation),
-            UiText.get(R.string.ui_available_skills), UiText.get(R.string.ui_mcp_servers)},
+        .setItems(menu(),
             (d, which) -> {
               if (which == 0) details();
               else if (which == 1) skills();
-              else mcp();
+              else if (which == 2) mcp();
+              else if (which == 3) ActivityDetails.show(activity, app);
+              else new RelatedThreads(activity, app);
             }).show();
+  }
+
+  private String[] menu() {
+    List<String> choices = new ArrayList<>(Arrays.asList(UiText.get(R.string.ui_current_project_and_conversation),
+        UiText.get(R.string.ui_available_skills), UiText.get(R.string.ui_mcp_servers)));
+    if (app.connected) choices.add(UiText.get(R.string.ui_activity_details));
+    if (app.connected && !app.threadId.isEmpty() && app.history.supported()) choices.add(UiText.get(R.string.ui_agent_threads));
+    return choices.toArray(new String[0]);
   }
 
   private void details() {
