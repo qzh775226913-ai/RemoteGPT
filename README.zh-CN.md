@@ -4,12 +4,9 @@
 
 在 Android 手机上通过图形界面操作远端 Codex。Codex 运行和账户登录保留在服务器，手机通过 SSH 连接。
 
-**[下载 APK · 1.1.2](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v1.1.2/RemoteGPT-1.1.2-Android-universal-debug.apk)** · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/qzh775226913-ai/RemoteGPT/issues)
+**[下载 APK · 2.0.0](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v2.0.0/RemoteGPT-2.0.0-Android-universal-debug.apk)** · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/qzh775226913-ai/RemoteGPT/issues)
 
-稳定发布版本：**1.1.2 / versionCode 92**。支持 Android 8+。
-
-当前源码版本为 **2.0.0 / versionCode 105**。[查看 2.0.0 更新内容](docs/releases/2.0.0.md)
-
+稳定版 **2.0.0 / versionCode 105** 支持 Android 8 及以上。[查看 2.0.0 更新内容](docs/releases/2.0.0.md)
 
 ## 界面
 

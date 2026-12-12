@@ -4,12 +4,9 @@ English · [简体中文](README.zh-CN.md)
 
 A native Android app to remotely control OpenAI Codex over SSH. Manage coding sessions, approve commands, browse projects, and transfer files directly from your phone.
 
-**[Download APK · 1.1.2](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v1.1.2/RemoteGPT-1.1.2-Android-universal-debug.apk)** · [Changelog](CHANGELOG.md) · [Issues](https://github.com/qzh775226913-ai/RemoteGPT/issues)
+**[Download APK · 2.0.0](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v2.0.0/RemoteGPT-2.0.0-Android-universal-debug.apk)** · [Changelog](CHANGELOG.md) · [Issues](https://github.com/qzh775226913-ai/RemoteGPT/issues)
 
-Stable release: **1.1.2 / versionCode 92**. Android 8+.
-
-The current source is **2.0.0 / versionCode 105**. [What’s new in 2.0.0](docs/releases/2.0.0.md)
-
+**2.0.0 / versionCode 105** runs on Android 8 and later. [What’s new in 2.0.0](docs/releases/2.0.0.md)
 
 ## Screens
 
