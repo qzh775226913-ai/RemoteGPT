@@ -9,6 +9,10 @@ final class HistoryProtocol {
 
   static void request(RpcClient rpc, String method, JSONObject params, boolean paging,
       BiConsumer<JSONObject, Throwable> callback) {
+    if (paging && method.equals("thread/turns/list") && params.has("cursor")) {
+      new OlderTurns(rpc, params, callback).load();
+      return;
+    }
     boolean read = method.equals("thread/read") && params.optBoolean("includeTurns");
     boolean resume = method.equals("thread/resume") || method.equals("thread/fork");
     if (!paging || !read && !resume) { rpc.request(method, params, callback); return; }

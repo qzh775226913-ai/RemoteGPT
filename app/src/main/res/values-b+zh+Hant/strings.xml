@@ -632,7 +632,7 @@
     <string name="diagnostic_ssh_packet">SSH 程式庫拒絕了收到的封包。</string>
     <string name="diagnostic_android_network_blocked">Android 回報這個應用程式的網路存取受到限制。</string>
     <string name="diagnostic_android_network_lost">Android 回報這個應用程式的預設網路已中斷。</string>
-    <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
+    <string name="ui_history_page_failed">無法載入此頁歷史記錄，請重試。</string>
     <string name="ui_permission_subset">勾選要授予的權限，未勾選的權限將被拒絕。</string>
     <string name="ui_grant_session">授權持續至對話結束（未勾選時僅限本輪）</string>
     <string name="ui_human_required">此操作需要您當次親自確認。</string>

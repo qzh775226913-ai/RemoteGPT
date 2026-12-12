@@ -12,12 +12,18 @@ final class TurnController {
 
   TurnController(RemoteApp app) { this.app = app; }
 
+  private boolean inputBlocked() {
+    return app.runtime.serverQueue.pending || app.runtime.changingThread || app.runtime.archived
+        || !app.runtime.activity.directInput || app.replaying || app.recoveryInProgress()
+        || app.isRestartingRemote() || !app.connected || app.readOnly || app.attaching;
+  }
+
   public boolean send(String text) {
     return sendPayload(text,new ArrayList<>(app.draftImages),new ArrayList<>(app.draftFiles));
   }
 
   private boolean sendPayload(String text,List<String> attachments,List<FileAttachment> files) {
-    if (app.runtime.serverQueue.pending || app.runtime.changingThread || app.runtime.archived || !app.runtime.activity.directInput || app.isRestartingRemote() || app.recoveryInProgress() || app.replaying || !app.connected || app.busy || app.readOnly || app.attaching || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return false;
+    if (inputBlocked() || app.busy || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return false;
     String provider = app.modelProvider;
     if (app.threadId.isEmpty() && app.providers.needsModel(provider) && app.model.isEmpty()) {
       app.model = app.providers.defaultModel(provider);
@@ -214,7 +220,7 @@ final class TurnController {
     restoreQueuedAttachments(pendingMessages.remove(queueKey()));readyMessages.remove(queueKey());app.changed();
   }
   public void sendQueuedMessage() {
-    if (app.runtime.serverQueue.pending || app.runtime.changingThread || !app.connected || app.busy || app.readOnly || app.attaching || app.steering || app.isRestartingRemote() || app.recoveryInProgress() || app.threadId.isEmpty() || !app.validateServiceTier()) return;
+    if (inputBlocked() || app.busy || app.steering || app.threadId.isEmpty() || !app.validateServiceTier()) return;
     PendingMessage message=pendingMessages.remove(queueKey());readyMessages.remove(queueKey());
     if(message!=null) {
       restoreQueuedAttachments(message);
@@ -238,7 +244,7 @@ final class TurnController {
   }
 
   public boolean canSteer() {
-    return !app.runtime.serverQueue.pending && !app.runtime.changingThread && !app.replaying && !app.recoveryInProgress() && !app.attaching && app.connected && app.busy && !app.readOnly && !app.steering && !app.stopping && !app.turnId.isEmpty();
+    return !inputBlocked() && app.busy && !app.steering && !app.stopping && !app.turnId.isEmpty();
   }
 
   public boolean steer(String text) {
@@ -281,6 +287,10 @@ final class TurnController {
 
   private void startTurn(String text, List<String> attachments, Runnable accepted,
       java.util.function.Consumer<Throwable> failure, ProviderAttempt attempt) {
+    // Both callers start from idle. Retire a leftover ID before exposing the new
+    // submission, so only an event received after this point can outrank its reply.
+    app.runtime.rememberCompleted(app.turnId);
+    app.turnId = "";
     int settingsRevision = app.runtime.activity.settingsRevision;
     final PermissionMode sentPermission = app.permissionMode;
     final ForcedApprovalController.State forceGrant = app.forcedApprovalState;
@@ -316,16 +326,16 @@ final class TurnController {
         params,
         r -> {
           if (settingsRevision == app.runtime.activity.settingsRevision) {
-          if (params.has("serviceTier")) {
-            app.effectiveServiceTier = params.optString("serviceTier");
-            // A selection changed while the request was pending belongs to the next turn.
-            app.tierOverrideApplied = !ServiceTierOptions.same(params.optString("serviceTier"), sentDefaultTier);
-          }
-          if (params.has("model")) app.effectiveModel = params.optString("model");
-          if(sentPermission!=PermissionMode.INHERIT)app.effectivePermissionMode=sentPermission;
-          if (params.has("effort")) app.runtime.activity.effort = params.optString("effort");
-          if (params.has("permissions")) app.runtime.activity.profile = params.optString("permissions");
-          else if (params.has("sandboxPolicy")) app.runtime.activity.profile = "";
+            if (params.has("serviceTier")) {
+              app.effectiveServiceTier = params.optString("serviceTier");
+              // A selection changed while the request was pending belongs to the next turn.
+              app.tierOverrideApplied = !ServiceTierOptions.same(params.optString("serviceTier"), sentDefaultTier);
+            }
+            if (params.has("model")) app.effectiveModel = params.optString("model");
+            if(sentPermission!=PermissionMode.INHERIT)app.effectivePermissionMode=sentPermission;
+            if (params.has("effort")) app.runtime.activity.effort = params.optString("effort");
+            if (params.has("permissions")) app.runtime.activity.profile = params.optString("permissions");
+            else if (params.has("sandboxPolicy")) app.runtime.activity.profile = "";
           }
           app.forcedApprovals.permissionApplied(sentPermission, forceGrant, forceRevision);
           app.saveServiceTier();

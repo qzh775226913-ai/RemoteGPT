@@ -45,7 +45,8 @@
       "ThreadSnapshot",
       "ConnectionPreflight",
       "HistoryProtocol",
-      "ServerInteraction"
+      "ServerInteraction",
+      "OlderTurns"
     ],
     "data_configuration": [
       "Profile",

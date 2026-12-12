@@ -306,13 +306,13 @@ public final class RemoteApp extends Application {
   }
 
   public void pollReadOnly() {
-    if (!connected || !readOnly || busy || readPolling || rpc == null || threadId.isEmpty() || threadId.equals(loadingThread)) return;
+    if (!connected || !readOnly || busy || readPolling || historyState.loading || rpc == null || threadId.isEmpty() || threadId.equals(loadingThread)) return;
     final String id = threadId;
     final long revision = statusRevision;
     readPolling = true;
     requestQuiet("thread/read", Json.obj("threadId", id, "includeTurns", true), r -> {
       readPolling = false;
-      if (!id.equals(threadId) || !readOnly || busy || revision != statusRevision) return;
+      if (conversationStore.isScoped() || !id.equals(threadId) || !readOnly || busy || historyState.loading || revision != statusRevision) return;
       history.refresh(r, id);
     }, e -> { readPolling = false; });
   }
@@ -1032,7 +1032,6 @@ public final class RemoteApp extends Application {
       String method, JSONObject params, java.util.function.Consumer<JSONObject> success) {
     request(method,params,success,null);
   }
-
   void request(String method,JSONObject params,java.util.function.Consumer<JSONObject> success,java.util.function.Consumer<Throwable> failure) {
     request(method,params,success,failure,false);
   }
@@ -1256,6 +1255,7 @@ public final class RemoteApp extends Application {
     resumeDraftThread = "";
     if (!id.equals(threadId)) select(id);
     history.apply(r);
+    if (r.optBoolean("remoteReplay")) runtime.completedTurns.clear();
     runtime.activity.snapshot(r);
     readonly |= !runtime.activity.directInput;
     String provider = ProviderCatalog.threadProvider(r);
@@ -1295,6 +1295,7 @@ public final class RemoteApp extends Application {
       for (int i = 0; i < turns.length(); i++) {
         JSONObject turn = turns.optJSONObject(i);
         if (turn == null) continue;
+        if (!turn.optString("status").equals("inProgress") && !turn.isNull("status")) runtime.rememberCompleted(turn.optString("id"));
         for (ChatItem incoming : snapshot.turns.get(i)) {
           if (incoming.type.equals("reasoning")) {
             preserveReasoning(incoming, knownReasoning.get(incoming.id));
@@ -1479,13 +1480,14 @@ public final class RemoteApp extends Application {
       }
       Runnable accepted=()->{interactions.answered(req,result);saveInteractions();answering.remove(req);dismissSavedQuestion(req);};
       if(busy && !turnId.isEmpty()) {
-        request("turn/steer",Json.obj("threadId",threadId,"expectedTurnId",turnId,"input",new JSONArray().put(Json.obj("type","text","text",text.toString()))),r->{accepted.run();changed();},failure);
+        request("turn/steer",Json.obj("threadId",threadId,"expectedTurnId",turnId,"clientUserMessageId",UUID.randomUUID().toString(),"input",new JSONArray().put(Json.obj("type","text","text",text.toString()))),r->{accepted.run();changed();},failure);
       }else {
         if(!validateServiceTier()){answering.remove(req);return;}
         busy=true;stopping=false;state="正在提交回答…";unsentText=text.toString();
         turns.startTurn(text.toString(),Collections.emptyList(),accepted,failure);
       }
     };
+    if (!runtime.activity.directInput || runtime.archived) { answering.remove(req); changed(); return; }
     if(readOnly)request("thread/resume",Json.obj("threadId",threadId),r->{applyThread(r,threadId,false);send.run();},failure);
     else send.run();
   }
@@ -1646,6 +1648,7 @@ public final class RemoteApp extends Application {
         state = "已连接";
       }
     } else if (method.equals("turn/started") && !readOnly) {
+      if (runtime.completedTurns.contains(Json.object(p,"turn").optString("id"))) return;
       for(JSONObject req:new ArrayList<>(approvals))if(ConversationJournal.savedQuestion(req))dismissSavedQuestion(req);
       busy = true;
       remoteRunning = true;
@@ -1654,7 +1657,11 @@ public final class RemoteApp extends Application {
       if (!historical) turns.providerTurnStarted(turnId);
       if (stopping) interrupt();
     } else if (method.equals("turn/completed")) {
-      if (runtime.ignoreCompletion(turnId, Json.object(p, "turn"))) return;
+      JSONObject turn = Json.object(p, "turn");
+      if (runtime.ignoreCompletion(turnId, turn)) {
+        if (!historical && turnId.isEmpty()) turns.providerTurnCompleted(turn);
+        return;
+      }
       runtime.activity.end();
       if (!historical && "completed".equals(Json.object(p, "turn").optString("status")))
         connectionRecovery.resetBudget();
@@ -1663,7 +1670,6 @@ public final class RemoteApp extends Application {
       stopping = false;
       turnId = "";
       clearServerRequests();
-      JSONObject turn = Json.object(p, "turn");
       // Some servers deliver the final summary only in the turn snapshot.
       JSONArray completedItems = turn.optJSONArray("items");
       if (completedItems != null) for (int i = 0; i < completedItems.length(); i++) {
@@ -1707,7 +1713,7 @@ public final class RemoteApp extends Application {
       ChatItem incoming = ChatItem.from(Json.object(p, "item"));
       incoming.turnId=p.optString("turnId",incoming.turnId.isEmpty()?turnId:incoming.turnId);
       if (incoming.type.equals("reasoning")) incoming.status = method.equals("item/completed") ? "completed" : "inProgress";
-      if (incoming.user()) unsentText = "";
+      if (incoming.user() && incoming.clientId.isEmpty()) unsentText = "";
       ChatItem old = find(incoming.id);
       if(old!=null && p.optString("turnId").isEmpty() && Json.object(p,"item").optString("turnId").isEmpty())incoming.turnId=old.turnId;
       if (old == null && incoming.user())
@@ -1717,6 +1723,7 @@ public final class RemoteApp extends Application {
             old = m;
             break;
           }
+      if (incoming.user() && old != null && old.id.startsWith("local-")) unsentText = "";
       if (old == null) items.add(incoming);
       else {
         int i = items.indexOf(old);

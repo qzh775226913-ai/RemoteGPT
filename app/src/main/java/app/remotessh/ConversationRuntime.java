@@ -24,11 +24,14 @@ final class ConversationRuntime {
   final java.util.Map<String, JSONObject> elicitationDrafts = new java.util.HashMap<>();
   final LinkedHashSet<String> completedTurns = new LinkedHashSet<>();
 
+  boolean rememberCompleted(String id) {
+    if (id.isEmpty() || !completedTurns.add(id)) return false;
+    if (completedTurns.size() > 256) completedTurns.remove(completedTurns.iterator().next());
+    return true;
+  }
+
   boolean ignoreCompletion(String current, JSONObject turn) {
     String id = turn.optString("id");
-    if (id.isEmpty()) return false;
-    if (!current.isEmpty() && !current.equals(id) || !completedTurns.add(id)) return true;
-    if (completedTurns.size() > 256) completedTurns.remove(completedTurns.iterator().next());
-    return false;
+    return !id.isEmpty() && (!rememberCompleted(id) || !current.isEmpty() && !current.equals(id));
   }
 }

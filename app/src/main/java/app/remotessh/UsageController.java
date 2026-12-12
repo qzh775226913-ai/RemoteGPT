@@ -12,6 +12,7 @@ final class UsageController {
 
   UsageLimits current() {
     if (!scoped() && (app.modelProvider.isEmpty() || !app.threadId.isEmpty() || !app.history.supported())) return app.usage;
+    if (!app.runtime.limits.loading && (app.threadId.isEmpty() || app.readOnly)) app.runtime.limits.unavailable = true;
     return app.runtime.limits;
   }
 

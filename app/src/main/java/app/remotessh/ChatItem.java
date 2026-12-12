@@ -7,6 +7,7 @@ public final class ChatItem {
   final java.util.Map<String,String> imageFallbacks = new java.util.LinkedHashMap<>();
   public String id, type, text = "", detail = "", status = "";
   public String phase = "", turnId = "", clientId = "";
+  boolean deferred;
   public JSONObject interaction;
   public JSONArray changes, commandActions;
   public final java.util.List<ChatItem> children = new java.util.ArrayList<>();
@@ -155,6 +156,8 @@ public final class ChatItem {
       default:
         if (m.text.isEmpty()) m.text = m.type;
     }
+    m.deferred = j.optBoolean("outputDeferred");
+    if (m.deferred) m.detail = "";
     return m;
   }
 }

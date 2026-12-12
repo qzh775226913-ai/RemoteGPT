@@ -47,6 +47,24 @@ public class Protocol177QueueTest {
     } finally { rpc.close(); }
   }
 
+  @Test public void localQueueIsRetainedWhileDirectInputIsBlockedOrReplaying() {
+    RemoteApp app=(RemoteApp)RuntimeEnvironment.getApplication();
+    app.connected=true; app.busy=true; app.profile=new Profile(); app.threadId="A"; app.turnId="run";
+    assertTrue(app.queueMessage("later"));
+    app.runtime.activity.directInput=false;
+    assertFalse(app.canSteer());
+    app.busy=false;
+    app.sendQueuedMessage();
+    assertEquals("later",app.queuedMessage());
+    app.runtime.activity.directInput=true; app.replaying=true;
+    app.sendQueuedMessage();
+    assertEquals("later",app.queuedMessage());
+    app.replaying=false; app.runtime.archived=true;
+    app.sendQueuedMessage();
+    assertEquals("later",app.queuedMessage());
+    assertFalse(app.busy);
+  }
+
   @Test public void editedOutReferencesDisappearAndForkBoundariesAreExclusive() {
     RemoteApp app=(RemoteApp)RuntimeEnvironment.getApplication(); app.threadId="source";
     PluginDirectory.insert(app,"skill","report","/project/report/SKILL.md");

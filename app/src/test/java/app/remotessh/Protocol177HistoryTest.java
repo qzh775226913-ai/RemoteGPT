@@ -71,4 +71,47 @@ public class Protocol177HistoryTest {
         Json.obj("id", "server", "type", "userMessage", "clientId", "two", "content", new JSONArray().put(Json.obj("type", "text", "text", "same"))))));
     assertEquals(2, app.items.size()); assertSame(first, app.items.get(0)); assertEquals("server", app.items.get(1).id);
   }
+
+  @Test public void olderPageWaitsForAllItemCursorsAndRetainsDeferredIdentity() throws Exception {
+    PipedOutputStream server = new PipedOutputStream();
+    PipedInputStream incoming = new PipedInputStream();
+    BlockingQueue<JSONObject> requests = new LinkedBlockingQueue<>();
+    RpcClient rpc = new RpcClient(new PipedInputStream(server),new PipedOutputStream(incoming),new RpcClient.Events(){
+      public void onEvent(JSONObject event) {}
+      public void onClosed(Exception error) {}
+    });
+    Thread reader = new Thread(() -> {
+      try (BufferedReader input = new BufferedReader(new InputStreamReader(incoming))) {
+        String line;
+        while ((line=input.readLine())!=null) requests.add(new JSONObject(line));
+      } catch (Exception ignored) {}
+    });
+    reader.setDaemon(true); reader.start(); rpc.start();
+    try {
+      CompletableFuture<JSONObject> page = new CompletableFuture<>();
+      HistoryProtocol.request(rpc,"thread/turns/list",Json.obj("threadId","t","cursor","older","itemsView","full"),true,
+          (value,failure) -> { if(failure!=null) page.completeExceptionally(failure); else page.complete(value); });
+      JSONObject turnRequest=requests.poll(3,TimeUnit.SECONDS);
+      assertEquals("notLoaded",turnRequest.getJSONObject("params").getString("itemsView"));
+      respond(server,turnRequest,Json.obj("data",new JSONArray().put(Json.obj("id","turn")),"nextCursor","even-older"));
+      JSONObject part=requests.poll(3,TimeUnit.SECONDS);
+      assertEquals("thread/items/list",part.getString("method"));
+      assertTrue(part.getJSONObject("params").getJSONObject("deferOutput").getBoolean("commandExecution"));
+      respond(server,part,Json.obj("data",new JSONArray().put(Json.obj("turnId","turn","item",
+          Json.obj("id","a","type","commandExecution","command","ls"),"outputDeferred",true)),"nextCursor","more"));
+      JSONObject tail=requests.poll(3,TimeUnit.SECONDS);
+      assertFalse(page.isDone()); assertEquals("more",tail.getJSONObject("params").getString("cursor"));
+      respond(server,tail,Json.obj("data",new JSONArray().put(Json.obj("turnId","turn","item",
+          Json.obj("id","b","type","agentMessage","text","done")))));
+      JSONObject result=page.get(3,TimeUnit.SECONDS);
+      JSONArray items=result.getJSONArray("data").getJSONObject(0).getJSONArray("items");
+      assertTrue(ChatItem.from(items.getJSONObject(0)).deferred);
+      assertEquals("b",items.getJSONObject(1).getString("id"));
+      assertEquals("even-older",result.getString("nextCursor"));
+    } finally { rpc.close(); incoming.close(); }
+  }
+
+  private static void respond(OutputStream server, JSONObject request, JSONObject result) throws Exception {
+    server.write((Json.obj("id",request.get("id"),"result",result)+"\n").getBytes("UTF-8")); server.flush();
+  }
 }

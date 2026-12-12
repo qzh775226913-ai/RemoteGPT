@@ -14,6 +14,8 @@
 
 `PluginDirectory` 仅查询目录与详情。`InputMentions` 按已选标记生成结构化输入。`ServerQueue` 捕获转交时的内容和客户端 ID，`ServerQueueDialog` 处理分页及用户操作，独立于 TurnController 本地待发队列。
 
+`OlderTurns` 在 RPC 读取链路按轮次依次取回较早条目，每次请求最多 32 条。校验轮次身份及游标后才发布整页，兼容不支持分项读取的服务端。`ConversationHistory.detail` 核对会话、历史状态、轮次、条目身份和类型后才展示完整输出。
+
 ## 模块边界
 
 全部主 Java 文件的唯一模块归属及规模上限见 [模块登记](../tools/project_structure.json)。MainActivity 和 RemoteApp 接近上限时应提取职责，不提高预算。

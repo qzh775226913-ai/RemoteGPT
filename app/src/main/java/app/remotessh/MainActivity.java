@@ -551,11 +551,16 @@ public final class MainActivity extends Activity {
   }
 
   private void loadOlderMessages() {
-    int before=conversation.getHeight(),y=scroll.getScrollY();String thread=app.threadId;
+    String thread=app.threadId;
     if (app.history.hasMore() && historyLimit >= ToolActivityPresenter.present(app.displayItems(),app.turnId).size()) {
-      app.history.more(() -> { if (thread.equals(app.threadId) && !isDestroyed()) loadOlderMessages(); });
+      app.history.more(() -> { if (thread.equals(app.threadId) && !isDestroyed()) revealOlderMessages(); });
       return;
     }
+    revealOlderMessages();
+  }
+
+  private void revealOlderMessages() {
+    int before=conversation.getHeight(),y=scroll.getScrollY();String thread=app.threadId;
     scroll.read();historyLimit+=60;historyRender=true;render();historyRender=false;
     conversation.post(()->{if(thread.equals(app.threadId)){scroll.scrollTo(0,y+Math.max(0,conversation.getHeight()-before));scheduleMedia();}});
   }
@@ -650,7 +655,7 @@ public final class MainActivity extends Activity {
       ComposerRenderCache.text(historyButton,start > 0 ? UiText.quantity(R.plurals.ui_earlier_messages, start) : UiText.get(R.string.ui_load_older_messages));
       for (ChatItem source : presentation.subList(start,presentation.size())) {
         ChatItem snapshot = new ChatItem(source.id, source.type, source.text);
-        snapshot.detail = source.detail; snapshot.status = source.status;
+        snapshot.deferred = source.deferred; snapshot.detail = source.detail; snapshot.status = source.status;
         snapshot.phase=source.phase;snapshot.turnId=source.turnId;
         if(source.interaction!=null)try{snapshot.interaction=new JSONObject(source.interaction.toString());}catch(JSONException ignored){}
         snapshot.images.addAll(source.images);snapshot.imageFallbacks.putAll(source.imageFallbacks);
@@ -1230,6 +1235,12 @@ public final class MainActivity extends Activity {
   }
 
   private void showDetails(ChatItem item) {
+    if (item.deferred) {
+      app.history.detail(item, loaded -> {
+        if (!isDestroyed() && !isFinishing()) ToolDetailDialog.show(this,ui,wide,loaded,()->loaded,this::copy);
+      });
+      return;
+    }
     ToolDetailDialog.show(this,ui,wide,item,()->ToolDetailDialog.latest(currentItems,item.id),this::copy);
   }
 

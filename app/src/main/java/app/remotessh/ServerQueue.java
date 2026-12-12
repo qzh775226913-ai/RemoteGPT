@@ -32,6 +32,7 @@ final class ServerQueue {
 
   boolean add(RemoteApp app, Runnable complete) {
     if (pending || uncertain || app.attaching || app.steering || app.runtime.changingThread
+        || app.replaying || app.runtime.archived || app.isRestartingRemote()
         || !app.connected || app.threadId.isEmpty() || app.recoveryInProgress() || app.readOnly
         || !app.queuedMessage().isEmpty() || !app.runtime.activity.directInput) return false;
     Submission transfer = new Submission(app);

@@ -1,22 +1,19 @@
 # 当前需求与行为契约
 
-适用：1.1.3 / versionCode 104。最后核对：2026-12-09。
+适用：1.1.3 / versionCode 104。最后核对：2026-12-12。
 
 本文件是当前产品行为的唯一需求清单。版本记录说明曾经发生什么，不覆盖此处。编号永久保留；修改行为时修改对应条目和验收，取消需求时写明取消原因，不把编号转用于别的需求。
 
-## Codex 0.177.1 适配（2026-12-11）
+## Codex 0.177.1 适配（2026-12-11 至 12-12）
 
 - R-06 增补：支持分页的远端先读元数据和最近 8 个轮次，较早消息按服务器游标加载；接续使用原子首屏快照并保留托管重放屏障。游标、已加载页和加载状态按会话隔离，旧托管完整基线继续兼容，分页失败可重试。只读轮询保留用户已展开的较早消息。
 - R-08 增补：发送和补充携带 `clientUserMessageId`，优先按服务器 `clientId` 合并乐观消息；该 ID 不作为重试授权。较早轮次和重复完成事件不能清除当前轮次、审批或再次驱动本地队列；托管同步保持相同的轮次身份规则。
-
 - R-09、R-10、R-12 增补。人工命令每次单独确认，排除强制授权、通知和气泡快捷同意。额外权限按请求内容逐项勾选，默认仅本轮，可显式选会话。可选服务器允许的命名配置，下一轮发送时与沙盒策略互斥。支持 MCP 类型表单、手动打开 HTTP(S) 授权页、完成确认、拒绝和取消。保留非秘密的表单临时输入。需要设备证明的请求不代答。MCP 详情按需启动 OAuth，结果以远端通知为准。
-
 - R-11 增补。以模型目录为准，在服务端声明支持时独立应用 Fast 和 Ultra Fast 的功能开关。线程设置通知只更新生效值，不覆盖下一轮选择。支持按已加载线程查询额度、金额和重置时间，无上限时不显示剩余百分比。查询不可用时不切换账户。账户变更使旧请求失效。
 - 会话信息增加任务进度与设置。可查看步骤、自动审查、回复检查和模型改道，收到解除检查通知即清除提示。子代理用独立只读窗口浏览，禁止直接输入的线程不可接续或压缩。
-
 - 会话管理。显式编辑目标和可选 Token 预算，启动、暂停、完成和清除目标，展示服务器状态、耗时和已用量。可归档空闲会话、浏览归档和恢复。分叉可在已加载轮次之前或包含该轮次，不能包含正在执行的轮次。新分支不自动继续原目标，原对话仍保留。
-
 - R-08 增补。保留本地“稍后发送”。服务端队列须从对话信息或工作中的发送选项显式打开，先读取服务器当前状态，再按需加入草稿、查看、编辑纯文本、置顶、取消或启动。提交中禁止相同草稿再进入本地队列，失败或不明确时保留内容并提示刷新，不自动重交。插件与技能从远端目录选择，引用插入草稿，发送、补充和队列都保留结构化身份，删除对应标记即取消引用。
+- R-06、R-08 增补。加载更早的历史时按轮次分页读取条目，延迟读取命令和 MCP 的完整输出，点开工具详情再取回。切换会话或读取失败时保留已显示内容。归档、重放及服务器禁止直接输入时保留本地待发消息，禁止补充或提交。
 
 ## 用户与运行模型
 
@@ -35,7 +32,7 @@
 | R-05 | 一条连接支持多个会话并行；输出、停止、审批、草稿、附件、权限和速度各归其所属会话。切换、迟到回调和恢复不得串会话。 | [MultiConversationTest](../app/src/test/java/app/remotessh/MultiConversationTest.java)、[ConversationStoreTest](../app/src/test/java/app/remotessh/ConversationStoreTest.java) |
 | R-06 | 按当前服务器浏览项目和历史，目录浏览／创建沿用 SSH。只查看历史不接续、不更新远端会话时间。选中对话的首次历史读取和重连后的只读状态检查期间，接续按钮可用。点按即对当前对话发出接续请求并显示接续中，丢弃被替换的只读请求的迟到结果和错误。接续应答前保持只读，重放完成前禁止发送，草稿保留。接续优先使用当前对话的服务商摘要，缺少信息时补读元数据，按原入口准备该对话的模型目录。后台其他对话的恢复不会改变当前按钮。普通重连按只读方式恢复空闲历史，显式“重连并接续”在连接成功后对目标对话请求接续。传输中断后自动重连时，原来已接续的选中对话在同一托管目录仍报告该对话的实时恢复基线时，恢复接续与未发送草稿，即使对话处于空闲。自动恢复期间保留该连接选中对话已经显示的消息、标题和草稿，收到远端快照及接续结果前不开放发送。前台手动接续收到 `thread/resume` 写入占用后，若确认同源的另一个托管进程持有写入权，对目标重连接续一次。无法确认写入者或接续仍失败时显示占用诊断并回退到只读历史。回退读取失败也保持只读，保留已加载内容与草稿并允许再次接续。任务是否运行以服务器报告的任务状态为准。 | [RemoteDirectoryTest](../app/src/test/java/app/remotessh/RemoteDirectoryTest.java)、[RecoveryPerformanceTest](../app/src/test/java/app/remotessh/RecoveryPerformanceTest.java)、[ConversationStateTest](../app/src/test/java/app/remotessh/ConversationStateTest.java)、[MainActivityTest](../app/src/test/java/app/remotessh/MainActivityTest.java) |
 | R-07 | 未接续历史可准备文字和上传附件；接续保留草稿，必须手动发送。发送失败保留可恢复内容，空消息不得无故创建任务。 | [QuestionRecoveryTest](../app/src/test/java/app/remotessh/QuestionRecoveryTest.java)、[AttachmentStateTest](../app/src/test/java/app/remotessh/AttachmentStateTest.java) |
-| R-08 | 工作中可立即补充输入或排队下一条；每个会话最多一条待发消息，取消返还附件。仅实时成功完成才允许自动发送；重放、失败、只读和恢复期间不得误发送。 | [ConversationStateTest](../app/src/test/java/app/remotessh/ConversationStateTest.java)、[AttachmentStateTest](../app/src/test/java/app/remotessh/AttachmentStateTest.java)、[ResumeRegressionTest](../app/src/test/java/app/remotessh/ResumeRegressionTest.java) |
+| R-08 | 工作中可立即补充输入或排队下一条；每个会话最多一条本地待发消息，取消返还附件。仅实时成功完成才允许自动发送；重放、失败、只读和恢复期间不得误发送。 | [ConversationStateTest](../app/src/test/java/app/remotessh/ConversationStateTest.java)、[AttachmentStateTest](../app/src/test/java/app/remotessh/AttachmentStateTest.java)、[ResumeRegressionTest](../app/src/test/java/app/remotessh/ResumeRegressionTest.java) |
 | R-09 | 命令／文件审批按服务器请求身份回复，重复或过期请求不再执行。同一对话前 30 秒（含边界）已有 3 次不同的实时命令／文件权限审批时，从第 4 次及后续符合条件的请求才提供红字“全部允许(强制)”；当前请求在到达时取得资格，阅读时不闪退按钮。重复身份、重放、只读历史、方案选择／补充信息不计数，跨会话不累计；断开清空计数。确认警告“新的审批权限生效前，客户端将会自动允许全部审批请求，继续吗？”后仅为请求所属对话自动允许当前及后续命令／文件权限审批；方案选择、补充信息和未知交互不自动回答。后台授权不改变选中对话，重放屏障内不发送审批；提交失败结束临时授权并保留手动请求。通知和气泡操作绑定服务器、会话与请求；锁屏操作遵守系统解锁要求。 | [ApprovalBurstTest](../app/src/test/java/app/remotessh/ApprovalBurstTest.java)、[ForcedApprovalTest](../app/src/test/java/app/remotessh/ForcedApprovalTest.java)、[ForcedApprovalUiTest](../app/src/test/java/app/remotessh/ForcedApprovalUiTest.java)、[LiveStatusTest](../app/src/test/java/app/remotessh/LiveStatusTest.java)、[BubbleTest](../app/src/test/java/app/remotessh/BubbleTest.java) |
 | R-10 | 原生结构化提问显示可点击表单，问题和选项文字可选择复制；表单可动画缩小至输入框右上方圆形按钮，点击恢复，缩小不发送或取消问题。选中项与非秘密输入按会话隔离，在切换、回放和旋转后恢复；秘密输入不写入会话快照。兼容已接受异步提问的日志恢复、答案历史和同身份副本合并，包括附完整选项列表的提问副本。同轮次、请求身份和完整题目／选项均须匹配，额外回复、图片和不同请求不得隐藏。问答记录定位到原始提问调用／工具的位置；回答及同轮次后续输出不将旧卡片下移，多题按来源顺序显示，同轮次的未来同题不能取得较早答案。普通文字问句不伪造为服务器请求；失败可重试。 | [QuestionFormTest](../app/src/test/java/app/remotessh/QuestionFormTest.java)、[MainActivityTest](../app/src/test/java/app/remotessh/MainActivityTest.java)、[ConversationStoreTest](../app/src/test/java/app/remotessh/ConversationStoreTest.java)、[QuestionRecoveryTest](../app/src/test/java/app/remotessh/QuestionRecoveryTest.java)、[InteractionHistoryTest](../app/src/test/java/app/remotessh/InteractionHistoryTest.java)、[ReasoningStateTest](../app/src/test/java/app/remotessh/ReasoningStateTest.java) |
 | R-11 | 模型分页动态发现，连接／打开面板时重新读取，连接期间由应用级定时器每 30 秒自动刷新目录与模型配置，慢请求不重复发送，断开取消、重连重建，不依赖面板是否打开；面板无手动刷新按钮，说明为“发送消息以更新模型”，成功状态含义仍为“已同步远端模型”（显示时按界面语言本地化，首次绘制和面板内的后续状态更新使用同一入口），刷新失败保留上次目录；推理强度和速度按远端能力提供，不维护模型白名单。推理强度档位名称固定采用官方英文（如 Low／Medium／High／Extra High），不随界面语言翻译；选项及 ID 仍取远端目录，未知档位保留原始 ID。模型列表保持远端分页返回顺序，不按名称、推荐默认标记或本地偏好重排。速度保留远端 ID、名称、描述和顺序，包含远端显式提供的 default 档；未声明名称时显示原 ID，未知档位不猜速度或用量。仅旧目录未列普通档时保留协议隐含的 Standard 控制项；同时出现 fast/priority 时优先精确匹配，旧目录仍兼容别名。沿用默认时不覆盖远端；选项失效明确处理，切换连接后的旧响应无效。 | [ModelCatalogTest](../app/src/test/java/app/remotessh/ModelCatalogTest.java)、[ModelRefreshTest](../app/src/test/java/app/remotessh/ModelRefreshTest.java)、[ModelDisplayTest](../app/src/test/java/app/remotessh/ModelDisplayTest.java)、[CatalogPresentationTest](../app/src/test/java/app/remotessh/CatalogPresentationTest.java)、[ServiceTierStateTest](../app/src/test/java/app/remotessh/ServiceTierStateTest.java) |

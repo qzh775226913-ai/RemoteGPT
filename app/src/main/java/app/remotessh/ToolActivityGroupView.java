@@ -121,7 +121,7 @@ final class ToolActivityGroupView extends LinearLayout {
     row.addView(new IconView(getContext(),expanded.contains(child.id)?"chevronDown":"chevron",ui.muted),
         new LayoutParams(ui.dp(22),iconHeight));
     row.setContentDescription(label);
-    ui.clickable(row,()->{if(!expanded.add(child.id))expanded.remove(child.id);bind(this.item);});
+    ui.clickable(row,()->{if(child.deferred){openDetail.accept(child);return;}if(!expanded.add(child.id))expanded.remove(child.id);bind(this.item);});
     int rowHeight=summary?Math.max(ui.dp(30),(int)Math.ceil(text.getPaint().getFontMetrics().bottom-
         text.getPaint().getFontMetrics().top)+ui.dp(6)):ui.dp(34);
     disclosure.addView(row,new LayoutParams(-1,rowHeight));

@@ -218,6 +218,9 @@ public class ForcedApprovalTest {
   @Test public void grantMadeAfterTurnSubmissionSurvivesTheEarlierSuccess() throws Exception {
     app.busy = false; app.permissionMode = PermissionMode.FULL; app.send("already submitted");
     JSONObject request = turnRequest();
+    assertTrue(app.turnId.isEmpty());
+    emit("turn/completed", Json.obj("threadId", "A", "turn", Json.obj("id", "turn-A", "status", "completed")));
+    assertTrue(app.busy);
     assertTrue(app.forcedApprovals.enable("A"));
     reply(request, Json.obj("turn", Json.obj("id", "older-submission")), false);
     await(() -> app.turnId.equals("older-submission"));

@@ -137,7 +137,7 @@ final class ThreadActions {
       if (current() && app.canSwitchConversation()) app.select(created);
       app.inConversation(created, () -> {
         app.applyThread(result,created,false);
-        if (result.optBoolean("historyPageFailed")) app.error=UiText.get(R.string.ui_history_page_failed);
+        if (result.optBoolean("historyPageFailed")) { app.error=UiText.get(R.string.ui_history_page_failed); app.historyState.retryFirst=true; }
       });
       app.refreshThreads(false); app.changed();
     }, e -> app.runtime.changingThread = false);

@@ -35,7 +35,8 @@ final class ConversationWindow {
         && !app.conversationStore.isScoped() && app.connected;
   }
   boolean writable() {
-    return active() && !thread.isEmpty() && !app.readOnly && !app.recoveryInProgress() && app.runtime.activity.directInput;
+    return active() && !thread.isEmpty() && !app.readOnly && !app.replaying && !app.recoveryInProgress()
+        && !app.isRestartingRemote() && !app.runtime.changingThread && !app.runtime.archived && app.runtime.activity.directInput;
   }
   private void refresh() {
     if (!active()) dialog.dismiss();
