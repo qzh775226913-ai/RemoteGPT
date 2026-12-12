@@ -21,11 +21,13 @@ final class ConversationHub {
     if (app.connected && app.history.supported()) {
       if (!app.threadId.isEmpty()) {
         menu.put(R.string.ui_agent_threads, () -> new RelatedThreads(activity, app));
+        menu.put(R.string.ui_server_queue, () -> new ServerQueueDialog(activity, app));
         menu.put(R.string.ui_goal, () -> new ThreadGoalDialog(activity, app));
         menu.put(R.string.ui_fork, actions::fork);
         menu.put(R.string.ui_archive, actions::archive);
       }
       menu.put(R.string.ui_archives, actions::archives);
+      menu.put(R.string.ui_plugins, () -> new PluginDirectory(activity, app));
     }
     List<Runnable> handlers = new ArrayList<>(menu.values());
     String[] labels = menu.keySet().stream().map(id -> UiText.get(id)).toArray(String[]::new);
@@ -59,7 +61,8 @@ final class ConversationHub {
 
   private void skills() {
     if (!app.connected) { unavailable(); return; }
-    String cwd = app.currentProject();
+    String cwd = app.currentProject(), thread = app.threadId;
+    int generation = app.connectionGeneration();
     if (cwd.isEmpty()) { unavailable(); return; }
     CapabilityDirectoryDialog dialog = new CapabilityDirectoryDialog(activity,
         UiText.get(R.string.ui_available_skills), UiText.get(R.string.ui_no_skills_available));
@@ -84,8 +87,15 @@ final class ConversationHub {
           if (!description.isEmpty()) { if (detail.length()>0) detail.append("\n\n"); detail.append(description); }
           String path = item.isNull("path") ? "" : item.optString("path");
           if (!path.isEmpty()) detail.append("\n\n").append(path);
+          Runnable insert = !enabled || path.isEmpty() ? null : () ->
+              new AlertDialog.Builder(activity).setTitle(name).setMessage(detail.toString())
+                  .setNegativeButton(UiText.get(R.string.ui_close), null)
+                  .setPositiveButton(UiText.get(R.string.ui_mention_add), (d,w) -> {
+                    if (!dialog.isShowing() || generation != app.connectionGeneration() || !thread.equals(app.threadId) || !cwd.equals(app.currentProject())) return;
+                    PluginDirectory.insert(app, "skill", name, path); dialog.dismiss();
+                  }).show();
           entries.add(new CapabilityDirectoryDialog.Entry(name,
-              UiText.get(enabled ? R.string.ui_enabled : R.string.ui_disabled), detail.toString()));
+              UiText.get(enabled ? R.string.ui_enabled : R.string.ui_disabled), detail.toString(), insert));
         }
         JSONArray errors = group.optJSONArray("errors");
         if (errors != null) for (int n=0;n<errors.length();n++) {

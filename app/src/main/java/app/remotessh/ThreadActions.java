@@ -22,7 +22,7 @@ final class ThreadActions {
   }
   boolean idle() {
     return current() && app.canSwitchConversation() && !app.busy && !app.remoteRunning
-        && app.approvals.isEmpty() && app.queuedMessage().isEmpty() && !app.runtime.changingThread;
+        && !app.runtime.serverQueue.pending && app.approvals.isEmpty() && app.queuedMessage().isEmpty() && !app.runtime.changingThread;
   }
   private void waitIdle() {
     new AlertDialog.Builder(activity).setMessage(UiText.get(R.string.ui_wait_idle))

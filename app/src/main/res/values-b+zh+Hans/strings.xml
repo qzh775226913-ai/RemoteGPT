@@ -673,4 +673,13 @@
     <string name="ui_fork_before">从本轮之前分叉</string>
     <string name="ui_fork_after">分叉并包含本轮</string>
     <string name="ui_wait_idle">请等待当前任务及待处理操作结束。</string>
+    <string name="ui_plugins">插件</string>
+    <string name="ui_mention_add">插入草稿</string>
+    <string name="ui_server_queue">服务器队列（实验性）</string>
+    <string name="ui_queue_hint">这些消息由服务器管理，可能自动开始执行。</string>
+    <string name="ui_queue_move">移至队首</string>
+    <string name="ui_queue_add">将草稿加入服务器队列</string>
+    <string name="ui_queue_failed">无法确认服务器队列状态，请刷新后再决定是否提交。</string>
+    <string name="ui_queue_local">可用“稍后发送”加入本地队列。</string>
+    <string name="ui_queue_empty">队列为空</string>
 </resources>

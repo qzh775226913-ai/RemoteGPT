@@ -673,4 +673,13 @@
     <string name="ui_fork_before">從本輪之前分支</string>
     <string name="ui_fork_after">分支並包含本輪</string>
     <string name="ui_wait_idle">請等候目前的任務及待處理操作結束。</string>
+    <string name="ui_plugins">外掛程式</string>
+    <string name="ui_mention_add">插入草稿</string>
+    <string name="ui_server_queue">伺服器佇列（實驗性）</string>
+    <string name="ui_queue_hint">這些訊息由伺服器管理，可能自動開始執行。</string>
+    <string name="ui_queue_move">移至佇列開頭</string>
+    <string name="ui_queue_add">將草稿加入伺服器佇列</string>
+    <string name="ui_queue_failed">無法確認伺服器佇列狀態，請重新整理後再決定是否提交。</string>
+    <string name="ui_queue_local">可用「稍後傳送」加入本機佇列。</string>
+    <string name="ui_queue_empty">佇列為空</string>
 </resources>

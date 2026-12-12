@@ -673,4 +673,13 @@
     <string name="ui_fork_before">Branch before this turn</string>
     <string name="ui_fork_after">Branch through this turn</string>
     <string name="ui_wait_idle">Wait for the task and pending actions to finish.</string>
+    <string name="ui_plugins">Plugins</string>
+    <string name="ui_mention_add">Insert into draft</string>
+    <string name="ui_server_queue">Server queue (experimental)</string>
+    <string name="ui_queue_hint">The server manages these messages and may start them automatically.</string>
+    <string name="ui_queue_move">Move to front</string>
+    <string name="ui_queue_add">Add draft to server queue</string>
+    <string name="ui_queue_failed">Could not confirm the server queue. Refresh before submitting again.</string>
+    <string name="ui_queue_local">Use Send later for the local queue.</string>
+    <string name="ui_queue_empty">Queue is empty</string>
 </resources>

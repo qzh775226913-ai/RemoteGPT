@@ -954,6 +954,10 @@ public final class MainActivity extends Activity {
     });
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
     options.addView(later, lp);
+    if (app.history.supported()) options.addView(action(UiText.get(R.string.ui_server_queue), () -> {
+      holder[0].dismiss();
+      if (thread.equals(app.threadId) && turn.equals(app.turnId)) new ServerQueueDialog(this,app);
+    }));
     holder[0] = sheet(UiText.get(R.string.ui_send_options), options);
   }
 

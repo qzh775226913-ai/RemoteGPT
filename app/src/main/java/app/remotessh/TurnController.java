@@ -17,7 +17,7 @@ final class TurnController {
   }
 
   private boolean sendPayload(String text,List<String> attachments,List<FileAttachment> files) {
-    if (app.runtime.changingThread || app.runtime.archived || !app.runtime.activity.directInput || app.isRestartingRemote() || app.recoveryInProgress() || app.replaying || !app.connected || app.busy || app.readOnly || app.attaching || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return false;
+    if (app.runtime.serverQueue.pending || app.runtime.changingThread || app.runtime.archived || !app.runtime.activity.directInput || app.isRestartingRemote() || app.recoveryInProgress() || app.replaying || !app.connected || app.busy || app.readOnly || app.attaching || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return false;
     String provider = app.modelProvider;
     if (app.threadId.isEmpty() && app.providers.needsModel(provider) && app.model.isEmpty()) {
       app.model = app.providers.defaultModel(provider);
@@ -115,6 +115,7 @@ final class TurnController {
       for (String path : attachments)
         if (app.draftImagePreviews.containsKey(path)) previews.put(path, app.draftImagePreviews.get(path));
       attempt = new ProviderAttempt(provider, app.providerConfig, new PendingMessage(text, attachments, files, previews));
+      attempt.message.mentions.putAll(app.runtime.mentions.selected);
       app.providerAttempt = attempt;
     }
     startTurn(FileAttachment.message(text, files), attachments, () -> app.draftFiles.removeAll(files), null, attempt);
@@ -131,6 +132,7 @@ final class TurnController {
   }
 
   private static final class PendingMessage {
+    final Map<String,JSONObject> mentions = new LinkedHashMap<>();
     final String text;
     final List<String> images;
     final List<FileAttachment> files;
@@ -194,13 +196,16 @@ final class TurnController {
     if (!canSteer() || (text.trim().isEmpty() && images.isEmpty() && files.isEmpty()) || !queuedMessage().isEmpty()) return false;
     Map<String,android.graphics.Bitmap> previews=new HashMap<>();
     for(String path:images)if(app.draftImagePreviews.containsKey(path))previews.put(path,app.draftImagePreviews.get(path));
-    pendingMessages.put(queueKey(),new PendingMessage(text,images,files,previews));
+    PendingMessage queued = new PendingMessage(text,images,files,previews);
+    queued.mentions.putAll(app.runtime.mentions.selected);
+    pendingMessages.put(queueKey(),queued);
     app.draftImages.removeAll(images);app.draftFiles.removeAll(files);for(String path:images)app.draftImagePreviews.remove(path);
     readyMessages.remove(queueKey());
     app.changed();return true;
   }
   private void restoreQueuedAttachments(PendingMessage message) {
     if(message==null)return;
+    app.runtime.mentions.selected.putAll(message.mentions);
     for(String path:message.images)if(!app.draftImages.contains(path))app.draftImages.add(path);
     for(FileAttachment file:message.files)if(!app.draftFiles.contains(file))app.draftFiles.add(file);
     app.draftImagePreviews.putAll(message.previews);
@@ -209,7 +214,7 @@ final class TurnController {
     restoreQueuedAttachments(pendingMessages.remove(queueKey()));readyMessages.remove(queueKey());app.changed();
   }
   public void sendQueuedMessage() {
-    if (!app.connected || app.busy || app.readOnly || app.attaching || app.steering || app.isRestartingRemote() || app.recoveryInProgress() || app.threadId.isEmpty() || !app.validateServiceTier()) return;
+    if (app.runtime.serverQueue.pending || app.runtime.changingThread || !app.connected || app.busy || app.readOnly || app.attaching || app.steering || app.isRestartingRemote() || app.recoveryInProgress() || app.threadId.isEmpty() || !app.validateServiceTier()) return;
     PendingMessage message=pendingMessages.remove(queueKey());readyMessages.remove(queueKey());
     if(message!=null) {
       restoreQueuedAttachments(message);
@@ -233,7 +238,7 @@ final class TurnController {
   }
 
   public boolean canSteer() {
-    return !app.replaying && !app.recoveryInProgress() && !app.attaching && app.connected && app.busy && !app.readOnly && !app.steering && !app.stopping && !app.turnId.isEmpty();
+    return !app.runtime.serverQueue.pending && !app.runtime.changingThread && !app.replaying && !app.recoveryInProgress() && !app.attaching && app.connected && app.busy && !app.readOnly && !app.steering && !app.stopping && !app.turnId.isEmpty();
   }
 
   public boolean steer(String text) {
@@ -243,6 +248,7 @@ final class TurnController {
     String body=FileAttachment.message(text,files);
     JSONArray content=new JSONArray();
     if(!body.isEmpty())content.put(Json.obj("type","text","text",body));
+    app.runtime.mentions.append(content,body);
     for(String path:attachments)content.put(Json.obj("type","localImage","path",path));
     String clientId = UUID.randomUUID().toString();
     app.steering = true;
@@ -286,6 +292,7 @@ final class TurnController {
     app.changed();
     JSONArray content = new JSONArray();
     if (!text.isEmpty()) content.put(Json.obj("type", "text", "text", text));
+    app.runtime.mentions.append(content,text);
     for (String path : attachments) content.put(Json.obj("type", "localImage", "path", path));
     JSONObject params =
         Json.obj(
@@ -323,6 +330,7 @@ final class TurnController {
           app.forcedApprovals.permissionApplied(sentPermission, forceGrant, forceRevision);
           app.saveServiceTier();
           app.unsentText = "";
+          app.runtime.mentions.retain(app.draftText,queuedMessage());
           app.draftImages.removeAll(attachments);
           for (String path : attachments) app.draftImagePreviews.remove(path);
           JSONObject turn = Json.object(r, "turn");

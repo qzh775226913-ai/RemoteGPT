@@ -57,6 +57,7 @@ final class ConversationStore {
   void restoreAfterReconnect(String id, ConversationState draft, boolean automatic) {
     select(id);
     draft.applyDraft(app);
+    if (id.equals(draft.threadId)) app.runtime.mentions.selected.putAll(draft.runtime.mentions.selected);
     boolean sameConversation = !id.isEmpty() && id.equals(draft.threadId);
     if (automatic && sameConversation) {
       app.items.addAll(draft.items);

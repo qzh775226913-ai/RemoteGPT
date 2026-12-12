@@ -5,6 +5,8 @@ import org.json.JSONObject;
 
 /** Server-confirmed state belonging to one conversation. */
 final class ConversationRuntime {
+  final ServerQueue serverQueue = new ServerQueue();
+  final InputMentions mentions = new InputMentions();
   final ThreadActivity activity = new ThreadActivity();
   final UsageLimits limits = new UsageLimits();
   JSONObject goal;
