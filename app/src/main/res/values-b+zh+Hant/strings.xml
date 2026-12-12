@@ -654,4 +654,23 @@
     <string name="ui_activity_details">任務進度與設定</string>
     <string name="ui_agent_threads">子代理</string>
     <string name="ui_agent_read_only">子代理 · 僅可檢視</string>
+    <string name="ui_goal">對話目標</string>
+    <string name="ui_token_budget">Token 預算（留空不限）</string>
+    <string name="ui_goal_pause">暫停目標</string>
+    <string name="ui_goal_run">啟動或繼續目標</string>
+    <string name="ui_goal_clear">清除目標</string>
+    <string name="ui_goal_finish">標記為完成</string>
+    <string name="ui_goal_active">進行中</string>
+    <string name="ui_goal_paused">已暫停</string>
+    <string name="ui_goal_blocked">受阻</string>
+    <string name="ui_goal_budget">已達到預算</string>
+    <string name="ui_goal_edit">儲存目標和預算</string>
+    <string name="ui_goal_hint">啟用目標後，遠端可自動開啟後續輪次。</string>
+    <string name="ui_archive">封存對話</string>
+    <string name="ui_archives">已封存對話</string>
+    <string name="ui_unarchive">還原對話</string>
+    <string name="ui_fork">從指定輪次分支</string>
+    <string name="ui_fork_before">從本輪之前分支</string>
+    <string name="ui_fork_after">分支並包含本輪</string>
+    <string name="ui_wait_idle">請等候目前的任務及待處理操作結束。</string>
 </resources>

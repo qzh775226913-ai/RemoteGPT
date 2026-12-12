@@ -204,7 +204,7 @@ final class ProviderCatalog {
 
   ProviderThreadCatalog threadCatalog(String method, JSONObject params, SshTransport transport) {
     boolean starting = method.equals("thread/start");
-    if (transport == null || !starting && !method.equals("thread/resume")) return null;
+    if (transport == null || !starting && !method.equals("thread/resume") && !method.equals("thread/fork")) return null;
     String thread = id(params, "threadId");
     String provider = starting ? id(params, "modelProvider") : app.modelProvider;
     String model = starting ? id(params, "model") : app.effectiveModel;

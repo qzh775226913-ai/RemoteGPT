@@ -654,4 +654,23 @@
     <string name="ui_activity_details">Task progress and settings</string>
     <string name="ui_agent_threads">Subagents</string>
     <string name="ui_agent_read_only">Subagent · View only</string>
+    <string name="ui_goal">Conversation goal</string>
+    <string name="ui_token_budget">Token budget (blank for no limit)</string>
+    <string name="ui_goal_pause">Pause goal</string>
+    <string name="ui_goal_run">Start or resume goal</string>
+    <string name="ui_goal_clear">Clear goal</string>
+    <string name="ui_goal_finish">Mark complete</string>
+    <string name="ui_goal_active">Active</string>
+    <string name="ui_goal_paused">Paused</string>
+    <string name="ui_goal_blocked">Blocked</string>
+    <string name="ui_goal_budget">Budget reached</string>
+    <string name="ui_goal_edit">Save objective and budget</string>
+    <string name="ui_goal_hint">An active goal can start further turns automatically.</string>
+    <string name="ui_archive">Archive conversation</string>
+    <string name="ui_archives">Archived conversations</string>
+    <string name="ui_unarchive">Restore conversation</string>
+    <string name="ui_fork">Branch from a turn</string>
+    <string name="ui_fork_before">Branch before this turn</string>
+    <string name="ui_fork_after">Branch through this turn</string>
+    <string name="ui_wait_idle">Wait for the task and pending actions to finish.</string>
 </resources>

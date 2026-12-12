@@ -10,6 +10,8 @@
 
 `UsageController` 将默认账户与已加载会话的用量分开。`ThreadActivity` 维护轮次进度和实际设置，`ActivityDetails` 呈现公开状态，`RelatedThreads` 只读显示子代理。新增对话窗口经 `ConversationWindow` 绑定原对话和连接代次，子线程查询在恢复选中会话后再更新界面。
 
+`ThreadGoalDialog` 只在用户操作时提交目标变更。`ThreadActions` 处理分叉、归档和恢复，分叉后通过 ConversationStore 选中新会话。托管保留独立的分叉首屏和设置快照。
+
 ## 模块边界
 
 全部主 Java 文件的唯一模块归属及规模上限见 [模块登记](../tools/project_structure.json)。MainActivity 和 RemoteApp 接近上限时应提取职责，不提高预算。

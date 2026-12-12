@@ -12,23 +12,25 @@ final class ConversationHub {
   ConversationHub(Activity activity, RemoteApp app) { this.activity = activity; this.app = app; }
 
   void show() {
+    Map<Integer,Runnable> menu = new LinkedHashMap<>();
+    menu.put(R.string.ui_current_project_and_conversation, this::details);
+    menu.put(R.string.ui_available_skills, this::skills);
+    menu.put(R.string.ui_mcp_servers, this::mcp);
+    ThreadActions actions = new ThreadActions(activity, app);
+    if (app.connected) menu.put(R.string.ui_activity_details, () -> ActivityDetails.show(activity, app));
+    if (app.connected && app.history.supported()) {
+      if (!app.threadId.isEmpty()) {
+        menu.put(R.string.ui_agent_threads, () -> new RelatedThreads(activity, app));
+        menu.put(R.string.ui_goal, () -> new ThreadGoalDialog(activity, app));
+        menu.put(R.string.ui_fork, actions::fork);
+        menu.put(R.string.ui_archive, actions::archive);
+      }
+      menu.put(R.string.ui_archives, actions::archives);
+    }
+    List<Runnable> handlers = new ArrayList<>(menu.values());
+    String[] labels = menu.keySet().stream().map(id -> UiText.get(id)).toArray(String[]::new);
     new AlertDialog.Builder(activity).setTitle(UiText.get(R.string.ui_conversation_information))
-        .setItems(menu(),
-            (d, which) -> {
-              if (which == 0) details();
-              else if (which == 1) skills();
-              else if (which == 2) mcp();
-              else if (which == 3) ActivityDetails.show(activity, app);
-              else new RelatedThreads(activity, app);
-            }).show();
-  }
-
-  private String[] menu() {
-    List<String> choices = new ArrayList<>(Arrays.asList(UiText.get(R.string.ui_current_project_and_conversation),
-        UiText.get(R.string.ui_available_skills), UiText.get(R.string.ui_mcp_servers)));
-    if (app.connected) choices.add(UiText.get(R.string.ui_activity_details));
-    if (app.connected && !app.threadId.isEmpty() && app.history.supported()) choices.add(UiText.get(R.string.ui_agent_threads));
-    return choices.toArray(new String[0]);
+        .setItems(labels, (d,which) -> { if (which < 3 || actions.current()) handlers.get(which).run(); }).show();
   }
 
   private void details() {

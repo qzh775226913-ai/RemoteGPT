@@ -232,7 +232,7 @@ class Host:
                         if result is not None:
                             if request == 'initialize':
                                 self.initialization = result
-                            if request == 'turn/start' and result.get('turn', {}).get('status', 'inProgress') == 'inProgress':
+                            if request in ('turn/start', 'thread/queue/start') and result.get('turn', {}).get('status', 'inProgress') == 'inProgress':
                                 self.active.add(request_thread)
                                 self.active_turns[request_thread] = result.get('turn', {}).get('id', '')
                             if request == 'turn/start' and request_thread in self.baselines:
@@ -242,15 +242,21 @@ class Host:
                                     if source in request_params:
                                         updated[target] = request_params[source]
                                 self.baselines[request_thread] = (updated, since)
-                            if request in ('thread/start', 'thread/resume'):
+                            if request in ('thread/start', 'thread/resume', 'thread/fork'):
                                 thread = result.get('thread', {}).get('id')
                                 if thread:
                                     seq = self.db.execute('SELECT COALESCE(MAX(seq),0) FROM events').fetchone()[0]
+                                    if request == 'thread/fork' and request_params.get('excludeTurns'):
+                                        result = dict(result, remoteNeedsPage=True)
                                     self.baselines[thread] = (result, seq)
                                     self.last_thread = thread
                                     if result.get('thread', {}).get('status', {}).get('type') == 'active':
                                         self.active.add(thread)
-                        if request == 'thread/unsubscribe' and 'error' not in value:
+                            if request == 'thread/turns/list' and not request_params.get('cursor') and request_thread in self.baselines:
+                                baseline, since = self.baselines[request_thread]
+                                if baseline.get('remoteNeedsPage') and isinstance(result.get('data'), list):
+                                    self.baselines[request_thread] = (dict(baseline, initialTurnsPage=result, remoteNeedsPage=False), since)
+                        if request in ('thread/unsubscribe', 'thread/archive') and 'error' not in value:
                             self.baselines.pop(request_thread, None)
                         value['id'] = original
                         if peer is self.peer:
@@ -286,7 +292,7 @@ class Host:
                                           if v.get('params', {}).get('threadId') != thread
                                           or method != 'thread/closed' and completed
                                           and v.get('params', {}).get('turnId') != completed}
-                    if method == 'thread/closed':
+                    if method in ('thread/closed', 'thread/archived'):
                         self.baselines.pop(thread, None)
                     self.db.execute('INSERT INTO events(thread,body) VALUES (?,?)', (thread, json.dumps(value)))
                     self.db.commit()

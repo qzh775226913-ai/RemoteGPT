@@ -17,7 +17,7 @@ final class TurnController {
   }
 
   private boolean sendPayload(String text,List<String> attachments,List<FileAttachment> files) {
-    if (app.isRestartingRemote() || app.recoveryInProgress() || app.replaying || !app.connected || app.busy || app.readOnly || app.attaching || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return false;
+    if (app.runtime.changingThread || app.runtime.archived || !app.runtime.activity.directInput || app.isRestartingRemote() || app.recoveryInProgress() || app.replaying || !app.connected || app.busy || app.readOnly || app.attaching || (text.trim().isEmpty() && attachments.isEmpty() && files.isEmpty())) return false;
     String provider = app.modelProvider;
     if (app.threadId.isEmpty() && app.providers.needsModel(provider) && app.model.isEmpty()) {
       app.model = app.providers.defaultModel(provider);

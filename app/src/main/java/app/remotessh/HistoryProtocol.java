@@ -26,14 +26,19 @@ final class HistoryProtocol {
       if (initial != null) { normalize(response, initial, callback); return; }
       JSONArray existing = Json.object(response, "thread").optJSONArray("turns");
       // A running older host may return its saved complete baseline.
-      if (response.optBoolean("remoteReplay") || !read && existing != null && existing.length() > 0) {
+      if (response.optBoolean("remoteReplay") && !response.optBoolean("remoteNeedsPage") || !read && existing != null && existing.length() > 0) {
         callback.accept(response, null); return;
       }
-      String id = Json.object(response, "thread").optString("id", params.optString("threadId"));
+      String id = ProviderCatalog.id(response.optJSONObject("thread"), "id");
+      if (id.isEmpty()) { callback.accept(null, new JSONException("Missing thread id")); return; }
       JSONObject page = pageParams();
       try { page.put("threadId", id); } catch (JSONException ignored) {}
       rpc.request("thread/turns/list", page, (history, error) -> {
-        if (error == null) normalize(response, history, callback);
+        if (method.equals("thread/fork") && (error != null || history.optJSONArray("data") == null)) {
+          // The fork already exists. A failed page must never repeat the mutation.
+          try { response.put("historyPageFailed", true); } catch (JSONException ignored) {}
+          callback.accept(response, null);
+        } else if (error == null) normalize(response, history, callback);
         else if (ProviderCatalog.methodMissing(error)) rpc.request(method, params, callback);
         else callback.accept(null, error);
       });

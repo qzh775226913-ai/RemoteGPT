@@ -133,7 +133,7 @@ public final class RemoteApp extends Application {
   }
 
   boolean canResumeCurrentThread() {
-    return runtime.activity.directInput && !connecting && readOnly && !threadId.isEmpty() && (canSwitchConversation()
+    return !runtime.archived && runtime.activity.directInput && !connecting && readOnly && !threadId.isEmpty() && (canSwitchConversation()
         || !replaying && replayThread.isEmpty() && reconnectThread.isEmpty() && resumes.canInterruptHistory());
   }
 
@@ -148,7 +148,7 @@ public final class RemoteApp extends Application {
     return recoveryInProgress()?"正在恢复其他对话…":"";
   }
 
-  private void select(String id) {
+  void select(String id) {
     if (!id.equals(threadId)) leaveIdleConversation();
     conversationStore.select(id);
     if (profile != null) { profile.lastThread=id; save(); }
@@ -1067,7 +1067,7 @@ public final class RemoteApp extends Application {
             ProviderThreadCatalog.request(catalog, c, method, params, pagedHistory, () -> g == generation && resumes.accepts(historyRead),
                     (r, failureCause) -> {
                         if (g != generation || !resumes.accepts(historyRead)) return;
-                        ThreadSnapshot snapshot=failureCause==null && (method.equals("thread/resume") || (method.equals("thread/read") && params.optBoolean("includeTurns"))) ? new ThreadSnapshot(r) : null;
+                        ThreadSnapshot snapshot=failureCause==null && (method.equals("thread/resume") || method.equals("thread/fork") || (method.equals("thread/read") && params.optBoolean("includeTurns"))) ? new ThreadSnapshot(r) : null;
                         Throwable e=failureCause!=null?failureCause:snapshot==null?null:snapshot.failure;
                         main.post(
                             () -> {
@@ -1185,7 +1185,7 @@ public final class RemoteApp extends Application {
     checkpoint();
     boolean cached = conversationStore.contains(id) && loadedThreads.contains(id);
     select(id);
-    if (cached || !runtime.activity.directInput) { changed(); return; }
+    if (cached || runtime.archived || !runtime.activity.directInput) { changed(); return; }
     loadingThread = id;
     requestResume(id);
   }
@@ -1571,7 +1571,12 @@ public final class RemoteApp extends Application {
       changed();
       return;
     }
-    if (!e.has("id") && runtime.activity.event(this, method, p)) { changed(); return; }
+    if (!e.has("id") && (method.equals("thread/archived") || method.equals("thread/unarchived"))) {
+      ThreadActions.archived(this, method.equals("thread/archived"));
+      if (!replaying) refreshThreads(false);
+      return;
+    }
+    if (!e.has("id") && (runtime.update(method,p) || runtime.activity.event(this, method, p))) { changed(); return; }
     if (method.equals("thread/tokenUsage/updated")) {
       contextUsage.update(p);
       changed();

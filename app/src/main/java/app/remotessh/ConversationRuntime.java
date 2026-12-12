@@ -7,6 +7,17 @@ import org.json.JSONObject;
 final class ConversationRuntime {
   final ThreadActivity activity = new ThreadActivity();
   final UsageLimits limits = new UsageLimits();
+  JSONObject goal;
+  int goalRevision, queueRevision;
+  boolean changingThread, archived;
+  boolean update(String method, JSONObject p) {
+    switch (method) {
+      case "thread/goal/updated": goal = p.optJSONObject("goal"); goalRevision++; return true;
+      case "thread/goal/cleared": goal = null; goalRevision++; return true;
+      case "thread/queue/changed": queueRevision++; return true;
+      default: return false;
+    }
+  }
   String permissionProfile = "";
   final java.util.Map<String, JSONObject> elicitationDrafts = new java.util.HashMap<>();
   final LinkedHashSet<String> completedTurns = new LinkedHashSet<>();

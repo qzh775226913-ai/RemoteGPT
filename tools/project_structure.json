@@ -141,7 +141,9 @@
       "McpLoginDialog",
       "ActivityDetails",
       "ConversationWindow",
-      "RelatedThreads"
+      "RelatedThreads",
+      "ThreadGoalDialog",
+      "ThreadActions"
     ],
     "media": [
       "FileAttachment",

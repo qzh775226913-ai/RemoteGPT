@@ -58,6 +58,10 @@ for line in sys.stdin:
                 continue
             writers[thread] = writer
         send(dict(id=r['id'], result=dict(model='fake', thread=dict(id=thread, status=dict(type='idle'), turns=[]))))
+    elif m == 'thread/fork':
+        send(dict(id=r['id'], result=dict(thread=dict(id='branch', status=dict(type='idle'), turns=[]))))
+    elif m == 'thread/turns/list':
+        send(dict(id=r['id'], result=dict(data=[dict(id='inherited', items=[])], nextCursor='earlier')))
     elif m == 'thread/unsubscribe' and r.get('params', {}).get('threadId') == 'rejected':
         send(dict(id=r['id'], error=dict(code=-32601, message='unsubscribe unsupported')))
     elif m == 'test/crash':
@@ -194,6 +198,24 @@ class PersistentSessionTest(unittest.TestCase):
         c.send(dict(id='closed-approval', result={'decision': 'accept'}))
         self.assertFalse((self.home / 'answers').exists())
         self.assertTrue(c.request(5, 'remote/shutdownIfIdle')['result']['shutdown'])
+
+    def test_paginated_fork_reconnects_with_its_own_snapshot_and_latest_settings(self):
+        c = self.client()
+        c.request(2, 'thread/start')
+        c.request(3, 'thread/fork', threadId='thread-1', excludeTurns=True, lastTurnId='inherited')
+        c.request(4, 'thread/turns/list', threadId='branch', sortDirection='desc')
+        c.request(5, 'test/events', events=[
+            dict(method='thread/settings/updated', params=dict(threadId='branch',
+                 threadSettings=dict(model='current', effort='high', serviceTier='ultrafast')))])
+        c.kill()
+        c = self.client()
+        result = c.request(6, 'thread/resume', threadId='branch')['result']
+        self.assertTrue(result['remoteReplay'])
+        self.assertEqual('earlier', result['initialTurnsPage']['nextCursor'])
+        self.assertEqual('current', result['model'])
+        self.assertEqual('high', result['reasoningEffort'])
+        self.assertEqual('ultrafast', result['serviceTier'])
+        self.assertEqual('fake', c.request(7, 'thread/resume', threadId='thread-1')['result']['model'])
 
     def test_late_completion_keeps_new_turn_and_approval(self):
         c = self.client()
