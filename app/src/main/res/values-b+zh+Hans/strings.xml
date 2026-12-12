@@ -633,4 +633,17 @@
     <string name="diagnostic_android_network_blocked">Android 报告本应用的网络访问受限。</string>
     <string name="diagnostic_android_network_lost">Android 报告本应用的默认网络已断开。</string>
     <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
+    <string name="ui_permission_subset">勾选要授予的权限，未勾选的权限将被拒绝。</string>
+    <string name="ui_grant_session">授权持续至会话结束（未勾选时仅限本轮）</string>
+    <string name="ui_human_required">此操作需要您当次亲自确认。</string>
+    <string name="ui_form_unsupported">此表单包含客户端暂不支持的字段，可拒绝或取消。</string>
+    <string name="ui_form_invalid">请填写必填项，并检查数值、格式和选项范围。</string>
+    <string name="ui_yes">是</string>
+    <string name="ui_no">否</string>
+    <string name="ui_open_browser">打开授权页面</string>
+    <string name="ui_browser_unavailable">无法打开浏览器。</string>
+    <string name="ui_authorization_done">我已完成授权</string>
+    <string name="ui_form_submit">提交</string>
+    <string name="ui_permission_profiles">服务器权限配置</string>
+    <string name="ui_permission_profiles_unavailable">远端未返回可用权限配置，可使用现有权限选项。</string>
 </resources>

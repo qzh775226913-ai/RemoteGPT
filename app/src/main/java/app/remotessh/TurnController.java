@@ -37,6 +37,7 @@ final class TurnController {
     app.changed();
     if (app.threadId.isEmpty()) {
       JSONObject p = app.permissionMode.startParams();
+      PermissionMode.applyProfile(p, app.runtime.permissionProfile);
       if(app.modelSettings.cwd.equals(app.currentProject())) app.modelSettings.applyQuestionSupport(p);
       // ThreadStartParams uses kebab-case configuration values; turn overrides use tagged
       // camel-case objects.
@@ -295,6 +296,7 @@ final class TurnController {
       if (app.shouldSendServiceTier()) params.put("serviceTier", app.requestedServiceTier());
       if (!app.providers.needsModel(app.modelProvider)) params.put("summary", "auto");
       sentPermission.applyTurn(params);
+      PermissionMode.applyProfile(params, app.runtime.permissionProfile);
     } catch (JSONException ignored) {
     }
     final String sentDefaultTier = app.inheritedTierKnown ? (app.inheritedServiceTier.isEmpty() ? ServiceTierOptions.STANDARD : app.inheritedServiceTier)

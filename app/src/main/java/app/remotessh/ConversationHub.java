@@ -142,9 +142,11 @@ final class ConversationHub {
   private void loadMcpDetail(String name, String threadId) {
     if (!app.connected || !threadId.equals(app.threadId)) return;
     AlertDialog detail = new AlertDialog.Builder(activity).setTitle(name)
+        .setNeutralButton(UiText.get(R.string.ui_open_browser), null)
         .setMessage(UiText.get(R.string.ui_loading))
         .setPositiveButton(UiText.get(R.string.ui_close), null).create();
     detail.show();
+    detail.getButton(AlertDialog.BUTTON_NEUTRAL).setVisibility(android.view.View.GONE);
     JSONObject params = Json.obj("serverName", name, "detail", "full");
     try { if (!threadId.isEmpty()) params.put("threadId", threadId); }
     catch (JSONException ignored) {}
@@ -155,6 +157,13 @@ final class ConversationHub {
       JSONObject server = data == null ? null : data.optJSONObject(0);
       detail.setMessage(server == null ? UiText.get(R.string.ui_no_mcp_servers) :
           McpServerDetail.describe(server));
+      if (server != null && ("notLoggedIn".equals(server.optString("authStatus"))
+          || "authenticationRequired".equals(server.optString("runtimeStatus")))) {
+        detail.getButton(AlertDialog.BUTTON_NEUTRAL).setVisibility(android.view.View.VISIBLE);
+        detail.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+          if (app.connected && threadId.equals(app.threadId)) new McpLoginDialog(activity, app, server);
+        });
+      }
     }, error -> {
       if (detail.isShowing() && !activity.isDestroyed())
         detail.setMessage(UiText.get(R.string.ui_remote_list_failed));

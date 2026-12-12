@@ -5,6 +5,8 @@ import org.json.JSONObject;
 
 /** Server-confirmed state belonging to one conversation. */
 final class ConversationRuntime {
+  String permissionProfile = "";
+  final java.util.Map<String, JSONObject> elicitationDrafts = new java.util.HashMap<>();
   final LinkedHashSet<String> completedTurns = new LinkedHashSet<>();
 
   boolean ignoreCompletion(String current, JSONObject turn) {

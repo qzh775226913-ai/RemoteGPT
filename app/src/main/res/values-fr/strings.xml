@@ -645,4 +645,17 @@
     <string name="diagnostic_android_network_blocked">Android a signalé que l’accès au réseau était bloqué pour cette application.</string>
     <string name="diagnostic_android_network_lost">Android a signalé que le réseau par défaut de cette application était déconnecté.</string>
     <string name="ui_history_page_failed">Could not load this history page. Try again.</string>
+    <string name="ui_permission_subset">Select the permissions to grant. Unselected permissions are denied.</string>
+    <string name="ui_grant_session">Keep this grant for the session (otherwise this turn only)</string>
+    <string name="ui_human_required">This action requires your personal confirmation for this occurrence.</string>
+    <string name="ui_form_unsupported">This form contains fields that this client cannot display. You can decline or cancel it.</string>
+    <string name="ui_form_invalid">Complete the required fields and check their allowed values.</string>
+    <string name="ui_yes">Yes</string>
+    <string name="ui_no">No</string>
+    <string name="ui_open_browser">Open authorization page</string>
+    <string name="ui_browser_unavailable">Unable to open the browser.</string>
+    <string name="ui_authorization_done">I have completed authorization</string>
+    <string name="ui_form_submit">Submit</string>
+    <string name="ui_permission_profiles">Server permission profiles</string>
+    <string name="ui_permission_profiles_unavailable">No available profiles were returned. You can use the existing permission options.</string>
 </resources>

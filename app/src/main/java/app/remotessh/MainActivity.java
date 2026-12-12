@@ -1676,50 +1676,9 @@ public final class MainActivity extends Activity {
     if(questionBubble.present(req,id))return;
     if (req == null || approvalDialog != null || app.isAnswering(req)) return;
     shownApproval = id;
-    JSONObject p = Json.object(req, "params");
-    String description =
-        p.optString("reason", UiText.get(R.string.ui_the_server_requests_the_following_action))
-            + "\n\n"
-            + p.optString("command", p.optString("grantRoot", UiText.get(R.string.ui_file_changes)))
-            + "\n"
-            + p.optString("cwd")
-            + UiText.get(R.string.ui_session)
-            + p.optString("threadId");
-    if (p.has("networkApprovalContext")) description += UiText.get(R.string.ui_network_access) + p.opt("networkApprovalContext");
-    for (ChatItem item : app.items)
-      if (item.id.equals(p.optString("itemId")) && !item.detail.isEmpty())
-        description += "\n\n" + item.detail;
-    TextView details = text(description, 14, fg);
-    details.setPadding(dp(20), dp(12), dp(20), dp(12));
-    details.setTextIsSelectable(true);
-    ScrollView sc = new ScrollView(this);
-    sc.addView(details);
-    approvalDialog =
-        new AlertDialog.Builder(this)
-            .setTitle(UiText.get(R.string.ui_your_confirmation_is_required))
-            .setView(sc)
-            .setCancelable(false)
-            .setNeutralButton(app.forcedApprovals.canOffer(req) ? UiText.get(R.string.ui_allow_all_forced) : null, null)
-            .setNegativeButton(
-                UiText.get(R.string.ui_deny),
-                (d, w) -> {
-                  app.answer(req, Json.obj("decision", "decline"));
-                  approvalDialog = null;
-                  shownApproval = "";
-                })
-            .setPositiveButton(
-                UiText.get(R.string.ui_allow_once),
-                (d, w) -> {
-                  app.answer(req, Json.obj("decision", "accept"));
-                  approvalDialog = null;
-                  shownApproval = "";
-                })
-            .show();
-    AlertDialog approvals = (AlertDialog) approvalDialog;
-    if (app.forcedApprovals.canOffer(req)) {
-      approvals.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(permissionPicker.red());
-      approvals.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> permissionPicker.confirm(req));
-    }
+    approvalDialog = ServerRequestDialog.show(ui, app, req, permissionPicker, () -> {
+      if (shownApproval.equals(id)) { approvalDialog = null; shownApproval = ""; }
+    });
   }
 
 }

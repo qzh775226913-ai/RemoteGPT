@@ -43,12 +43,12 @@ final class ForcedApprovalController {
 
   void observe(JSONObject request, boolean historical) {
     if (!historical && app.connected && !app.readOnly && !app.recoveryInProgress()
-        && LiveStatusNotifications.isApproval(request) && !request.isNull("id"))
+        && ServerInteraction.automatic(request) && !request.isNull("id"))
       app.forcedApprovalState.burst.record(key(request), android.os.SystemClock.elapsedRealtime());
   }
 
   boolean canOffer(JSONObject request) {
-    if (!app.connected || app.recoveryInProgress() || !LiveStatusNotifications.isApproval(request) || request.isNull("id")) return false;
+    if (!app.connected || app.recoveryInProgress() || !ServerInteraction.automatic(request) || request.isNull("id")) return false;
     String thread = Json.object(request, "params").optString("threadId", app.threadId);
     if (thread.equals(app.threadId)) return !app.readOnly && !active() && app.approvals.contains(request)
         && app.forcedApprovalState.burst.offers(key(request));
@@ -91,7 +91,7 @@ final class ForcedApprovalController {
   }
 
   private boolean eligible(JSONObject request, State state) {
-    return active(state) && LiveStatusNotifications.isApproval(request) && !request.isNull("id")
+    return active(state) && ServerInteraction.automatic(request) && !request.isNull("id")
         && Json.object(request, "params").optString("threadId", state.thread).equals(state.thread);
   }
 

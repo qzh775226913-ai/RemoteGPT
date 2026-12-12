@@ -41,7 +41,8 @@
       "HostPins",
       "ThreadSnapshot",
       "ConnectionPreflight",
-      "HistoryProtocol"
+      "HistoryProtocol",
+      "ServerInteraction"
     ],
     "data_configuration": [
       "Profile",
@@ -130,7 +131,12 @@
       "MathDrawable",
       "MathGlyphs",
       "TableMarkup",
-      "TableContentView"
+      "TableContentView",
+      "ServerRequestDialog",
+      "PermissionGrantForm",
+      "ElicitationForm",
+      "PermissionProfilesDialog",
+      "McpLoginDialog"
     ],
     "media": [
       "FileAttachment",

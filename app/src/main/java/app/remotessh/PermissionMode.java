@@ -37,4 +37,9 @@ public enum PermissionMode {
       return reviewer.equals("auto_review")?AUTO_REVIEW:DEFAULT;
     return null;
   }
+  static void applyProfile(JSONObject params, String id) {
+    if (id.isEmpty()) return;
+    params.remove("sandbox"); params.remove("sandboxPolicy");
+    try { params.put("permissions", id); } catch (org.json.JSONException ignored) {}
+  }
 }

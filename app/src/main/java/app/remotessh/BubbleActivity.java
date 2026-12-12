@@ -82,7 +82,7 @@ public final class BubbleActivity extends Activity {
     if (!app.error.isEmpty()) text(app.error, 14);
     if (req != null && !app.replaying) {
       String method = req.optString("method");
-      if (method.equals("item/commandExecution/requestApproval") || method.equals("item/fileChange/requestApproval")) {
+      if (ServerInteraction.automatic(req)) {
         LinearLayout actions = new LinearLayout(this);
         for (String choice : new String[]{"accept", "decline"}) {
           Button action = new Button(this); action.setText(choice.equals("accept") ? UiText.get(R.string.ui_allow_once) : UiText.get(R.string.ui_deny));

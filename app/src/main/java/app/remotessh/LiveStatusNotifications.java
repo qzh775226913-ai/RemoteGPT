@@ -238,7 +238,7 @@ public final class LiveStatusNotifications {
         .setCategory(request == null ? Notification.CATEGORY_PROGRESS : Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PRIVATE)
         .setContentIntent(content).setDeleteIntent(action(runToken, "hide")).addExtras(extras);
     if (Build.VERSION.SDK_INT >= 36) builder.setShortCriticalText(stage);
-    if (request != null && !answering && isApproval(request)) {
+    if (request != null && !answering && ServerInteraction.automatic(request)) {
       Notification.Action.Builder allow = new Notification.Action.Builder(null, UiText.get(R.string.ui_allow_once), action(token, "accept"));
       Notification.Action.Builder decline = new Notification.Action.Builder(null, UiText.get(R.string.ui_deny), action(token, "decline"));
       if (Build.VERSION.SDK_INT >= 31) { allow.setAuthenticationRequired(true); decline.setAuthenticationRequired(true); }

@@ -85,6 +85,7 @@ public final class RemoteApp extends Application {
   private CompletableFuture<Boolean> trustAnswer;
   private volatile SshTransport transport;
   private RpcClient rpc;
+  JSONObject lastMcpLogin;
   private volatile int generation;
   int connectionGeneration() { return generation; }
   boolean rpcAvailable() { return connected && rpc != null; }
@@ -373,7 +374,7 @@ public final class RemoteApp extends Application {
     saveInteractions();
   }
 
-  void clearServerRequests() { approvals.removeIf(req->{if(ConversationJournal.savedQuestion(req))return false;interactions.status(req,"expired");return true;});saveInteractions(); }
+  void clearServerRequests() { approvals.removeIf(req->{if(ConversationJournal.savedQuestion(req) || ServerInteraction.standalone(req))return false;interactions.status(req,"expired");return true;});saveInteractions(); }
 
   List<ChatItem> displayItems() {return interactions.present(items);}
   long savedInteractionRevision;
@@ -398,7 +399,7 @@ public final class RemoteApp extends Application {
   }
 
   void restorePermission(ConversationState state, String id) { preferences.restorePermission(state, id); }
-  void choosePermission(PermissionMode mode) { permissionMode = mode; forcedApprovals.selectionChanged(); savePermission(); changed(); }
+  void choosePermission(PermissionMode mode) { runtime.permissionProfile = ""; permissionMode = mode; forcedApprovals.selectionChanged(); savePermission(); changed(); }
   void savePermission() { preferences.savePermission(); }
   PermissionMode displayedPermission() {return permissionMode==PermissionMode.INHERIT ? effectivePermissionMode:permissionMode;}
 
@@ -534,6 +535,7 @@ public final class RemoteApp extends Application {
     attaching = false; attachingFiles = false;
     threadId = "";
     threadTitle = "";
+    runtime = new ConversationRuntime(); historyState = new ConversationHistory.State();
     contextUsage = new ContextUsage();
     threadCwd = "";
     readOnly = false;
@@ -621,7 +623,7 @@ public final class RemoteApp extends Application {
                           "clientInfo",
                           Json.obj(
                               "name", "remote_ssh_android", "title", "Remote", "version", "1.0.29"),
-                          "capabilities", Json.obj("experimentalApi", true)),
+                          "capabilities", ServerInteraction.capabilities()),
                       r -> {
                         remoteVersion.running = RemoteVersion.fromHandshake(r);
                         completeInitialization(c, t, g);
@@ -971,6 +973,7 @@ public final class RemoteApp extends Application {
     providers.clear();
     threadDirectory.providerFilter = null;
     providerAttempt = null; providerConfig = null;
+    runtime = new ConversationRuntime(); historyState = new ConversationHistory.State();
     questionUi = new QuestionUiState();
     forcedApprovalState = new ForcedApprovalController.State();
     journalPolling.clear();
@@ -993,7 +996,7 @@ public final class RemoteApp extends Application {
     resumeDraftThread = "";
     resumeAfterReconnect = false;
     loadedThreads.clear();
-    usage.clear();
+    lastMcpLogin = null; usage.clear();
     attaching = false; attachingFiles = false;
     if (trustAnswer != null) trustAnswer.complete(false);
     trustAnswer = null;
@@ -1184,6 +1187,7 @@ public final class RemoteApp extends Application {
     attaching = false; attachingFiles = false;
     threadId = "";
     threadTitle = "";
+    runtime = new ConversationRuntime(); historyState = new ConversationHistory.State();
     contextUsage = new ContextUsage();
     threadCwd = "";
     journalPath="";journal=new ConversationJournal();effectivePermissionMode=PermissionMode.INHERIT;interactions=new InteractionHistory();savedInteractionRevision=0;
@@ -1437,7 +1441,7 @@ public final class RemoteApp extends Application {
   void answerNotification(String token, String decision) {
     if (!connected) return;
     for (JSONObject request : allApprovals()) {
-      if (token.equals(approvalTokens.get(request)) && LiveStatusNotifications.isApproval(request)) {
+      if (token.equals(approvalTokens.get(request)) && ServerInteraction.automatic(request)) {
         answer(request, Json.obj("decision", decision));
         return;
       }
@@ -1445,6 +1449,7 @@ public final class RemoteApp extends Application {
   }
 
   public void answer(JSONObject req, JSONObject result) {
+    if (LiveStatusNotifications.isApproval(req) && !ServerInteraction.decisionAllowed(req, result.optString("decision"))) return;
     String target = Json.object(req, "params").optString("threadId", threadId);
     if (!target.equals(threadId)) { inConversation(target, () -> answer(req, result)); return; }
     if(ConversationJournal.savedQuestion(req)) {answerSavedQuestion(req,result);return;}
@@ -1533,6 +1538,7 @@ public final class RemoteApp extends Application {
         || incomingMethod.equals("turn/completed") || incomingMethod.equals("thread/closed") || e.has("id")) statusRevision++;
     JSONObject params = Json.object(e, "params");
     String id = params.optString("threadId");
+    if (incomingMethod.equals("mcpServer/oauthLogin/completed")) { lastMcpLogin = params; changed(); return; }
     if (incomingMethod.equals("thread/name/updated")) {
       threadDirectory.onNameUpdated(params);
       return;
@@ -1605,22 +1611,20 @@ public final class RemoteApp extends Application {
         readOnly = true;
         remoteRunning = false;
         clearServerRequests();
+        approvals.removeIf(ServerInteraction::standalone);
         state = "线程已释放，请接续";
         changed();
       }
       return;
     }
     if (e.has("id")) {
-      if (method.equals("item/commandExecution/requestApproval")
-          || method.equals("item/fileChange/requestApproval")
-          || method.equals("item/tool/requestUserInput")) {
+      if (ServerInteraction.supported(e)) {
         forcedApprovals.observe(e, historical);
         approvals.removeIf(a -> String.valueOf(a.opt("id")).equals(String.valueOf(e.opt("id"))));
         approvals.add(e);
         interactions.question(e);saveInteractions();
-        remoteRunning = true;
-        if (!readOnly) busy = true;
-        if (p.has("turnId")) turnId = p.optString("turnId");
+        if (!ServerInteraction.standalone(e)) { remoteRunning = true; if (!readOnly) busy = true; }
+        if (!p.isNull("turnId")) turnId = p.optString("turnId");
         changed();
       } else {
         rejectUnsupported(e);

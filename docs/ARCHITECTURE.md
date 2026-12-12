@@ -6,6 +6,8 @@
 
 `HistoryProtocol` 在 RPC 读取链路中把元数据、原子首屏和分页转换为现有快照；`ConversationHistory` 管理逐会话游标、重试、去重和只读刷新保留。`ConversationRuntime` 保存逐会话已完成轮次身份；两者经 `ConversationState` 捕获／恢复，不在 worker 修改 UI 或临时选中会话。
 
+`ServerInteraction` 定义支持的请求和授权边界。`ServerRequestDialog` 组合 `PermissionGrantForm` 与 `ElicitationForm`，`PermissionProfilesDialog` 读取命名权限，`McpLoginDialog` 按登录 ID 匹配授权完成通知。窗口关闭释放监听，RPC 回答仍按原始请求身份发送。
+
 ## 模块边界
 
 全部主 Java 文件的唯一模块归属及规模上限见 [模块登记](../tools/project_structure.json)。MainActivity 和 RemoteApp 接近上限时应提取职责，不提高预算。

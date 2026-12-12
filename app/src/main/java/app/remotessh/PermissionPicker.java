@@ -60,7 +60,7 @@ final class PermissionPicker {
     LinearLayout choices = ui.column();
     choices.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(4));
     for (PermissionMode mode : PermissionMode.values()) {
-      boolean selected = mode == app.permissionMode && !app.forcedApprovals.active();
+      boolean selected = mode == app.permissionMode && app.runtime.permissionProfile.isEmpty() && !app.forcedApprovals.active();
       LinearLayout option = option(choices, icon(mode), color(mode),
           mode == PermissionMode.INHERIT ? UiText.get(R.string.ui_use_current_conversation) : UiPresentation.permission(mode),
           UiText.get(description(mode)), ui.fg, selected);
@@ -78,6 +78,13 @@ final class PermissionPicker {
         if (app.profile == profile && app.threadId.equals(thread) && generation == app.connectionGeneration()) app.forcedApprovals.disable();
         dismiss();
       });
+    }
+    if (app.history.supported()) {
+      TextView profiles = ui.action(UiText.get(R.string.ui_permission_profiles)
+          + (app.runtime.permissionProfile.isEmpty() ? "" : " · " + app.runtime.permissionProfile), () -> {
+        dismiss(); new PermissionProfilesDialog(app, ui, wide);
+      });
+      choices.addView(profiles);
     }
     TextView note = ui.text(UiText.get(R.string.ui_send_a_message_to_update_permissions), 12, ui.muted);
     note.setPadding(ui.dp(16), ui.dp(12), ui.dp(8), 0);
