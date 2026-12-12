@@ -65,9 +65,22 @@ A real remote response is the completion check. An SSH connection or successful 
 
 Use the model panel to choose the remote model, reasoning effort and speed. Model metadata refreshes every 30 seconds while connected. Send a message to apply selection changes to the next turn. Permissions also take effect with the next message.
 
+### Find the new controls in 2.0.0
+
+- Tap the model name below the message box. **Speed** appears below reasoning effort. The available Fast and Ultra Fast options depend on the server and model. To see what is active, tap the conversation title → **Task progress and settings**. Tap **Remaining usage** to check the quota for a resumed conversation.
+- Tap the conversation title to set a goal and token budget, view subagents, branch from a turn, or archive a conversation. Branching preserves the original conversation and its draft. You can also restore archived conversations here.
+- **Send later** keeps one pending message on your phone. You can also explicitly add a message to the **Server queue (experimental)**. The server may start it automatically. If you lose the connection during submission, refresh the queue before submitting again.
+- Select a skill or plugin to insert a reference. Remove its marker from the draft to cancel the reference. For MCP services that require OAuth, open the browser from the server details and wait for the server to confirm authorization.
+
 ### Use DeepSeek
 
 Set `DEEPSEEK_API_KEY` in the environment that launches Codex on the SSH host. Once connected, open **Remote control → Edit providers → Add provider → DeepSeek** and tap **Save and use for new chat**. The preset selects `deepseek-flash`. You can switch to `deepseek-v4-pro` in the model panel. The first successful turn confirms the connection. For a custom gateway without a confirmed catalog, enter a model ID in the model panel.
+
+For supported custom gateways, open **Remote control → Edit providers → API Key** to add, replace, or remove a key. Keys are stored in a private file on the SSH host. The app does not display saved values.
+
+### Attachments and approvals
+
+Commands that require human approval always prompt you, even when automatic approval is active. Review additional file and network access individually and choose how long to grant it.
 
 Use the system picker to attach images and files. Each message supports up to 4 images (20 MiB each) and 8 other files (100 MiB each). Image decoding depends on the phone. Images can be previewed and saved from the conversation.
 

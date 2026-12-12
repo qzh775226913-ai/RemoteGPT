@@ -8,7 +8,7 @@
 
 稳定发布版本：**1.1.2 / versionCode 92**。支持 Android 8+。
 
-当前源码版本为 **2.0.0 / versionCode 105**。
+当前源码版本为 **2.0.0 / versionCode 105**。[查看 2.0.0 更新内容](docs/releases/2.0.0.md)
 
 
 ## 界面
