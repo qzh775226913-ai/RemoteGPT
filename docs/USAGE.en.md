@@ -1,6 +1,6 @@
 # First connection guide
 
-This guide follows the RemoteGPT 1.1.3 source. The download links to the published 1.1.2 APK. [中文说明](USAGE.md) · [Download APK](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v1.1.2/RemoteGPT-1.1.2-Android-universal-debug.apk)
+This guide follows the RemoteGPT 2.0.0 source. The download links to the published 1.1.2 APK. [中文说明](USAGE.md) · [Download APK](https://github.com/qzh775226913-ai/RemoteGPT/releases/download/v1.1.2/RemoteGPT-1.1.2-Android-universal-debug.apk)
 
 RemoteGPT provides an Android graphical interface for Codex running on a host you can access over SSH. Configure the Codex account and model service on that host first. The app does not perform remote Codex account login for you.
 
