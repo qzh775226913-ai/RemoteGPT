@@ -15,6 +15,7 @@ import sys
 import threading
 import tempfile
 import time
+from collections import deque
 from pathlib import Path
 
 from remote_session_route import alternate_writer, announce_attachment, select_session
@@ -91,6 +92,7 @@ class Host:
         self.approvals = {}
         self.active = set()
         self.active_turns = {}
+        self.completed_turns = deque(maxlen=256)
         self.shutting_down = False
         self.sequence = 0
         self.initialized = False
@@ -232,9 +234,13 @@ class Host:
                         if result is not None:
                             if request == 'initialize':
                                 self.initialization = result
-                            if request in ('turn/start', 'thread/queue/start') and result.get('turn', {}).get('status', 'inProgress') == 'inProgress':
-                                self.active.add(request_thread)
-                                self.active_turns[request_thread] = result.get('turn', {}).get('id', '')
+                            if request in ('turn/start', 'thread/queue/start'):
+                                # Fast turns can finish before the start reply reaches stdout.
+                                turn = result.get('turn') or {}
+                                key = (request_thread, turn.get('id', ''))
+                                if turn.get('status', 'inProgress') == 'inProgress' and key not in self.completed_turns:
+                                    self.active.add(request_thread)
+                                    self.active_turns[request_thread] = key[1]
                             if request == 'turn/start' and request_thread in self.baselines:
                                 baseline, since = self.baselines[request_thread]
                                 updated = dict(baseline)
@@ -280,10 +286,14 @@ class Host:
                                 updated[{'effort': 'reasoningEffort', 'sandboxPolicy': 'sandbox'}.get(key, key)] = settings[key]
                         self.baselines[thread] = (updated, since)
                     if method == 'turn/started':
-                        self.active.add(thread)
-                        self.active_turns[thread] = params.get('turn', {}).get('id', '')
+                        started = params.get('turn', {}).get('id', '')
+                        if (thread, started) not in self.completed_turns:
+                            self.active.add(thread)
+                            self.active_turns[thread] = started
                     if method in ('turn/completed', 'thread/closed'):
                         completed = params.get('turn', {}).get('id', '')
+                        if completed and (thread, completed) not in self.completed_turns:
+                            self.completed_turns.append((thread, completed))
                         current = self.active_turns.get(thread, '')
                         if method == 'thread/closed' or not current or not completed or current == completed:
                             self.active.discard(thread)

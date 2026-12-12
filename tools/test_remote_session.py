@@ -67,6 +67,10 @@ for line in sys.stdin:
     elif m == 'test/crash':
         print('{broken json', flush=True)
         time.sleep(30)
+    elif m == 'thread/queue/start':
+        event('turn/started', turn=dict(id='queued', status='inProgress'))
+        event('turn/completed', turn=dict(id='queued', status='completed'))
+        send(dict(id=r['id'], result=dict(turn=dict(id='queued', status='inProgress'))))
     elif m == 'turn/start':
         if r.get('params', {}).get('serviceTier') == 'rejected':
             send(dict(id=r['id'], error=dict(code=-32602, message='unsupported tier')))
@@ -216,6 +220,12 @@ class PersistentSessionTest(unittest.TestCase):
         self.assertEqual('high', result['reasoningEffort'])
         self.assertEqual('ultrafast', result['serviceTier'])
         self.assertEqual('fake', c.request(7, 'thread/resume', threadId='thread-1')['result']['model'])
+
+    def test_delayed_queue_start_reply_does_not_reactivate_a_completed_turn(self):
+        c = self.client()
+        c.request(2, 'thread/start')
+        c.request(3, 'thread/queue/start', threadId='thread-1', queuedSubmissionId='input')
+        self.assertTrue(c.request(4, 'remote/shutdownIfIdle').get('result', {}).get('shutdown'))
 
     def test_late_completion_keeps_new_turn_and_approval(self):
         c = self.client()

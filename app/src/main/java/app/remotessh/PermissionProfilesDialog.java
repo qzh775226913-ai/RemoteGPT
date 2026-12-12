@@ -45,7 +45,14 @@ final class PermissionProfilesDialog {
       for (JSONObject profile : profiles) {
         String id = ProviderCatalog.id(profile, "id"); if (id.isEmpty()) continue;
         Button choice = new Button(ui.activity);
-        choice.setText(id + (id.equals(app.runtime.permissionProfile) ? " ✓" : "") + "\n" + ProviderCatalog.id(profile, "description"));
+        choice.setAllCaps(false);
+        choice.setText(id);
+        if (id.equals(app.runtime.permissionProfile)) choice.append(" ✓");
+        String description = ProviderCatalog.id(profile, "description");
+        if (!description.isEmpty()) {
+          choice.append("\n");
+          choice.append(description);
+        }
         choice.setEnabled(profile.optBoolean("allowed")); body.addView(choice);
         choice.setOnClickListener(v -> {
           if (!active()) return;
